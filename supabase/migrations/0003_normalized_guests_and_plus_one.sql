@@ -40,22 +40,27 @@ declare
   g_name text;
   idx integer;
   rsvp_id uuid;
-  c_att record;
-  d_att record;
+  v_church_attending boolean;
+  v_dinner_attending boolean;
+  v_church_dietary text;
+  v_dinner_dietary text;
+  v_dinner_meal text;
   c_checked text[];
   d_checked text[];
-  mapped_meal text;
 begin
   if exists (
     select 1 from information_schema.columns
     where table_schema = 'public' and table_name = 'invite_groups' and column_name = 'guest_names'
   ) then
     for grp in select * from invite_groups loop
+      rsvp_id := null;
       select id into rsvp_id from rsvp_responses where invite_group_id = grp.id;
 
+      c_checked := '{}';
       select coalesce(checked_in_names, '{}') into c_checked
       from check_ins where invite_group_id = grp.id and event_type = 'ceremony';
 
+      d_checked := '{}';
       select coalesce(checked_in_names, '{}') into d_checked
       from check_ins where invite_group_id = grp.id and event_type = 'dinner';
 
@@ -66,20 +71,36 @@ begin
       idx := 0;
       if all_names is not null then
         foreach g_name in array all_names loop
-          c_att := null;
-          d_att := null;
+          v_church_attending := false;
+          v_dinner_attending := false;
+          v_church_dietary := null;
+          v_dinner_dietary := null;
+          v_dinner_meal := 'Standard (Chinese Banquet)';
+
           if rsvp_id is not null then
-            select * into c_att from ceremony_attendees
-            where rsvp_response_id = rsvp_id and attendee_label = g_name limit 1;
+            select true, nullif(dietary_preference, '')
+            into v_church_attending, v_church_dietary
+            from ceremony_attendees
+            where rsvp_response_id = rsvp_id and attendee_label = g_name
+            limit 1;
 
-            select * into d_att from dinner_attendees
-            where rsvp_response_id = rsvp_id and attendee_label = g_name limit 1;
+            v_church_attending := coalesce(v_church_attending, false);
+
+            select
+              true,
+              nullif(dietary_preference, ''),
+              case
+                when meal_option::text in ('Halal', 'Vegetarian') then meal_option::text
+                else 'Standard (Chinese Banquet)'
+              end
+            into v_dinner_attending, v_dinner_dietary, v_dinner_meal
+            from dinner_attendees
+            where rsvp_response_id = rsvp_id and attendee_label = g_name
+            limit 1;
+
+            v_dinner_attending := coalesce(v_dinner_attending, false);
+            v_dinner_meal := coalesce(v_dinner_meal, 'Standard (Chinese Banquet)');
           end if;
-
-          mapped_meal := case
-            when d_att.meal_option::text in ('Halal', 'Vegetarian') then d_att.meal_option::text
-            else 'Standard (Chinese Banquet)'
-          end;
 
           insert into invite_guests (
             invite_group_id,
@@ -101,10 +122,10 @@ begin
             false,
             g_name = any(coalesce(grp.guest_names, '{}')),
             g_name = any(coalesce(grp.dinner_guest_names, '{}')),
-            c_att.id is not null,
-            d_att.id is not null,
-            mapped_meal,
-            coalesce(nullif(d_att.dietary_preference, ''), nullif(c_att.dietary_preference, ''), ''),
+            v_church_attending,
+            v_dinner_attending,
+            v_dinner_meal,
+            coalesce(v_dinner_dietary, v_church_dietary, ''),
             g_name = any(coalesce(c_checked, '{}')),
             g_name = any(coalesce(d_checked, '{}'))
           );

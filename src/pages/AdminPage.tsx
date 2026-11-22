@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCheck, Settings, Users } from "lucide-react";
+import { useSearchParams } from "react-router";
 import { Layout } from "../components/Layout";
 import {
     AddInviteModal,
@@ -38,7 +38,7 @@ import {
 import { createInvitePassword } from "../lib/invitePassword";
 import type { AdminSummary, CheckInEventType, InviteGuest, InviteMessageTemplates } from "../types/rsvp";
 
-type AdminTab = "overview" | "checkin" | "settings";
+type AdminTab = "overview" | "check-in" | "settings";
 
 const MODAL_CLOSE_ANIMATION_MS = 300;
 
@@ -69,7 +69,12 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
 }
 
 export function AdminPage() {
-    const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+    const [searchParams] = useSearchParams();
+    const activeTab: AdminTab = useMemo(() => {
+        const param = searchParams.get("tab");
+        if (param === "check-in" || param === "settings") return param;
+        return "overview";
+    }, [searchParams]);
     const [summary, setSummary] = useState<AdminSummary | null>(null);
     const [rows, setRows] = useState<AdminInviteRow[]>([]);
     const [filter, setFilter] = useState("");
@@ -466,33 +471,6 @@ export function AdminPage() {
                             </p>
                         ) : null}
 
-                        <nav
-                            className="mt-6 flex flex-wrap gap-2 border-b border-taupe/15 pb-4"
-                            aria-label="Admin dashboard sections"
-                        >
-                            {(
-                                [
-                                    { id: "overview", label: "Overview & Guests", icon: Users },
-                                    { id: "checkin", label: "Day-of Check-In", icon: ClipboardCheck },
-                                    { id: "settings", label: "Settings", icon: Settings },
-                                ] as const
-                            ).map(({ id, label, icon: Icon }) => (
-                                <button
-                                    key={id}
-                                    type="button"
-                                    onClick={() => setActiveTab(id)}
-                                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-5 text-control font-medium uppercase tracking-[0.14em] transition ${
-                                        activeTab === id
-                                            ? "border-ink bg-ink text-white shadow-xs"
-                                            : "border-taupe/20 bg-white text-ink/80 hover:border-ink hover:bg-cream hover:text-ink"
-                                    }`}
-                                >
-                                    <Icon size={16} />
-                                    {label}
-                                </button>
-                            ))}
-                        </nav>
-
                         <AddInviteModal
                             open={createModalOpen}
                             newInvite={newInvite}
@@ -581,7 +559,7 @@ export function AdminPage() {
                             </div>
                         ) : null}
 
-                        {activeTab === "checkin" ? (
+                        {activeTab === "check-in" ? (
                             <div className="mt-8 space-y-8">
                                 <AdminCheckInQrCard
                                     activeEvent={activeCheckInEvent}
