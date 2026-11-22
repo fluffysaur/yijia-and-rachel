@@ -1,10 +1,11 @@
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
+  buildGroupNormalizedName,
   createUniqueInvitePassword,
   getServiceClient,
   listAdminInviteRows,
   mapInviteGroup,
-  normalizeName,
+  normalizeDinnerMealOption,
 } from "../_lib/supabase.js";
 
 export default async function handler(req, res) {
@@ -24,44 +25,70 @@ export default async function handler(req, res) {
       return;
     }
 
-    const guestNames = Array.isArray(input.guestNames) ? input.guestNames.filter(Boolean).map(String) : [];
-    const fallbackGuestNames = Array.from(
-      { length: Number(input.ceremonyAllowedCount || guestNames.length || 1) },
-      (_, index) => `Guest ${index + 1}`,
-    );
-    const finalGuestNames = guestNames.length ? guestNames : fallbackGuestNames;
-    const providedDinnerGuestNames = Array.isArray(input.dinnerGuestNames)
-      ? input.dinnerGuestNames.filter(Boolean).map(String)
-      : [];
-    const dinnerAllowedCount = Number(input.dinnerAllowedCount || providedDinnerGuestNames.length || 0);
-    const dinnerGuestNames = providedDinnerGuestNames.length
-      ? providedDinnerGuestNames
-      : finalGuestNames.slice(0, dinnerAllowedCount);
+    const rawGuests = Array.isArray(input.guests) ? input.guests : [];
+    const cleanedGuests = rawGuests
+      .map((guest, index) => ({
+        sortOrder: index,
+        name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : ""),
+        isPlusOne: Boolean(guest.isPlusOne),
+        customName: guest.customName ? String(guest.customName).trim() : null,
+        churchInvited: Boolean(guest.churchInvited ?? true),
+        dinnerInvited: Boolean(guest.dinnerInvited ?? false),
+        dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
+        dietaryPreference: String(guest.dietaryPreference ?? "").trim(),
+        remarks: String(guest.remarks ?? "").trim(),
+      }))
+      .filter((guest) => guest.name);
+
+    if (!cleanedGuests.length) {
+      res.status(400).json({ error: "Please add at least one guest." });
+      return;
+    }
+
     const supabase = getServiceClient();
     const invitePassword = await createUniqueInvitePassword(supabase, input.invitePassword || input.invite_password);
-    const { data, error } = await supabase
+
+    const { data: groupData, error: groupError } = await supabase
       .from("invite_groups")
       .insert({
         group_name: groupName,
         invite_password: invitePassword,
-        normalized_name: normalizeName([groupName, ...finalGuestNames, ...dinnerGuestNames].join(" ")),
-        guest_names: finalGuestNames,
-        dinner_guest_names: dinnerGuestNames,
-        ceremony_allowed_count: finalGuestNames.length,
-        dinner_allowed_count: dinnerGuestNames.length,
-        notes: input.notes || null,
+        normalized_name: buildGroupNormalizedName(groupName, cleanedGuests),
+        notes: input.notes ? String(input.notes).trim() : null,
       })
       .select("*")
       .single();
 
-    if (error) {
-      if (error.code === "23505") {
+    if (groupError) {
+      if (groupError.code === "23505") {
         res.status(409).json({ error: "Invite password must be unique." });
         return;
       }
-      throw error;
+      throw groupError;
     }
-    res.status(200).json({ invite: mapInviteGroup(data) });
+
+    const { data: guestRows, error: guestsError } = await supabase
+      .from("invite_guests")
+      .insert(
+        cleanedGuests.map((guest) => ({
+          invite_group_id: groupData.id,
+          sort_order: guest.sortOrder,
+          name: guest.name,
+          is_plus_one: guest.isPlusOne,
+          custom_name: guest.customName,
+          church_invited: guest.churchInvited,
+          dinner_invited: guest.dinnerInvited,
+          dinner_meal: guest.dinnerMeal,
+          dietary_preference: guest.dietaryPreference,
+          remarks: guest.remarks,
+        })),
+      )
+      .select("*")
+      .order("sort_order", { ascending: true });
+
+    if (guestsError) throw guestsError;
+
+    res.status(200).json({ invite: mapInviteGroup(groupData, guestRows ?? []) });
   } catch (error) {
     console.error("Unable to save invite.", error);
     res.status(500).json({ error: "Unable to save invite." });

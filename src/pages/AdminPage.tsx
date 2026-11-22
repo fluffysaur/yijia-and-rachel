@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ClipboardCheck, Settings, Users } from "lucide-react";
 import { Layout } from "../components/Layout";
 import {
     AddInviteModal,
+    AdminCheckInQrCard,
+    AdminCheckInRoster,
     AdminHeader,
     AdminInviteMessageSettings,
     AdminMealCounts,
@@ -15,6 +18,7 @@ import {
     InviteGroupsSection,
     InviteMessageModal,
     type AdminInviteRow,
+    type AdminRsvpEditState,
 } from "../components/admin";
 import {
     createAdminInviteGroup,
@@ -27,96 +31,45 @@ import {
     listAdminInvites,
     setActiveCheckInEvent,
     setAdminCheckIn,
-    updateAdminInviteStatus,
     updateAdminInviteGroup,
+    updateAdminInviteStatus,
     updateAdminRsvp,
 } from "../lib/rsvpRepository";
 import { createInvitePassword } from "../lib/invitePassword";
-import type { AdminSummary, CheckInEventType, InviteMessageTemplates } from "../types/rsvp";
-import type { AdminRsvpEditState, NewInviteGuestRow } from "../components/admin";
-import { AdminCheckInQrCard } from "../components/admin/sections/AdminCheckInQrCard";
+import type { AdminSummary, CheckInEventType, InviteGuest, InviteMessageTemplates } from "../types/rsvp";
 
+type AdminTab = "overview" | "checkin" | "settings";
 
-const LOCAL_ADMIN_LOAD_DELAY_MS = 1200;
 const MODAL_CLOSE_ANIMATION_MS = 300;
 
-function wait(ms: number) {
-    return new Promise<void>((resolve) => {
-        setTimeout(resolve, ms);
-    });
-}
-
-async function maybeDelayAdminLoad() {
-    if (!import.meta.env.DEV) return;
-
-    await wait(LOCAL_ADMIN_LOAD_DELAY_MS);
-}
-
-function readStoredCheckIns(inviteGroupId: string, eventType: "ceremony" | "dinner") {
-    const stored = localStorage.getItem(`wedding-check-in:${inviteGroupId}:${eventType}`);
-    if (!stored) return [];
-
-    try {
-        const parsed = JSON.parse(stored);
-        return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-        return [];
-    }
-}
-
-const inviteeRemarksHeading = "Invitee remarks:";
-
-function parseInviteNotes(notes: string | null | undefined) {
-    const rawNotes = notes ?? "";
-    const [baseNotes, remarksBlock = ""] = rawNotes.split(inviteeRemarksHeading);
-    const remarksByName = new Map<string, string>();
-
-    remarksBlock
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .forEach((line) => {
-            const separatorIndex = line.indexOf(":");
-            if (separatorIndex <= 0) return;
-
-            remarksByName.set(line.slice(0, separatorIndex).trim(), line.slice(separatorIndex + 1).trim());
-        });
-
-    return {
-        baseNotes: baseNotes.trim(),
-        remarksByName,
-    };
-}
-
-function composeInviteNotes(notes: string, guests: NewInviteGuestRow[]) {
-    const rowRemarks = guests
-        .filter((guest) => guest.fullName.trim() && guest.remarks.trim())
-        .map((guest) => `${guest.fullName.trim()}: ${guest.remarks.trim()}`)
-        .join("\n");
-
-    return [notes.trim(), rowRemarks ? `${inviteeRemarksHeading}\n${rowRemarks}` : ""].filter(Boolean).join("\n\n");
-}
-
 function createEditState(row: AdminInviteRow): AdminRsvpEditState {
-    const { baseNotes, remarksByName } = parseInviteNotes(row.notes);
-    const names = Array.from(new Set([...row.guestNames, ...row.dinnerGuestNames])).filter(Boolean);
-    const guests = (names.length ? names : [""]).map((name) => ({
-        id: crypto.randomUUID(),
-        fullName: name,
-        church: row.guestNames.includes(name),
-        dinner: row.dinnerGuestNames.includes(name),
-        remarks: remarksByName.get(name) ?? "",
-    }));
+    const editGuests = row.guests.length
+        ? row.guests.map((guest) => ({
+              id: guest.id,
+              fullName: guest.name,
+              isPlusOne: guest.isPlusOne,
+              customName: guest.customName ?? "",
+              church: guest.churchInvited,
+              dinner: guest.dinnerInvited,
+              churchAttending: guest.churchAttending,
+              dinnerAttending: guest.dinnerAttending,
+              dinnerMeal: guest.dinnerMeal,
+              dietaryPreference: guest.dietaryPreference,
+              remarks: guest.remarks,
+              churchCheckedIn: guest.churchCheckedIn,
+              dinnerCheckedIn: guest.dinnerCheckedIn,
+          }))
+        : [createNewInviteGuestRow()];
 
     return {
         ...row,
-        notes: baseNotes,
         rsvpStatus: row.rsvp ? "submitted" : "pending",
-        guests,
+        editGuests,
     };
 }
 
 export function AdminPage() {
+    const [activeTab, setActiveTab] = useState<AdminTab>("overview");
     const [summary, setSummary] = useState<AdminSummary | null>(null);
     const [rows, setRows] = useState<AdminInviteRow[]>([]);
     const [filter, setFilter] = useState("");
@@ -140,7 +93,6 @@ export function AdminPage() {
     const [creatingInvite, setCreatingInvite] = useState(false);
     const [savingRsvpEdit, setSavingRsvpEdit] = useState(false);
     const [deletingInvite, setDeletingInvite] = useState(false);
-    const [checkIns, setCheckIns] = useState<Record<string, string[]>>({});
     const [activeCheckInEvent, setActiveCheckInEventState] = useState<CheckInEventType>("ceremony");
     const [savingActiveEvent, setSavingActiveEvent] = useState(false);
     const editModalCloseTimeoutRef = useRef<number | null>(null);
@@ -151,7 +103,6 @@ export function AdminPage() {
             getAdminSummary(),
             listAdminInvites(),
             getActiveCheckInEvent(),
-            maybeDelayAdminLoad(),
         ]);
 
         return { nextSummary, nextRows, nextActiveEvent };
@@ -194,23 +145,19 @@ export function AdminPage() {
         }
 
         const guestRows = newInvite.guests
-            .map((guest) => ({ ...guest, fullName: guest.fullName.trim(), remarks: guest.remarks.trim() }))
-            .filter((guest) => guest.fullName);
+            .map((guest) => ({
+                name: guest.fullName.trim() || (guest.isPlusOne ? "Plus One" : ""),
+                isPlusOne: guest.isPlusOne,
+                churchInvited: guest.church,
+                dinnerInvited: guest.dinner,
+                remarks: guest.remarks.trim(),
+            }))
+            .filter((guest) => guest.name);
 
         if (!guestRows.length) {
-            setMessage("Please add at least one invitee name.");
+            setMessage("Please add at least one guest.");
             return;
         }
-
-        const guestNames = guestRows.filter((guest) => guest.church).map((guest) => guest.fullName);
-        const dinnerGuestNames = guestRows.filter((guest) => guest.dinner).map((guest) => guest.fullName);
-        const rowRemarks = guestRows
-            .filter((guest) => guest.remarks)
-            .map((guest) => `${guest.fullName}: ${guest.remarks}`)
-            .join("\n");
-        const notes = [newInvite.notes.trim(), rowRemarks ? `Invitee remarks:\n${rowRemarks}` : ""]
-            .filter(Boolean)
-            .join("\n\n");
 
         setCreatingInvite(true);
         setMessage(null);
@@ -218,11 +165,8 @@ export function AdminPage() {
             await createAdminInviteGroup({
                 groupName: newInvite.groupName,
                 invitePassword: newInvite.invitePassword,
-                guestNames,
-                dinnerGuestNames,
-                ceremonyAllowedCount: guestNames.length,
-                dinnerAllowedCount: dinnerGuestNames.length,
-                notes,
+                guests: guestRows,
+                notes: newInvite.notes,
             });
 
             setNewInvite({
@@ -249,23 +193,32 @@ export function AdminPage() {
         for (const line of dataLines) {
             const values = line.split(",").map((value) => value.trim().replace(/^"|"$/g, ""));
             const row = Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""]));
+            const churchNames = String(row.guest_names || row.guestNames || "")
+                .split(/;|\|/)
+                .map((name) => name.trim())
+                .filter(Boolean);
+            const dinnerNames = String(row.dinner_guest_names || row.dinnerGuestNames || "")
+                .split(/;|\|/)
+                .map((name) => name.trim())
+                .filter(Boolean);
+            const allNames = Array.from(new Set([...churchNames, ...dinnerNames]));
+            const guests = allNames.map((name) => {
+                const isPlusOne = /\+1/i.test(name);
+                return {
+                    name,
+                    isPlusOne,
+                    churchInvited: churchNames.length ? churchNames.includes(name) : true,
+                    dinnerInvited: dinnerNames.includes(name),
+                    remarks: "",
+                };
+            });
+
+            if (!guests.length) continue;
+
             await createAdminInviteGroup({
                 groupName: row.group_name || row.groupName || row.name || "",
                 invitePassword: row.invite_password || row.invitePassword || "",
-                guestNames: String(row.guest_names || row.guestNames || "")
-                    .split(/;|\|/)
-                    .map((name) => name.trim())
-                    .filter(Boolean),
-                dinnerGuestNames: String(row.dinner_guest_names || row.dinnerGuestNames || "")
-                    .split(/;|\|/)
-                    .map((name) => name.trim())
-                    .filter(Boolean),
-                ceremonyAllowedCount: Number(
-                    row.ceremony_allowed_count || row.ceremonyAllowedCount || row.ceremony_allowed || 1,
-                ),
-                dinnerAllowedCount: Number(
-                    row.dinner_allowed_count || row.dinnerAllowedCount || row.dinner_allowed || 0,
-                ),
+                guests,
                 notes: row.notes || "",
             });
         }
@@ -274,8 +227,7 @@ export function AdminPage() {
     };
 
     const saveRsvpEdit = async () => {
-        if (savingRsvpEdit) return;
-        if (!editingRow) return;
+        if (savingRsvpEdit || !editingRow) return;
 
         if (!editingRow.groupName.trim()) {
             setMessage("Invite group name is required.");
@@ -286,16 +238,28 @@ export function AdminPage() {
             return;
         }
 
-        const guestRows = editingRow.guests
-            .map((guest) => ({
-                ...guest,
-                fullName: guest.fullName.trim(),
+        const isSubmitted = editingRow.rsvpStatus === "submitted";
+        const mappedGuests: InviteGuest[] = editingRow.editGuests
+            .map((guest, index) => ({
+                id: guest.id,
+                sortOrder: index,
+                name: guest.fullName.trim() || (guest.isPlusOne ? "Plus One" : ""),
+                isPlusOne: guest.isPlusOne,
+                customName: guest.isPlusOne && guest.customName.trim() ? guest.customName.trim() : null,
+                churchInvited: guest.church,
+                dinnerInvited: guest.dinner,
+                churchAttending: isSubmitted ? Boolean(guest.church && guest.churchAttending) : false,
+                dinnerAttending: isSubmitted ? Boolean(guest.dinner && guest.dinnerAttending) : false,
+                dinnerMeal: guest.dinnerMeal,
+                dietaryPreference: guest.dietaryPreference.trim(),
                 remarks: guest.remarks.trim(),
+                churchCheckedIn: guest.churchCheckedIn,
+                dinnerCheckedIn: guest.dinnerCheckedIn,
             }))
-            .filter((guest) => guest.fullName);
+            .filter((guest) => guest.name);
 
-        if (!guestRows.length) {
-            setMessage("Please keep at least one invitee name.");
+        if (!mappedGuests.length) {
+            setMessage("Please keep at least one guest.");
             return;
         }
 
@@ -306,72 +270,78 @@ export function AdminPage() {
                 id: editingRow.id,
                 groupName: editingRow.groupName.trim(),
                 invitePassword: String(editingRow.invitePassword ?? "").trim(),
-                guestNames: guestRows.filter((guest) => guest.church).map((guest) => guest.fullName),
-                dinnerGuestNames: guestRows.filter((guest) => guest.dinner).map((guest) => guest.fullName),
-                notes: composeInviteNotes(editingRow.notes ?? "", guestRows),
+                guests: mappedGuests,
+                notes: editingRow.notes ?? "",
             });
 
-            if (editingRow.rsvpStatus === "pending") {
+            if (!isSubmitted) {
                 if (editingRow.rsvp) {
                     await deleteAdminRsvp(editingRow.rsvp.id);
                 }
             } else if (editingRow.rsvp) {
-                const ceremonyAttendees = editingRow.rsvp.ceremonyAttendees
-                    .map((attendee) => ({
-                        ...attendee,
-                        attendeeLabel: attendee.attendeeLabel.trim(),
-                        dietaryPreference: attendee.dietaryPreference.trim(),
-                    }))
-                    .filter((attendee) => attendee.attendeeLabel);
-                const dinnerAttendees = editingRow.rsvp.dinnerAttendees
-                    .map((attendee) => ({
-                        ...attendee,
-                        attendeeLabel: attendee.attendeeLabel.trim(),
-                        dietaryPreference: attendee.dietaryPreference.trim(),
-                    }))
-                    .filter((attendee) => attendee.attendeeLabel);
-
                 await updateAdminRsvp({
                     ...editingRow.rsvp,
                     responderName: editingRow.rsvp.responderName.trim() || editingRow.groupName.trim(),
-                    ceremonyAttendingCount: ceremonyAttendees.length,
-                    dinnerAttendingCount: dinnerAttendees.length,
                     generalNotes: editingRow.rsvp.generalNotes.trim(),
-                    ceremonyAttendees,
-                    dinnerAttendees,
                 });
             }
 
             closeEditModal();
             await loadAdminData();
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to save RSVP.");
+            setMessage(error instanceof Error ? error.message : "Unable to save changes.");
         } finally {
             setSavingRsvpEdit(false);
         }
     };
 
-    const getCheckedInNames = (row: AdminInviteRow, eventType: "ceremony" | "dinner") => {
-        const key = `${row.id}:${eventType}`;
-        return checkIns[key] ?? readStoredCheckIns(row.id, eventType);
+    const toggleCheckIn = async (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => {
+        const currentIds = row.guests
+            .filter((guest) => (eventType === "ceremony" ? guest.churchCheckedIn : guest.dinnerCheckedIn))
+            .map((guest) => guest.id);
+
+        const nextIds = currentIds.includes(guestId)
+            ? currentIds.filter((id) => id !== guestId)
+            : [...currentIds, guestId];
+
+        const nextSet = new Set(nextIds);
+
+        // Optimistic update
+        setRows((currentRows) =>
+            currentRows.map((item) =>
+                item.id === row.id
+                    ? {
+                          ...item,
+                          guests: item.guests.map((guest) =>
+                              eventType === "ceremony"
+                                  ? { ...guest, churchCheckedIn: nextSet.has(guest.id) }
+                                  : { ...guest, dinnerCheckedIn: nextSet.has(guest.id) },
+                          ),
+                      }
+                    : item,
+            ),
+        );
+
+        try {
+            await setAdminCheckIn(row.id, eventType, nextIds);
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to update check-in.");
+            await loadAdminData();
+        }
     };
 
-    const toggleCheckIn = async (row: AdminInviteRow, eventType: "ceremony" | "dinner", name: string) => {
-        const key = `${row.id}:${eventType}`;
-        const current = getCheckedInNames(row, eventType);
-        const next = current.includes(name)
-            ? current.filter((checkedName) => checkedName !== name)
-            : [...current, name];
-        setCheckIns((value) => ({ ...value, [key]: next }));
-        await setAdminCheckIn(row.id, eventType, next);
-    };
-
-    const checkInSummary = rows.reduce(
-        (counts, row) => ({
-            churchCheckedIn: counts.churchCheckedIn + getCheckedInNames(row, "ceremony").length,
-            dinnerCheckedIn: counts.dinnerCheckedIn + getCheckedInNames(row, "dinner").length,
-        }),
-        { churchCheckedIn: 0, dinnerCheckedIn: 0 },
+    const checkInSummary = useMemo(
+        () =>
+            rows.reduce(
+                (counts, row) => ({
+                    churchCheckedIn:
+                        counts.churchCheckedIn + row.guests.filter((guest) => guest.churchCheckedIn).length,
+                    dinnerCheckedIn:
+                        counts.dinnerCheckedIn + row.guests.filter((guest) => guest.dinnerCheckedIn).length,
+                }),
+                { churchCheckedIn: 0, dinnerCheckedIn: 0 },
+            ),
+        [rows],
     );
 
     const openInviteMessage = async (row: AdminInviteRow) => {
@@ -491,8 +461,37 @@ export function AdminPage() {
 
                     <div>
                         {message ? (
-                            <p className="rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose">{message}</p>
+                            <p className="mt-4 rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose">
+                                {message}
+                            </p>
                         ) : null}
+
+                        <nav
+                            className="mt-6 flex flex-wrap gap-2 border-b border-taupe/15 pb-4"
+                            aria-label="Admin dashboard sections"
+                        >
+                            {(
+                                [
+                                    { id: "overview", label: "Overview & Guests", icon: Users },
+                                    { id: "checkin", label: "Day-of Check-In", icon: ClipboardCheck },
+                                    { id: "settings", label: "Settings", icon: Settings },
+                                ] as const
+                            ).map(({ id, label, icon: Icon }) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setActiveTab(id)}
+                                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-5 text-control font-medium uppercase tracking-[0.14em] transition ${
+                                        activeTab === id
+                                            ? "border-ink bg-ink text-white shadow-xs"
+                                            : "border-taupe/20 bg-white text-ink/80 hover:border-ink hover:bg-cream hover:text-ink"
+                                    }`}
+                                >
+                                    <Icon size={16} />
+                                    {label}
+                                </button>
+                            ))}
+                        </nav>
 
                         <AddInviteModal
                             open={createModalOpen}
@@ -539,54 +538,75 @@ export function AdminPage() {
                             onDelete={() => void confirmDeleteInvite()}
                         />
 
-                        <div className="mt-8 space-y-8">
-                            {summary && !adminDataRefreshing ? (
-                                <AdminSummaryCards
-                                    summary={summary}
-                                    churchCheckedIn={checkInSummary.churchCheckedIn}
-                                    dinnerCheckedIn={checkInSummary.dinnerCheckedIn}
-                                />
-                            ) : (
-                                <AdminSummaryCardsSkeleton />
-                            )}
-                            {summary && !adminDataRefreshing ? (
-                                <AdminMealCounts summary={summary} />
-                            ) : (
-                                <AdminMealCountsSkeleton />
-                            )}
-                            <AdminRsvpDeadlineSettings />
-                            <AdminPasswordSettings />
-                            <AdminInviteMessageSettings />
-                            <AdminCheckInQrCard
-                                activeEvent={activeCheckInEvent}
-                                onEventChange={handleActiveEventChange}
-                                savingEvent={savingActiveEvent}
-                            />
-
-                            <InviteGroupsSection
-                                rows={rows}
-                                filter={filter}
-                                onFilterChange={setFilter}
-                                onAddInvite={() => setCreateModalOpen(true)}
-                                onImportCsv={(file) => void importCsv(file)}
-                                onRefresh={() => void loadAdminData()}
-                                loading={adminDataLoading || adminDataRefreshing}
-                                refreshing={adminDataRefreshing}
-                                onExport={exportCsv}
-                                onToggleCheckIn={(row, eventType, name) => void toggleCheckIn(row, eventType, name)}
-                                getCheckedInNames={getCheckedInNames}
-                                onInviteMessage={(row) => void openInviteMessage(row)}
-                                onEditRsvp={(row) => {
-                                    if (editModalCloseTimeoutRef.current) {
-                                        window.clearTimeout(editModalCloseTimeoutRef.current);
-                                        editModalCloseTimeoutRef.current = null;
+                        {activeTab === "overview" ? (
+                            <div className="mt-8 space-y-8">
+                                {summary && !adminDataRefreshing ? (
+                                    <AdminSummaryCards
+                                        summary={summary}
+                                        churchCheckedIn={checkInSummary.churchCheckedIn}
+                                        dinnerCheckedIn={checkInSummary.dinnerCheckedIn}
+                                    />
+                                ) : (
+                                    <AdminSummaryCardsSkeleton />
+                                )}
+                                {summary && !adminDataRefreshing ? (
+                                    <AdminMealCounts summary={summary} />
+                                ) : (
+                                    <AdminMealCountsSkeleton />
+                                )}
+                                <InviteGroupsSection
+                                    rows={rows}
+                                    filter={filter}
+                                    onFilterChange={setFilter}
+                                    onAddInvite={() => setCreateModalOpen(true)}
+                                    onImportCsv={(file) => void importCsv(file)}
+                                    onRefresh={() => void loadAdminData()}
+                                    loading={adminDataLoading || adminDataRefreshing}
+                                    refreshing={adminDataRefreshing}
+                                    onExport={exportCsv}
+                                    onToggleCheckIn={(row, eventType, guestId) =>
+                                        void toggleCheckIn(row, eventType, guestId)
                                     }
-                                    setEditingRow(createEditState(row));
-                                    setEditModalOpen(true);
-                                }}
-                                onDeleteInvite={setDeleteInviteRow}
-                            />
-                        </div>
+                                    onInviteMessage={(row) => void openInviteMessage(row)}
+                                    onEditRsvp={(row) => {
+                                        if (editModalCloseTimeoutRef.current) {
+                                            window.clearTimeout(editModalCloseTimeoutRef.current);
+                                            editModalCloseTimeoutRef.current = null;
+                                        }
+                                        setEditingRow(createEditState(row));
+                                        setEditModalOpen(true);
+                                    }}
+                                    onDeleteInvite={setDeleteInviteRow}
+                                />
+                            </div>
+                        ) : null}
+
+                        {activeTab === "checkin" ? (
+                            <div className="mt-8 space-y-8">
+                                <AdminCheckInQrCard
+                                    activeEvent={activeCheckInEvent}
+                                    onEventChange={handleActiveEventChange}
+                                    savingEvent={savingActiveEvent}
+                                />
+                                <AdminCheckInRoster
+                                    rows={rows}
+                                    activeEvent={activeCheckInEvent}
+                                    refreshing={adminDataRefreshing}
+                                    onRefresh={() => void loadAdminData()}
+                                    onToggleCheckIn={(row, eventType, guestId) =>
+                                        void toggleCheckIn(row, eventType, guestId)
+                                    }
+                                />
+                            </div>
+                        ) : null}
+
+                        {activeTab === "settings" ? (
+                            <div className="mt-8 space-y-8">
+                                <AdminRsvpDeadlineSettings />
+                                <AdminPasswordSettings />
+                                <AdminInviteMessageSettings />
+                            </div>
+                        ) : null}
                     </div>
                 </div>
             </main>

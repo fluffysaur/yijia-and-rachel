@@ -19,17 +19,48 @@ export function getServiceClient() {
   return client;
 }
 
-export function mapInviteGroup(row) {
+export function normalizeDinnerMealOption(meal) {
+  if (meal === "Halal" || meal === "Vegetarian") {
+    return meal;
+  }
+  return "Standard (Chinese Banquet)";
+}
+
+export function mapInviteGuest(row, fallbackSortOrder = 0) {
+  return {
+    id: String(row.id),
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? fallbackSortOrder),
+    name: String(row.name ?? ""),
+    isPlusOne: Boolean(row.is_plus_one ?? row.isPlusOne),
+    customName: row.custom_name ?? row.customName ? String(row.custom_name ?? row.customName) : null,
+    churchInvited: Boolean(row.church_invited ?? row.churchInvited ?? true),
+    dinnerInvited: Boolean(row.dinner_invited ?? row.dinnerInvited ?? false),
+    churchAttending: Boolean(row.church_attending ?? row.churchAttending ?? false),
+    dinnerAttending: Boolean(row.dinner_attending ?? row.dinnerAttending ?? false),
+    dinnerMeal: normalizeDinnerMealOption(row.dinner_meal ?? row.dinnerMeal),
+    dietaryPreference: row.dietary_preference ?? row.dietaryPreference ? String(row.dietary_preference ?? row.dietaryPreference) : "",
+    remarks: row.remarks ? String(row.remarks) : "",
+    churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
+    dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
+  };
+}
+
+export function mapInviteGroup(row, guestRows = null) {
+  const rawGuests = Array.isArray(guestRows)
+    ? guestRows
+    : Array.isArray(row.guests)
+      ? row.guests
+      : [];
+
   return {
     id: String(row.id),
     groupName: String(row.group_name ?? row.groupName),
     invitePassword:
       row.invite_password || row.invitePassword ? String(row.invite_password ?? row.invitePassword) : null,
     invitedAt: row.invited_at || row.invitedAt ? String(row.invited_at ?? row.invitedAt) : null,
-    guestNames: Array.isArray(row.guest_names) ? row.guest_names.map(String) : [],
-    dinnerGuestNames: Array.isArray(row.dinner_guest_names) ? row.dinner_guest_names.map(String) : [],
-    ceremonyAllowedCount: Number(row.ceremony_allowed_count ?? row.ceremonyAllowedCount),
-    dinnerAllowedCount: Number(row.dinner_allowed_count ?? row.dinnerAllowedCount),
+    guests: rawGuests
+      .map((guest, index) => mapInviteGuest(guest, index))
+      .sort((a, b) => a.sortOrder - b.sortOrder),
     notes: row.notes ? String(row.notes) : null,
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
   };
@@ -62,41 +93,15 @@ export async function createUniqueInvitePassword(supabase, requestedPassword = "
   return `${createInvitePassword()}-${Date.now().toString(36)}`;
 }
 
-export function normalizeDinnerMealOption(meal) {
-  if (meal === "Halal" || meal === "Vegetarian") {
-    return meal;
-  }
-  return "Standard (Chinese Banquet)";
-}
-
-export function mapResponse(row, ceremonyAttendees = [], dinnerAttendees = []) {
+export function mapResponse(row) {
   return {
     id: String(row.id),
     inviteGroupId: String(row.invite_group_id ?? row.inviteGroupId),
     responderName: String(row.responder_name ?? row.responderName),
-    ceremonyAttendingCount: Number(row.ceremony_attending_count ?? row.ceremonyAttendingCount),
-    dinnerAttendingCount: Number(row.dinner_attending_count ?? row.dinnerAttendingCount),
     generalNotes: row.general_notes || row.generalNotes ? String(row.general_notes ?? row.generalNotes) : "",
     lockedForGuestEdit: Boolean(row.locked_for_guest_edit ?? row.lockedForGuestEdit),
     submittedAt: String(row.submitted_at ?? row.submittedAt),
     updatedAt: String(row.updated_at ?? row.updatedAt),
-    ceremonyAttendees: ceremonyAttendees.map((attendee) => ({
-      attendeeIndex: Number(attendee.attendee_index ?? attendee.attendeeIndex),
-      attendeeLabel: String(attendee.attendee_label ?? attendee.attendeeLabel),
-      dietaryPreference:
-        attendee.dietary_preference || attendee.dietaryPreference
-          ? String(attendee.dietary_preference ?? attendee.dietaryPreference)
-          : "",
-    })),
-    dinnerAttendees: dinnerAttendees.map((attendee) => ({
-      attendeeIndex: Number(attendee.attendee_index ?? attendee.attendeeIndex),
-      attendeeLabel: String(attendee.attendee_label ?? attendee.attendeeLabel),
-      mealOption: normalizeDinnerMealOption(attendee.meal_option ?? attendee.mealOption),
-      dietaryPreference:
-        attendee.dietary_preference || attendee.dietaryPreference
-          ? String(attendee.dietary_preference ?? attendee.dietaryPreference)
-          : "",
-    })),
   };
 }
 
@@ -109,40 +114,49 @@ export function normalizeName(value) {
     .trim();
 }
 
+export function buildGroupNormalizedName(groupName, guests = []) {
+  const guestTokens = guests.flatMap((guest) => [guest.name, guest.customName || ""]).filter(Boolean);
+  return normalizeName([groupName, ...guestTokens].join(" "));
+}
+
 export async function listAdminInviteRows() {
   const supabase = getServiceClient();
-  const { data: inviteRows, error: inviteError } = await supabase
-    .from("invite_groups")
-    .select("*")
-    .order("group_name", { ascending: true });
-  if (inviteError) throw inviteError;
+  const [
+    { data: inviteRows, error: inviteError },
+    { data: guestRows, error: guestError },
+    { data: responseRows, error: responseError },
+  ] = await Promise.all([
+    supabase.from("invite_groups").select("*").order("group_name", { ascending: true }),
+    supabase.from("invite_guests").select("*").order("sort_order", { ascending: true }),
+    supabase.from("rsvp_responses").select("*"),
+  ]);
 
-  const { data: responseRows, error: responseError } = await supabase.from("rsvp_responses").select("*");
+  if (inviteError) throw inviteError;
+  if (guestError) throw guestError;
   if (responseError) throw responseError;
 
-  const responseIds = (responseRows ?? []).map((row) => row.id);
-  const { data: ceremonyRows, error: ceremonyError } = responseIds.length
-    ? await supabase.from("ceremony_attendees").select("*").in("rsvp_response_id", responseIds)
-    : { data: [], error: null };
-  if (ceremonyError) throw ceremonyError;
+  const guestsByGroup = new Map();
+  (guestRows ?? []).forEach((guest) => {
+    const list = guestsByGroup.get(guest.invite_group_id) ?? [];
+    list.push(guest);
+    guestsByGroup.set(guest.invite_group_id, list);
+  });
 
-  const { data: dinnerRows, error: dinnerError } = responseIds.length
-    ? await supabase.from("dinner_attendees").select("*").in("rsvp_response_id", responseIds)
-    : { data: [], error: null };
-  if (dinnerError) throw dinnerError;
+  const responseByGroup = new Map();
+  (responseRows ?? []).forEach((response) => {
+    responseByGroup.set(response.invite_group_id, response);
+  });
 
   return (inviteRows ?? []).map((inviteRow) => {
-    const responseRow = (responseRows ?? []).find((row) => row.invite_group_id === inviteRow.id);
-    const rsvp = responseRow
-      ? mapResponse(
-          responseRow,
-          (ceremonyRows ?? []).filter((row) => row.rsvp_response_id === responseRow.id),
-          (dinnerRows ?? []).filter((row) => row.rsvp_response_id === responseRow.id),
-        )
-      : null;
+    const responseRow = responseByGroup.get(inviteRow.id);
+    const rsvp = responseRow ? mapResponse(responseRow) : null;
+    const groupGuests = guestsByGroup.get(inviteRow.id) ?? [];
 
     return {
-      ...mapInviteGroup(inviteRow),
+      ...mapInviteGroup(
+        { ...inviteRow, has_submitted: Boolean(rsvp) },
+        groupGuests,
+      ),
       rsvp,
     };
   });

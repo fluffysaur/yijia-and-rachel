@@ -38,8 +38,8 @@ export const defaultInviteMessageTemplates: InviteMessageTemplates = {
   saveTheDateUrl: ""
 };
 
-export function hasDinnerInvite(invite: Pick<InviteGroup, "dinnerAllowedCount" | "dinnerGuestNames">) {
-  return invite.dinnerAllowedCount > 0 || invite.dinnerGuestNames.length > 0;
+export function hasDinnerInvite(invite: Pick<InviteGroup, "guests">) {
+  return invite.guests.some((guest) => guest.dinnerInvited);
 }
 
 function findEvent(eventId: EventDetails["id"]) {

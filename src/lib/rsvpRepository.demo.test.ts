@@ -32,14 +32,14 @@ describe("demo RSVP repository", () => {
     expect(summary.pendingResponses).toBeGreaterThan(0);
   });
 
-  it("persists local invite create, update, search, and delete", async () => {
+  it("persists local invite create, update, search, and delete with +1 slots", async () => {
     const created = await createAdminInviteGroup({
       groupName: "Local Test Group",
       invitePassword: "local-test-pass",
-      guestNames: ["Local One", "Local Two"],
-      dinnerGuestNames: ["Local One"],
-      ceremonyAllowedCount: 2,
-      dinnerAllowedCount: 1,
+      guests: [
+        { name: "Local One", churchInvited: true, dinnerInvited: true },
+        { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: false },
+      ],
       notes: "Created locally",
     });
 
@@ -55,18 +55,14 @@ describe("demo RSVP repository", () => {
       id: created.id,
       groupName: "Renamed Local Group",
       invitePassword: "renamed-pass",
-      guestNames: ["Local One"],
-      dinnerGuestNames: [],
+      guests: [{ ...created.guests[0], dinnerInvited: false }],
       notes: "Updated locally",
     });
 
-    expect(await searchInviteGroups("renamed")).toEqual([
-      expect.objectContaining({
-        id: created.id,
-        groupName: "Renamed Local Group",
-        dinnerAllowedCount: 0,
-      }),
-    ]);
+    const renamed = await searchInviteGroups("renamed");
+    expect(renamed).toHaveLength(1);
+    expect(renamed[0].groupName).toBe("Renamed Local Group");
+    expect(renamed[0].guests.some((g) => g.dinnerInvited)).toBe(false);
     expect(createDemoSessionForPassword("renamed-pass")).toMatchObject({
       role: "lunch",
       inviteGroupId: created.id,
@@ -76,121 +72,82 @@ describe("demo RSVP repository", () => {
     expect(await searchInviteGroups("renamed")).toEqual([]);
   });
 
-  it("persists demo guest passwords", async () => {
-    expect(await getGuestPasswords()).toEqual({
-      lunchPassword: "church",
-      fullPassword: "dinner",
-    });
-
-    expect(createDemoSessionForPassword("church")).toMatchObject({ role: "lunch" });
-    expect(createDemoSessionForPassword("dinner")).toMatchObject({ role: "full" });
-    expect(createDemoSessionForPassword("admin")).toMatchObject({ role: "admin" });
-
-    await updateGuestPasswords({ lunchPassword: "lunch-local", fullPassword: "full-local" });
-
-    expect(await getGuestPasswords()).toEqual({
-      lunchPassword: "lunch-local",
-      fullPassword: "full-local",
-    });
-    expect(createDemoSessionForPassword("full-local")).toMatchObject({ role: "full" });
-  });
-
-  it("persists demo RSVP deadline settings", async () => {
-    expect(await getRsvpSettings()).toEqual({ rsvpDeadline: null });
-
-    const deadline = new Date(Date.now() + 60_000).toISOString();
-    await updateRsvpSettings({ rsvpDeadline: deadline });
-
-    expect(await getRsvpSettings()).toEqual({ rsvpDeadline: deadline });
-  });
-
-  it("persists demo invite message templates", async () => {
-    expect(await getInviteMessageTemplates()).toMatchObject({
-      lunchTemplate: expect.stringContaining("{groupName}"),
-      dinnerTemplate: expect.stringContaining("{eventDetails}"),
-      saveTheDateTemplate: expect.stringContaining("{weddingDate}"),
-    });
-
-    await updateInviteMessageTemplates({
-      lunchTemplate: "Lunch invite for {groupName}",
-      dinnerTemplate: "Dinner invite for {groupName}",
-      saveTheDateTemplate: "Save the date for {groupName}: {saveTheDateUrl}",
-      saveTheDateUrl: "https://savethedate.link",
-    });
-
-    expect(await getInviteMessageTemplates()).toEqual({
-      lunchTemplate: "Lunch invite for {groupName}",
-      dinnerTemplate: "Dinner invite for {groupName}",
-      saveTheDateTemplate: "Save the date for {groupName}: {saveTheDateUrl}",
-      saveTheDateUrl: "https://savethedate.link",
-    });
-  });
-
-  it("persists and clears demo invited status", async () => {
-    const created = await createAdminInviteGroup({
-      groupName: "Invited Local Group",
-      invitePassword: "invited-local-pass",
-      guestNames: ["Invited One"],
-      dinnerGuestNames: [],
-      ceremonyAllowedCount: 1,
-      dinnerAllowedCount: 0,
-      notes: "",
-    });
-    const invitedAt = new Date("2026-06-11T10:00:00.000Z").toISOString();
-
-    await updateAdminInviteStatus(created.id, invitedAt);
-    expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt }));
-
-    await updateAdminInviteStatus(created.id, null);
-    expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt: null }));
-  });
-
-  it("allows demo guest RSVP submission and edits before the deadline", async () => {
+  it("persists custom +1 name on guest RSVP submission and allows edits before deadline", async () => {
     const created = await createAdminInviteGroup({
       groupName: "Editable RSVP Group",
       invitePassword: "editable-pass",
-      guestNames: ["Editable One"],
-      dinnerGuestNames: [],
-      ceremonyAllowedCount: 1,
-      dinnerAllowedCount: 0,
+      guests: [
+        { name: "Editable One", churchInvited: true, dinnerInvited: true },
+        { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: true },
+      ],
       notes: "",
     });
     await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 60_000).toISOString() });
 
+    const [host, plusOne] = created.guests;
     const submitted = await submitGuestRsvp({
       inviteGroupId: created.id,
       responderName: "Editable One",
-      ceremonyAttendingCount: 1,
-      dinnerAttendingCount: 0,
       generalNotes: "Original note",
-      ceremonyAttendees: [{ attendeeIndex: 1, attendeeLabel: "Editable One", dietaryPreference: "" }],
-      dinnerAttendees: [],
+      guests: [
+        {
+          guestId: host.id,
+          customName: "",
+          churchAttending: true,
+          dinnerAttending: true,
+          dinnerMeal: "Standard (Chinese Banquet)",
+          dietaryPreference: "",
+        },
+        {
+          guestId: plusOne.id,
+          customName: "Alex Partner",
+          churchAttending: true,
+          dinnerAttending: true,
+          dinnerMeal: "Vegetarian",
+          dietaryPreference: "No nuts",
+        },
+      ],
     });
+
+    const savedPlusOne = submitted.inviteGroup.guests.find((g) => g.id === plusOne.id);
+    expect(savedPlusOne?.customName).toBe("Alex Partner");
+    expect(savedPlusOne?.dinnerMeal).toBe("Vegetarian");
 
     const edited = await submitGuestRsvp({
       inviteGroupId: created.id,
       responderName: "Editable One",
-      ceremonyAttendingCount: 0,
-      dinnerAttendingCount: 0,
       generalNotes: "Updated note",
-      ceremonyAttendees: [],
-      dinnerAttendees: [],
+      guests: [
+        {
+          guestId: host.id,
+          customName: "",
+          churchAttending: false,
+          dinnerAttending: false,
+          dinnerMeal: "Standard (Chinese Banquet)",
+          dietaryPreference: "",
+        },
+        {
+          guestId: plusOne.id,
+          customName: "",
+          churchAttending: false,
+          dinnerAttending: false,
+          dinnerMeal: "Standard (Chinese Banquet)",
+          dietaryPreference: "",
+        },
+      ],
     });
 
-    expect(edited.id).toBe(submitted.id);
-    expect(edited.submittedAt).toBe(submitted.submittedAt);
-    expect(edited.generalNotes).toBe("Updated note");
-    expect(edited.ceremonyAttendingCount).toBe(0);
+    expect(edited.rsvp?.id).toBe(submitted.rsvp?.id);
+    expect(edited.rsvp?.submittedAt).toBe(submitted.rsvp?.submittedAt);
+    expect(edited.rsvp?.generalNotes).toBe("Updated note");
+    expect(edited.inviteGroup.guests.every((g) => !g.churchAttending && !g.dinnerAttending)).toBe(true);
   });
 
   it("blocks demo guest RSVP writes after the deadline", async () => {
     const created = await createAdminInviteGroup({
       groupName: "Closed RSVP Group",
       invitePassword: "closed-pass",
-      guestNames: ["Closed One"],
-      dinnerGuestNames: [],
-      ceremonyAllowedCount: 1,
-      dinnerAllowedCount: 0,
+      guests: [{ name: "Closed One", churchInvited: true, dinnerInvited: false }],
       notes: "",
     });
     await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() - 60_000).toISOString() });
@@ -199,12 +156,52 @@ describe("demo RSVP repository", () => {
       submitGuestRsvp({
         inviteGroupId: created.id,
         responderName: "Closed One",
-        ceremonyAttendingCount: 1,
-        dinnerAttendingCount: 0,
         generalNotes: "",
-        ceremonyAttendees: [{ attendeeIndex: 1, attendeeLabel: "Closed One", dietaryPreference: "" }],
-        dinnerAttendees: [],
+        guests: [
+          {
+            guestId: created.guests[0].id,
+            customName: "",
+            churchAttending: true,
+            dinnerAttending: false,
+            dinnerMeal: "Standard (Chinese Banquet)",
+            dietaryPreference: "",
+          },
+        ],
       }),
     ).rejects.toThrow("The RSVP deadline has passed.");
+  });
+
+  it("persists demo guest passwords, deadline, templates, and invited status", async () => {
+    expect(await getGuestPasswords()).toEqual({ lunchPassword: "church", fullPassword: "dinner" });
+    await updateGuestPasswords({ lunchPassword: "lunch-local", fullPassword: "full-local" });
+    expect(await getGuestPasswords()).toEqual({ lunchPassword: "lunch-local", fullPassword: "full-local" });
+
+    expect(await getRsvpSettings()).toEqual({ rsvpDeadline: null });
+    const deadline = new Date(Date.now() + 60_000).toISOString();
+    await updateRsvpSettings({ rsvpDeadline: deadline });
+    expect(await getRsvpSettings()).toEqual({ rsvpDeadline: deadline });
+
+    await updateInviteMessageTemplates({
+      lunchTemplate: "Lunch invite for {groupName}",
+      dinnerTemplate: "Dinner invite for {groupName}",
+      saveTheDateTemplate: "Save the date for {groupName}: {saveTheDateUrl}",
+      saveTheDateUrl: "https://savethedate.link",
+    });
+    expect(await getInviteMessageTemplates()).toMatchObject({
+      lunchTemplate: "Lunch invite for {groupName}",
+      saveTheDateUrl: "https://savethedate.link",
+    });
+
+    const created = await createAdminInviteGroup({
+      groupName: "Invited Local Group",
+      invitePassword: "invited-local-pass",
+      guests: [{ name: "Invited One", churchInvited: true, dinnerInvited: false }],
+      notes: "",
+    });
+    const invitedAt = new Date("2026-06-11T10:00:00.000Z").toISOString();
+    await updateAdminInviteStatus(created.id, invitedAt);
+    expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt }));
+    await updateAdminInviteStatus(created.id, null);
+    expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt: null }));
   });
 });

@@ -7,7 +7,7 @@ import { filterInviteForRole, filterInviteWithRsvpForRole } from "../lib/access"
 import { validateRsvpDraft } from "../lib/rsvpValidation";
 import { isDemoMode } from "../lib/supabase";
 import { useAuth } from "./auth/AuthContext";
-import type { InviteGroup, InviteWithRsvp, RsvpDraft } from "../types/rsvp";
+import { getGuestDisplayName, type InviteGroup, type InviteWithRsvp, type RsvpDraft } from "../types/rsvp";
 
 export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const { role, session } = useAuth();
@@ -181,8 +181,8 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
         setMessage(null);
         try {
             const wasEditing = Boolean(selected.rsvp);
-            const response = await submitGuestRsvp(draft);
-            setSelected({ inviteGroup: selected.inviteGroup, rsvp: response });
+            const updated = await submitGuestRsvp(draft);
+            setSelected(filterInviteWithRsvpForRole(updated, role));
             setEditingRsvp(false);
             setMessage(wasEditing ? "RSVP updated." : "RSVPed.");
         } catch (error) {
@@ -266,7 +266,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                                 onClick={() => void selectInvite(invite.id)}
                             >
                                 <span className="block font-medium">{invite.groupName}</span>
-                                <span className="mt-1 block text-small text-taupe">{invite.guestNames.join(", ")}</span>
+                                <span className="mt-1 block text-small text-taupe">
+                                    {invite.guests.map((guest) => getGuestDisplayName(guest)).join(", ")}
+                                </span>
                                 <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-small text-taupe">
                                     {invite.hasSubmitted ? <span>RSVPed</span> : null}
                                 </span>

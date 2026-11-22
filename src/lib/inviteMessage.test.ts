@@ -6,11 +6,41 @@ const baseInvite: InviteGroup = {
   id: "invite-1",
   groupName: "Tan Family",
   invitePassword: "rose-gold-1234",
-  guestNames: ["Daniel Tan", "Grace Tan"],
-  dinnerGuestNames: [],
-  ceremonyAllowedCount: 2,
-  dinnerAllowedCount: 0,
-  notes: null
+  guests: [
+    {
+      id: "g-1",
+      sortOrder: 0,
+      name: "Daniel Tan",
+      isPlusOne: false,
+      customName: null,
+      churchInvited: true,
+      dinnerInvited: false,
+      churchAttending: false,
+      dinnerAttending: false,
+      dinnerMeal: "Standard (Chinese Banquet)",
+      dietaryPreference: "",
+      remarks: "",
+      churchCheckedIn: false,
+      dinnerCheckedIn: false,
+    },
+    {
+      id: "g-2",
+      sortOrder: 1,
+      name: "Grace Tan",
+      isPlusOne: false,
+      customName: null,
+      churchInvited: true,
+      dinnerInvited: false,
+      churchAttending: false,
+      dinnerAttending: false,
+      dinnerMeal: "Standard (Chinese Banquet)",
+      dietaryPreference: "",
+      remarks: "",
+      churchCheckedIn: false,
+      dinnerCheckedIn: false,
+    },
+  ],
+  notes: null,
 };
 
 describe("invite message generator", () => {
@@ -19,7 +49,7 @@ describe("invite message generator", () => {
       invite: baseInvite,
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
-      rsvpDeadline: "2027-05-01T10:00:00.000Z"
+      rsvpDeadline: "2027-05-01T10:00:00.000Z",
     });
 
     expect(message).toContain("Dear Tan Family");
@@ -31,12 +61,11 @@ describe("invite message generator", () => {
     const message = buildInviteMessage({
       invite: {
         ...baseInvite,
-        dinnerGuestNames: ["Daniel Tan"],
-        dinnerAllowedCount: 1
+        guests: baseInvite.guests.map((g, i) => (i === 0 ? { ...g, dinnerInvited: true } : g)),
       },
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
-      rsvpDeadline: "2027-05-01T10:00:00.000Z"
+      rsvpDeadline: "2027-05-01T10:00:00.000Z",
     });
 
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
@@ -49,10 +78,10 @@ describe("invite message generator", () => {
       templates: {
         lunchTemplate: "{groupName}|{password}|{siteUrl}|{rsvpDeadline}|{lunchDetails}",
         dinnerTemplate: "{eventDetails}",
-        saveTheDateTemplate: "{groupName}|{saveTheDateUrl}"
+        saveTheDateTemplate: "{groupName}|{saveTheDateUrl}",
       },
       siteUrl: "https://wedding.test",
-      rsvpDeadline: null
+      rsvpDeadline: null,
     });
 
     expect(message).toContain("Tan Family|rose-gold-1234|https://wedding.test|TBC|Church Wedding Ceremony");
@@ -65,7 +94,7 @@ describe("invite message generator", () => {
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
       rsvpDeadline: null,
-      messageType: "saveTheDate"
+      messageType: "saveTheDate",
     });
 
     expect(message).toContain("Dear Tan Family, please save the date for Yi Jia & Rachel's wedding on 19 June 2027!");
@@ -78,11 +107,11 @@ describe("invite message generator", () => {
       invite: baseInvite,
       templates: {
         ...defaultInviteMessageTemplates,
-        saveTheDateUrl: "https://custom-savethedate.link"
+        saveTheDateUrl: "https://custom-savethedate.link",
       },
       siteUrl: "https://wedding.test",
       rsvpDeadline: null,
-      messageType: "saveTheDate"
+      messageType: "saveTheDate",
     });
 
     expect(message).toContain("Dear Tan Family, please save the date");

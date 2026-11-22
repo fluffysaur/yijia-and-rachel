@@ -1,0 +1,204 @@
+import { Check, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Button } from "../../Button";
+import { getGuestDisplayName, type CheckInEventType, type InviteGuest } from "../../../types/rsvp";
+import type { AdminInviteRow } from "../types";
+
+type CheckInStatusFilter = "all" | "checked" | "not_checked";
+
+export function AdminCheckInRoster({
+    rows,
+    activeEvent,
+    refreshing,
+    onRefresh,
+    onToggleCheckIn,
+}: {
+    rows: AdminInviteRow[];
+    activeEvent: CheckInEventType;
+    refreshing: boolean;
+    onRefresh: () => void;
+    onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
+}) {
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState<CheckInStatusFilter>("all");
+
+    const allAttendees = useMemo(() => {
+        return rows.flatMap((row) => {
+            if (!row.rsvp) return [];
+            return row.guests
+                .filter((guest) => (activeEvent === "ceremony" ? guest.churchAttending : guest.dinnerAttending))
+                .map((guest) => ({
+                    row,
+                    guest,
+                    displayName: getGuestDisplayName(guest),
+                    checked: activeEvent === "ceremony" ? guest.churchCheckedIn : guest.dinnerCheckedIn,
+                }));
+        });
+    }, [rows, activeEvent]);
+
+    const checkedInCount = useMemo(
+        () => allAttendees.filter((item) => item.checked).length,
+        [allAttendees],
+    );
+
+    const filteredAttendees = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return allAttendees.filter((item) => {
+            if (statusFilter === "checked" && !item.checked) return false;
+            if (statusFilter === "not_checked" && item.checked) return false;
+            if (!query) return true;
+
+            return [item.displayName, item.row.groupName, item.guest.dietaryPreference, item.guest.dinnerMeal]
+                .join(" ")
+                .toLowerCase()
+                .includes(query);
+        });
+    }, [allAttendees, search, statusFilter]);
+
+    return (
+        <section className="rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 className="font-display text-3xl text-ink">
+                        {activeEvent === "ceremony" ? "Church & Lunch" : "Dinner Banquet"} Check-In Roster
+                    </h2>
+                    <p className="mt-1 text-base leading-relaxed text-ink/80">
+                        Live arrival list synced with guest self-check-in.
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex min-h-11 items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-ink">
+                        <Check size={16} className="text-sage" />
+                        <span>
+                            {checkedInCount} of {allAttendees.length} arrived
+                        </span>
+                    </div>
+                    <Button
+                        variant="secondary"
+                        className="min-w-11 px-3"
+                        onClick={onRefresh}
+                        disabled={refreshing}
+                        aria-label="Refresh check-in roster"
+                    >
+                        <RefreshCw size={16} className={refreshing ? "animate-spin" : undefined} />
+                    </Button>
+                </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <input
+                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search guest or group name..."
+                />
+                <div className="inline-flex rounded-xs border border-taupe/20 bg-taupe/10 p-1">
+                    {(
+                        [
+                            { value: "all", label: "All" },
+                            { value: "not_checked", label: "Pending" },
+                            { value: "checked", label: "Arrived" },
+                        ] as const
+                    ).map((option) => (
+                        <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setStatusFilter(option.value)}
+                            className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition ${
+                                statusFilter === option.value
+                                    ? "bg-white text-ink shadow-xs"
+                                    : "text-ink/75 hover:text-ink"
+                            }`}
+                        >
+                            {option.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-160 text-left text-sm">
+                    <thead className="border-b border-taupe/15 text-taupe">
+                        <tr>
+                            <th className="py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                Arrived
+                            </th>
+                            <th className="py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                Guest
+                            </th>
+                            <th className="py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                Group
+                            </th>
+                            {activeEvent === "dinner" ? (
+                                <th className="py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                    Meal
+                                </th>
+                            ) : null}
+                            <th className="py-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                Dietary
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-taupe/10">
+                        {filteredAttendees.length ? (
+                            filteredAttendees.map(({ row, guest, displayName, checked }: { row: AdminInviteRow; guest: InviteGuest; displayName: string; checked: boolean }) => (
+                                <tr
+                                    key={guest.id}
+                                    className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
+                                >
+                                    <td className="py-2 pr-4">
+                                        <button
+                                            className="group flex size-10 cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10"
+                                            type="button"
+                                            role="checkbox"
+                                            aria-checked={checked}
+                                            aria-label={`Check in ${displayName}`}
+                                            onClick={() => onToggleCheckIn(row, activeEvent, guest.id)}
+                                        >
+                                            <span
+                                                className={`flex size-5 items-center justify-center rounded-xs border transition ${
+                                                    checked
+                                                        ? "border-sage bg-sage text-white shadow-xs"
+                                                        : "border-taupe/40 bg-white group-hover:border-ink"
+                                                }`}
+                                            >
+                                                {checked ? <Check size={12} strokeWidth={2.5} /> : null}
+                                            </span>
+                                        </button>
+                                    </td>
+                                    <td className="py-3 pr-4">
+                                        <span className="inline-flex items-center gap-2 font-medium text-ink">
+                                            {displayName}
+                                            {guest.isPlusOne ? (
+                                                <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                                                    +1
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                    </td>
+                                    <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
+                                    {activeEvent === "dinner" ? (
+                                        <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
+                                    ) : null}
+                                    <td className="py-3 text-ink/80">
+                                        {guest.dietaryPreference || <span className="text-ink/40">—</span>}
+                                    </td>
+                                </tr>
+                            ))
+                        ) : (
+                            <tr>
+                                <td
+                                    colSpan={activeEvent === "dinner" ? 5 : 4}
+                                    className="py-8 text-center text-ink/60"
+                                >
+                                    No matching attendees for this check-in view.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    );
+}

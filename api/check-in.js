@@ -7,6 +7,13 @@ function getSessionFromReq(req) {
   return verifySessionToken(token);
 }
 
+function getDisplayName(guest) {
+  if (guest.isPlusOne && guest.customName?.trim()) {
+    return guest.customName.trim();
+  }
+  return guest.name.trim() || (guest.isPlusOne ? "Plus One" : "Guest");
+}
+
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["GET", "PUT"])) return;
 
@@ -44,7 +51,6 @@ export default async function handler(req, res) {
         return;
       }
 
-      // Determine active event
       let eventType = req.query?.eventType === "dinner" || req.query?.eventType === "ceremony"
         ? req.query.eventType
         : null;
@@ -58,79 +64,58 @@ export default async function handler(req, res) {
         eventType = settingData?.value === "dinner" ? "dinner" : "ceremony";
       }
 
-      // Read RSVP if exists
-      const { data: rsvpRow } = await supabase
-        .from("rsvp_responses")
-        .select("id")
-        .eq("invite_group_id", inviteGroupRow.id)
-        .maybeSingle();
+      const [{ data: guestRows, error: guestError }, { data: rsvpRow }] = await Promise.all([
+        supabase
+          .from("invite_guests")
+          .select("*")
+          .eq("invite_group_id", inviteGroupRow.id)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("rsvp_responses")
+          .select("id")
+          .eq("invite_group_id", inviteGroupRow.id)
+          .maybeSingle(),
+      ]);
+      if (guestError) throw guestError;
 
-      let candidateNames = [];
       const hasRsvp = Boolean(rsvpRow);
+      const inviteGroup = mapInviteGroup({ ...inviteGroupRow, has_submitted: hasRsvp }, guestRows ?? []);
 
-      if (rsvpRow) {
-        if (eventType === "ceremony") {
-          const { data: attendees } = await supabase
-            .from("ceremony_attendees")
-            .select("attendee_label")
-            .eq("rsvp_response_id", rsvpRow.id);
-          candidateNames = (attendees ?? []).map((a) => String(a.attendee_label).trim()).filter(Boolean);
-        } else {
-          const { data: attendees } = await supabase
-            .from("dinner_attendees")
-            .select("attendee_label")
-            .eq("rsvp_response_id", rsvpRow.id);
-          candidateNames = (attendees ?? []).map((a) => String(a.attendee_label).trim()).filter(Boolean);
-        }
-      }
-
-      const inviteGroup = mapInviteGroup(inviteGroupRow);
-      if (!candidateNames.length) {
-        if (eventType === "ceremony") {
-          candidateNames = inviteGroup.guestNames;
-        } else {
-          candidateNames = inviteGroup.dinnerGuestNames.length
-            ? inviteGroup.dinnerGuestNames
-            : inviteGroup.guestNames;
-        }
-      }
-
-      // Read existing check-in
-      const { data: checkInRow } = await supabase
-        .from("check_ins")
-        .select("checked_in_names")
-        .eq("invite_group_id", inviteGroupRow.id)
-        .eq("event_type", eventType)
-        .maybeSingle();
-
-      const checkedInNames = Array.isArray(checkInRow?.checked_in_names)
-        ? checkInRow.checked_in_names.map(String)
+      const attendingGuests = hasRsvp
+        ? inviteGroup.guests.filter((g) => (eventType === "ceremony" ? g.churchAttending : g.dinnerAttending))
         : [];
 
-      const attendees = candidateNames.map((name) => ({
-        name,
-        checkedIn: checkedInNames.includes(name),
+      const candidateGuests = attendingGuests.length
+        ? attendingGuests
+        : inviteGroup.guests.filter((g) => (eventType === "ceremony" ? g.churchInvited : g.dinnerInvited));
+
+      const attendees = candidateGuests.map((guest) => ({
+        guestId: guest.id,
+        name: getDisplayName(guest),
+        isPlusOne: guest.isPlusOne,
+        checkedIn: eventType === "ceremony" ? guest.churchCheckedIn : guest.dinnerCheckedIn,
       }));
+
+      const checkedInGuestIds = attendees.filter((a) => a.checkedIn).map((a) => a.guestId);
 
       res.status(200).json({
         inviteGroup,
         eventType,
         attendees,
-        checkedInNames,
+        checkedInGuestIds,
         hasRsvp,
       });
       return;
     }
 
     if (req.method === "PUT") {
-      const { inviteGroupId, eventType, checkedInNames, invitePassword } = req.body || {};
+      const { inviteGroupId, eventType, checkedInGuestIds, invitePassword } = req.body || {};
 
       if (!inviteGroupId || (eventType !== "ceremony" && eventType !== "dinner")) {
         res.status(400).json({ error: "inviteGroupId and valid eventType are required." });
         return;
       }
 
-      // Verify authorization: session matches target group or admin, or valid invite password provided
       let authorized = session?.role === "admin" || session?.inviteGroupId === inviteGroupId;
 
       if (!authorized && invitePassword) {
@@ -148,20 +133,34 @@ export default async function handler(req, res) {
         return;
       }
 
-      const safeNames = Array.isArray(checkedInNames) ? checkedInNames.map(String) : [];
+      const checkedSet = new Set(Array.isArray(checkedInGuestIds) ? checkedInGuestIds.map(String) : []);
+      const column = eventType === "ceremony" ? "church_checked_in" : "dinner_checked_in";
+      const now = new Date().toISOString();
 
-      const { error } = await supabase.from("check_ins").upsert(
-        {
-          invite_group_id: inviteGroupId,
-          event_type: eventType,
-          checked_in_count: safeNames.length,
-          checked_in_names: safeNames,
-          checked_in_at: new Date().toISOString(),
-        },
-        { onConflict: "invite_group_id,event_type" }
-      );
+      const { data: guests, error: fetchError } = await supabase
+        .from("invite_guests")
+        .select("id")
+        .eq("invite_group_id", inviteGroupId);
+      if (fetchError) throw fetchError;
 
-      if (error) throw error;
+      const checkedIds = (guests ?? []).map((g) => g.id).filter((id) => checkedSet.has(id));
+      const uncheckedIds = (guests ?? []).map((g) => g.id).filter((id) => !checkedSet.has(id));
+
+      if (checkedIds.length) {
+        const { error } = await supabase
+          .from("invite_guests")
+          .update({ [column]: true, updated_at: now })
+          .in("id", checkedIds);
+        if (error) throw error;
+      }
+
+      if (uncheckedIds.length) {
+        const { error } = await supabase
+          .from("invite_guests")
+          .update({ [column]: false, updated_at: now })
+          .in("id", uncheckedIds);
+        if (error) throw error;
+      }
 
       res.status(200).json({ ok: true });
       return;

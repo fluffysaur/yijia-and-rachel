@@ -26,11 +26,10 @@ export function CheckInPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [checkInState, setCheckInState] = useState<GuestCheckInState | null>(null);
-  const [selectedNames, setSelectedNames] = useState<string[]>([]);
+  const [selectedGuestIds, setSelectedGuestIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [hasConfirmed, setHasConfirmed] = useState(false);
 
-  // Load check-in details for an authenticated group or password
   const fetchAndApplyState = useCallback(
     async (credentials: { inviteGroupId?: string; invitePassword?: string; event?: CheckInEventType }) => {
       setLoading(true);
@@ -45,19 +44,18 @@ export function CheckInPage() {
         });
 
         setCheckInState(state);
-        setSelectedNames(state.checkedInNames);
-        setHasConfirmed(state.checkedInNames.length > 0);
-        setIsEditing(state.checkedInNames.length === 0);
+        setSelectedGuestIds(state.checkedInGuestIds);
+        setHasConfirmed(state.checkedInGuestIds.length > 0);
+        setIsEditing(state.checkedInGuestIds.length === 0);
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : "Unable to load check-in details.");
       } finally {
         setLoading(false);
       }
     },
-    []
+    [],
   );
 
-  // Initialize from existing session or url parameter
   useEffect(() => {
     let active = true;
 
@@ -80,9 +78,9 @@ export function CheckInPage() {
 
         if (!active) return;
         setCheckInState(state);
-        setSelectedNames(state.checkedInNames);
-        setHasConfirmed(state.checkedInNames.length > 0);
-        setIsEditing(state.checkedInNames.length === 0);
+        setSelectedGuestIds(state.checkedInGuestIds);
+        setHasConfirmed(state.checkedInGuestIds.length > 0);
+        setIsEditing(state.checkedInGuestIds.length === 0);
       } catch (error) {
         if (!active) return;
         setErrorMessage(error instanceof Error ? error.message : "Unable to load check-in details.");
@@ -96,7 +94,6 @@ export function CheckInPage() {
     };
   }, [session?.inviteGroupId, urlPassword, requestedEvent]);
 
-  // Handle password submission
   const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = passwordInput.trim();
@@ -109,11 +106,7 @@ export function CheckInPage() {
     setErrorMessage(null);
 
     try {
-      // Attempt sign in to store session
-      await signIn(trimmed).catch(() => {
-        // Continue even if general login fails as long as guest check-in resolves
-      });
-
+      await signIn(trimmed).catch(() => {});
       await fetchAndApplyState({ invitePassword: trimmed, event: requestedEvent });
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Invalid invitation password.");
@@ -121,27 +114,21 @@ export function CheckInPage() {
     }
   };
 
-  // Toggle single attendee selection
-  const handleToggleAttendee = (name: string) => {
-    setSelectedNames((current) =>
-      current.includes(name)
-        ? current.filter((item) => item !== name)
-        : [...current, name]
+  const handleToggleAttendee = (guestId: string) => {
+    setSelectedGuestIds((current) =>
+      current.includes(guestId) ? current.filter((item) => item !== guestId) : [...current, guestId],
     );
   };
 
-  // Select all or clear
   const handleSelectAll = () => {
     if (!checkInState) return;
-    const allNames = checkInState.attendees.map((a) => a.name);
-    setSelectedNames(allNames);
+    setSelectedGuestIds(checkInState.attendees.map((a) => a.guestId));
   };
 
   const handleClearAll = () => {
-    setSelectedNames([]);
+    setSelectedGuestIds([]);
   };
 
-  // Switch event (e.g. Ceremony <-> Dinner) if eligible
   const handleSwitchEvent = async (event: CheckInEventType) => {
     if (!checkInState || checkInState.eventType === event) return;
     await fetchAndApplyState({
@@ -150,7 +137,6 @@ export function CheckInPage() {
     });
   };
 
-  // Submit check-in updates
   const handleConfirmCheckIn = async () => {
     if (!checkInState || submitting) return;
 
@@ -161,20 +147,20 @@ export function CheckInPage() {
       await submitGuestCheckIn({
         inviteGroupId: checkInState.inviteGroup.id,
         eventType: checkInState.eventType,
-        checkedInNames: selectedNames,
+        checkedInGuestIds: selectedGuestIds,
       });
 
       setCheckInState((current) =>
         current
           ? {
               ...current,
-              checkedInNames: selectedNames,
+              checkedInGuestIds: selectedGuestIds,
               attendees: current.attendees.map((attendee) => ({
                 ...attendee,
-                checkedIn: selectedNames.includes(attendee.name),
+                checkedIn: selectedGuestIds.includes(attendee.guestId),
               })),
             }
-          : null
+          : null,
       );
 
       setHasConfirmed(true);
@@ -186,11 +172,10 @@ export function CheckInPage() {
     }
   };
 
-  // Reset to check in another group
   const handleSignOutOtherGroup = () => {
     signOut();
     setCheckInState(null);
-    setSelectedNames([]);
+    setSelectedGuestIds([]);
     setHasConfirmed(false);
     setIsEditing(false);
     setPasswordInput("");
@@ -199,15 +184,14 @@ export function CheckInPage() {
 
   const isEligibleForBothEvents = useMemo(() => {
     if (!checkInState) return false;
-    const { ceremonyAllowedCount, dinnerAllowedCount, dinnerGuestNames } = checkInState.inviteGroup;
-    return ceremonyAllowedCount > 0 && (dinnerAllowedCount > 0 || dinnerGuestNames.length > 0);
+    const { guests } = checkInState.inviteGroup;
+    return guests.some((g) => g.churchInvited) && guests.some((g) => g.dinnerInvited);
   }, [checkInState]);
 
   return (
     <Layout showHeader={false}>
       <main className="section-shell flex min-h-[calc(100vh-200px)] flex-col items-center justify-center py-12">
         <div className="w-full max-w-lg">
-          {/* Phase 1: Password Gate */}
           {!checkInState ? (
             <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
               <div className="text-center">
@@ -217,7 +201,7 @@ export function CheckInPage() {
                 <h1 className="mt-2 font-display text-3xl font-medium tracking-wide text-ink sm:text-4xl">
                   Wedding Check-In
                 </h1>
-                <p className="mt-2 text-base text-ink/80 leading-relaxed">
+                <p className="mt-2 text-base leading-relaxed text-ink/80">
                   Welcome! Please enter your invitation password to confirm your group&apos;s arrival.
                 </p>
               </div>
@@ -274,7 +258,6 @@ export function CheckInPage() {
               </form>
             </div>
           ) : !isEditing && hasConfirmed ? (
-            /* Phase 3: Celebratory Confirmation View */
             <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
               <div className="text-center">
                 <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage text-white shadow-xs">
@@ -289,28 +272,34 @@ export function CheckInPage() {
                   You&apos;re Checked In!
                 </h1>
 
-                <p className="mt-2 text-base text-ink/80 leading-relaxed">
+                <p className="mt-2 text-base leading-relaxed text-ink/80">
                   Welcome, <strong className="font-semibold text-ink">{checkInState.inviteGroup.groupName}</strong>. Thank you for celebrating with us today!
                 </p>
               </div>
 
-              {/* Checked-In Roster Summary */}
               <div className="mt-6 divide-y divide-taupe/15 rounded-xs border border-taupe/20 bg-white">
                 <div className="bg-cream/40 px-4 py-2">
                   <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                    Arrived Attendees ({selectedNames.length} of {checkInState.attendees.length})
+                    Arrived Attendees ({selectedGuestIds.length} of {checkInState.attendees.length})
                   </span>
                 </div>
 
                 {checkInState.attendees.map((attendee) => {
-                  const isArrived = selectedNames.includes(attendee.name);
+                  const isArrived = selectedGuestIds.includes(attendee.guestId);
                   return (
                     <div
-                      key={attendee.name}
+                      key={attendee.guestId}
                       className="flex items-center justify-between px-4 py-3 text-base"
                     >
-                      <span className={isArrived ? "font-medium text-ink" : "text-taupe/70 line-through"}>
-                        {attendee.name}
+                      <span className="flex items-center gap-2">
+                        <span className={isArrived ? "font-medium text-ink" : "text-taupe/70 line-through"}>
+                          {attendee.name}
+                        </span>
+                        {attendee.isPlusOne ? (
+                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                            +1
+                          </span>
+                        ) : null}
                       </span>
                       {isArrived ? (
                         <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
@@ -327,7 +316,6 @@ export function CheckInPage() {
                 })}
               </div>
 
-              {/* Action Buttons */}
               <div className="mt-6 flex flex-col gap-3">
                 <Button
                   type="button"
@@ -346,7 +334,7 @@ export function CheckInPage() {
                     className="flex min-h-11 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.16em]"
                     onClick={() =>
                       void handleSwitchEvent(
-                        checkInState.eventType === "ceremony" ? "dinner" : "ceremony"
+                        checkInState.eventType === "ceremony" ? "dinner" : "ceremony",
                       )
                     }
                   >
@@ -373,7 +361,6 @@ export function CheckInPage() {
               </div>
             </div>
           ) : (
-            /* Phase 2: Attendee Selection / Editing View */
             <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
               <div className="flex items-start justify-between">
                 <div>
@@ -413,14 +400,13 @@ export function CheckInPage() {
                 )}
               </div>
 
-              <p className="mt-2 text-base text-ink/80 leading-relaxed">
+              <p className="mt-2 text-base leading-relaxed text-ink/80">
                 Please check the box for everyone in your party who has arrived:
               </p>
 
-              {/* Selection helpers */}
               <div className="mt-4 flex items-center justify-between text-xs">
-                <span className="text-taupe uppercase tracking-[0.16em]">
-                  {selectedNames.length} of {checkInState.attendees.length} selected
+                <span className="uppercase tracking-[0.16em] text-taupe">
+                  {selectedGuestIds.length} of {checkInState.attendees.length} selected
                 </span>
                 <div className="flex gap-3">
                   <button
@@ -440,17 +426,16 @@ export function CheckInPage() {
                 </div>
               </div>
 
-              {/* Attendees Checkbox List */}
               <div className="mt-3 space-y-2">
                 {checkInState.attendees.map((attendee) => {
-                  const isChecked = selectedNames.includes(attendee.name);
+                  const isChecked = selectedGuestIds.includes(attendee.guestId);
                   return (
                     <button
-                      key={attendee.name}
+                      key={attendee.guestId}
                       type="button"
                       role="checkbox"
                       aria-checked={isChecked}
-                      onClick={() => handleToggleAttendee(attendee.name)}
+                      onClick={() => handleToggleAttendee(attendee.guestId)}
                       className={`flex w-full cursor-pointer items-center justify-between rounded-xs border p-4 text-left transition ${
                         isChecked
                           ? "border-sage/60 bg-white shadow-xs"
@@ -470,6 +455,11 @@ export function CheckInPage() {
                         <span className="text-base font-medium text-ink">
                           {attendee.name}
                         </span>
+                        {attendee.isPlusOne ? (
+                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                            +1
+                          </span>
+                        ) : null}
                       </div>
 
                       {isChecked && (
@@ -491,7 +481,6 @@ export function CheckInPage() {
                 </div>
               )}
 
-              {/* Confirmation Actions */}
               <div className="mt-6 space-y-3">
                 <Button
                   type="button"
@@ -504,7 +493,7 @@ export function CheckInPage() {
                     <LoaderCircle size={16} className="animate-spin" />
                   ) : (
                     <>
-                      Confirm Check-In ({selectedNames.length})
+                      Confirm Check-In ({selectedGuestIds.length})
                       <Check size={16} />
                     </>
                   )}

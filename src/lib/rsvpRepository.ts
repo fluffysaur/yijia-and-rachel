@@ -1,16 +1,17 @@
 import { demoInviteGroups, demoResponses } from "../data/demo";
-import type {
-  AdminSummary,
-  CheckInEventType,
-  DinnerMealOption,
-  GuestCheckInAttendee,
-  GuestCheckInState,
-  InviteGroup,
-  InviteMessageTemplates,
-  InviteWithRsvp,
-  RsvpDraft,
-  RsvpResponse,
-  RsvpSettings
+import {
+  getGuestDisplayName,
+  type AdminSummary,
+  type CheckInEventType,
+  type GuestCheckInAttendee,
+  type GuestCheckInState,
+  type InviteGroup,
+  type InviteGuest,
+  type InviteMessageTemplates,
+  type InviteWithRsvp,
+  type RsvpDraft,
+  type RsvpResponse,
+  type RsvpSettings,
 } from "../types/rsvp";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { normalizeName } from "./name";
@@ -19,11 +20,8 @@ import { getSupabaseBrowserClient } from "./supabase";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
-
-
-const localStorageKey = (inviteGroupId: string) => `wedding-rsvp:${inviteGroupId}`;
-const demoInviteGroupsStorageKey = "wedding-demo-invite-groups";
-const demoResponsesStorageKey = "wedding-demo-rsvp-responses";
+const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v2";
+const demoResponsesStorageKey = "wedding-demo-rsvp-responses-v2";
 const demoGuestPasswordsStorageKey = "wedding-demo-guest-passwords";
 const demoRsvpSettingsStorageKey = "wedding-demo-rsvp-settings";
 const demoInviteMessageTemplatesStorageKey = "wedding-demo-invite-message-templates";
@@ -32,17 +30,37 @@ function demoInvitePassword(invite: InviteGroup) {
   return invite.invitePassword?.trim() || `demo-${invite.id.replace(/^demo-/, "")}`;
 }
 
+function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest {
+  return {
+    id: guest.id || crypto.randomUUID(),
+    sortOrder: typeof guest.sortOrder === "number" ? guest.sortOrder : index,
+    name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : `Guest ${index + 1}`),
+    isPlusOne: Boolean(guest.isPlusOne),
+    customName: guest.isPlusOne && guest.customName?.trim() ? guest.customName.trim() : null,
+    churchInvited: guest.churchInvited ?? true,
+    dinnerInvited: guest.dinnerInvited ?? false,
+    churchAttending: Boolean(guest.churchAttending),
+    dinnerAttending: Boolean(guest.dinnerAttending),
+    dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
+    dietaryPreference: String(guest.dietaryPreference ?? ""),
+    remarks: String(guest.remarks ?? ""),
+    churchCheckedIn: Boolean(guest.churchCheckedIn),
+    dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
+  };
+}
+
 function withDemoInviteDefaults(invite: InviteGroup): InviteGroup {
   return {
     ...invite,
-    invitePassword: demoInvitePassword(invite)
+    invitePassword: demoInvitePassword(invite),
+    guests: (invite.guests ?? []).map(normalizeGuest).sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
 function withDemoInviteStatus(invite: InviteGroup): InviteGroup {
   return {
     ...withDemoInviteDefaults(invite),
-    hasSubmitted: getDemoResponse(invite.id) !== null
+    hasSubmitted: getDemoResponse(invite.id) !== null,
   };
 }
 
@@ -60,7 +78,7 @@ function readJson<T>(key: string, fallback: T): T {
 function readDemoInviteGroups() {
   return readJson<InviteGroup[]>(
     demoInviteGroupsStorageKey,
-    demoInviteGroups.map(withDemoInviteDefaults)
+    demoInviteGroups.map(withDemoInviteDefaults),
   ).map(withDemoInviteDefaults);
 }
 
@@ -68,35 +86,8 @@ function writeDemoInviteGroups(invites: InviteGroup[]) {
   localStorage.setItem(demoInviteGroupsStorageKey, JSON.stringify(invites.map(withDemoInviteDefaults)));
 }
 
-function normalizeDemoResponse(response: RsvpResponse): RsvpResponse {
-  return {
-    ...response,
-    dinnerAttendees: (response.dinnerAttendees || []).map((attendee) => ({
-      ...attendee,
-      mealOption: normalizeDinnerMealOption(attendee.mealOption)
-    }))
-  };
-}
-
 function readDemoResponses() {
-  const responses = readJson<RsvpResponse[]>(demoResponsesStorageKey, demoResponses);
-  const migratedResponses = readDemoInviteGroups().reduce<RsvpResponse[]>((items, invite) => {
-    const stored = localStorage.getItem(localStorageKey(invite.id));
-    if (!stored || items.some((response) => response.inviteGroupId === invite.id)) return items;
-
-    try {
-      return [...items, JSON.parse(stored) as RsvpResponse];
-    } catch {
-      return items;
-    }
-  }, responses);
-
-  const normalized = migratedResponses.map(normalizeDemoResponse);
-  if (migratedResponses.length !== responses.length) {
-    writeDemoResponses(normalized);
-  }
-
-  return normalized;
+  return readJson<RsvpResponse[]>(demoResponsesStorageKey, demoResponses);
 }
 
 function writeDemoResponses(responses: RsvpResponse[]) {
@@ -106,7 +97,7 @@ function writeDemoResponses(responses: RsvpResponse[]) {
 function readDemoGuestPasswords() {
   return readJson(demoGuestPasswordsStorageKey, {
     lunchPassword: "church",
-    fullPassword: "dinner"
+    fullPassword: "dinner",
   });
 }
 
@@ -117,7 +108,7 @@ function readDemoRsvpSettings(): RsvpSettings {
 function readDemoInviteMessageTemplates(): InviteMessageTemplates {
   return {
     ...defaultInviteMessageTemplates,
-    ...readJson<Partial<InviteMessageTemplates>>(demoInviteMessageTemplatesStorageKey, {})
+    ...readJson<Partial<InviteMessageTemplates>>(demoInviteMessageTemplatesStorageKey, {}),
   };
 }
 
@@ -147,53 +138,54 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
 
   const invite = readDemoInviteGroups().find((row) => row.invitePassword === normalizedPassword);
   if (invite) {
-    const role: AccessRole = invite.dinnerAllowedCount > 0 || invite.dinnerGuestNames.length > 0 ? "full" : "lunch";
+    const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited) ? "full" : "lunch";
     return { role, expiresAt, token: `demo-${role}-${invite.id}-${expiresAt}`, inviteGroupId: invite.id };
   }
 
   return null;
 }
 
-const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => ({
-  id: String(row.id),
-  groupName: String(row.group_name ?? row.groupName),
-  invitePassword: row.invite_password || row.invitePassword ? String(row.invite_password ?? row.invitePassword) : null,
-  invitedAt: row.invited_at || row.invitedAt ? String(row.invited_at ?? row.invitedAt) : null,
-  guestNames: Array.isArray(row.guest_names)
-    ? row.guest_names.map(String)
-    : Array.isArray(row.guestNames)
-      ? row.guestNames.map(String)
-      : Array.from({ length: Number(row.ceremony_allowed_count ?? row.ceremonyAllowedCount) }, (_, index) => `Guest ${index + 1}`),
-  dinnerGuestNames: Array.isArray(row.dinner_guest_names)
-    ? row.dinner_guest_names.map(String)
-    : Array.isArray(row.dinnerGuestNames)
-      ? row.dinnerGuestNames.map(String)
-      : [],
-  ceremonyAllowedCount: Number(row.ceremony_allowed_count ?? row.ceremonyAllowedCount),
-  dinnerAllowedCount: Number(row.dinner_allowed_count ?? row.dinnerAllowedCount),
-  notes: row.notes ? String(row.notes) : null,
-  hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted)
+const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGuest => ({
+  id: String(row.id ?? crypto.randomUUID()),
+  sortOrder: Number(row.sort_order ?? row.sortOrder ?? index),
+  name: String(row.name ?? ""),
+  isPlusOne: Boolean(row.is_plus_one ?? row.isPlusOne),
+  customName: row.custom_name ?? row.customName ? String(row.custom_name ?? row.customName) : null,
+  churchInvited: Boolean(row.church_invited ?? row.churchInvited ?? true),
+  dinnerInvited: Boolean(row.dinner_invited ?? row.dinnerInvited ?? false),
+  churchAttending: Boolean(row.church_attending ?? row.churchAttending ?? false),
+  dinnerAttending: Boolean(row.dinner_attending ?? row.dinnerAttending ?? false),
+  dinnerMeal: normalizeDinnerMealOption(row.dinner_meal ?? row.dinnerMeal),
+  dietaryPreference:
+    row.dietary_preference ?? row.dietaryPreference ? String(row.dietary_preference ?? row.dietaryPreference) : "",
+  remarks: row.remarks ? String(row.remarks) : "",
+  churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
+  dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
 });
 
-function draftToResponse(draft: RsvpDraft): RsvpResponse {
-  const now = new Date().toISOString();
+const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
+  const rawGuests = Array.isArray(row.guests) ? (row.guests as Record<string, unknown>[]) : [];
   return {
-    id: crypto.randomUUID(),
-    inviteGroupId: draft.inviteGroupId,
-    responderName: draft.responderName,
-    ceremonyAttendingCount: draft.ceremonyAttendingCount,
-    dinnerAttendingCount: draft.dinnerAttendingCount,
-    generalNotes: draft.generalNotes,
-    lockedForGuestEdit: true,
-    submittedAt: now,
-    updatedAt: now,
-    ceremonyAttendees: draft.ceremonyAttendees,
-    dinnerAttendees: draft.dinnerAttendees.map((attendee) => ({
-      ...attendee,
-      mealOption: normalizeDinnerMealOption(attendee.mealOption)
-    }))
+    id: String(row.id),
+    groupName: String(row.group_name ?? row.groupName),
+    invitePassword:
+      row.invite_password || row.invitePassword ? String(row.invite_password ?? row.invitePassword) : null,
+    invitedAt: row.invited_at || row.invitedAt ? String(row.invited_at ?? row.invitedAt) : null,
+    guests: rawGuests.map(mapInviteGuest).sort((a, b) => a.sortOrder - b.sortOrder),
+    notes: row.notes ? String(row.notes) : null,
+    hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
   };
-}
+};
+
+const mapRsvpResponse = (row: Record<string, unknown>): RsvpResponse => ({
+  id: String(row.id),
+  inviteGroupId: String(row.invite_group_id ?? row.inviteGroupId),
+  responderName: String(row.responder_name ?? row.responderName),
+  generalNotes: row.general_notes ?? row.generalNotes ? String(row.general_notes ?? row.generalNotes) : "",
+  lockedForGuestEdit: Boolean(row.locked_for_guest_edit ?? row.lockedForGuestEdit),
+  submittedAt: String(row.submitted_at ?? row.submittedAt),
+  updatedAt: String(row.updated_at ?? row.updatedAt),
+});
 
 function getDemoResponse(inviteGroupId: string) {
   return readDemoResponses().find((response) => response.inviteGroupId === inviteGroupId) ?? null;
@@ -203,28 +195,32 @@ function upsertDemoResponse(response: RsvpResponse) {
   const responses = readDemoResponses();
   writeDemoResponses([
     ...responses.filter((item) => item.id !== response.id && item.inviteGroupId !== response.inviteGroupId),
-    response
+    response,
   ]);
-  localStorage.setItem(localStorageKey(response.inviteGroupId), JSON.stringify(response));
 }
 
 function buildAdminSummary(rows: (InviteGroup & { rsvp: RsvpResponse | null })[]): AdminSummary {
   return rows.reduce<AdminSummary>(
     (summary, row) => {
       summary.totalInviteGroups += 1;
-      summary.ceremonyInvited += row.guestNames.length || row.ceremonyAllowedCount;
-      summary.dinnerInvited += row.dinnerGuestNames.length || row.dinnerAllowedCount;
 
-      if (row.rsvp) {
-        summary.ceremonyAttending += row.rsvp.ceremonyAttendingCount;
-        summary.dinnerAttending += row.rsvp.dinnerAttendingCount;
-        row.rsvp.dinnerAttendees.forEach((attendee) => {
-          const meal = normalizeDinnerMealOption(attendee.mealOption);
-          summary.mealCounts[meal] = (summary.mealCounts[meal] || 0) + 1;
-        });
-      } else {
+      if (!row.rsvp) {
         summary.pendingResponses += 1;
       }
+
+      row.guests.forEach((guest) => {
+        if (guest.churchInvited) summary.ceremonyInvited += 1;
+        if (guest.dinnerInvited) summary.dinnerInvited += 1;
+
+        if (row.rsvp) {
+          if (guest.churchAttending) summary.ceremonyAttending += 1;
+          if (guest.dinnerAttending) {
+            summary.dinnerAttending += 1;
+            const meal = normalizeDinnerMealOption(guest.dinnerMeal);
+            summary.mealCounts[meal] = (summary.mealCounts[meal] || 0) + 1;
+          }
+        }
+      });
 
       return summary;
     },
@@ -238,9 +234,9 @@ function buildAdminSummary(rows: (InviteGroup & { rsvp: RsvpResponse | null })[]
       mealCounts: {
         "Standard (Chinese Banquet)": 0,
         Halal: 0,
-        Vegetarian: 0
-      }
-    }
+        Vegetarian: 0,
+      },
+    },
   );
 }
 
@@ -278,7 +274,13 @@ export async function searchInviteGroups(query: string): Promise<InviteGroup[]> 
   if (!supabase) {
     return readDemoInviteGroups()
       .filter((invite) =>
-        normalizeName([invite.groupName, invite.invitePassword ?? "", ...invite.guestNames, ...invite.dinnerGuestNames].join(" ")).includes(normalized)
+        normalizeName(
+          [
+            invite.groupName,
+            invite.invitePassword ?? "",
+            ...invite.guests.flatMap((guest) => [guest.name, guest.customName ?? ""]),
+          ].join(" "),
+        ).includes(normalized),
       )
       .map(withDemoInviteStatus);
   }
@@ -301,7 +303,7 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
 
     return {
       inviteGroup: withDemoInviteStatus(inviteGroup),
-      rsvp: getDemoResponse(inviteGroupId)
+      rsvp: getDemoResponse(inviteGroupId),
     };
   }
 
@@ -314,78 +316,88 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
     throw new Error("Invite group not found.");
   }
 
-  const inviteGroup = mapInviteGroup(data.invite_group);
-  const response = data.rsvp_response;
-
   return {
-    inviteGroup,
-    rsvp: response
-      ? {
-          id: response.id,
-          inviteGroupId: response.invite_group_id,
-          responderName: response.responder_name,
-          ceremonyAttendingCount: response.ceremony_attending_count,
-          dinnerAttendingCount: response.dinner_attending_count,
-          generalNotes: response.general_notes ?? "",
-          lockedForGuestEdit: response.locked_for_guest_edit,
-          submittedAt: response.submitted_at,
-          updatedAt: response.updated_at,
-          ceremonyAttendees: (data.ceremony_attendees ?? []).map(
-            (attendee: Record<string, unknown>) => ({
-              attendeeIndex: Number(attendee.attendee_index),
-              attendeeLabel: String(attendee.attendee_label),
-              dietaryPreference: attendee.dietary_preference ? String(attendee.dietary_preference) : ""
-            })
-          ),
-          dinnerAttendees: (data.dinner_attendees ?? []).map((attendee: Record<string, unknown>) => ({
-            attendeeIndex: Number(attendee.attendee_index),
-            attendeeLabel: String(attendee.attendee_label),
-            mealOption: normalizeDinnerMealOption(attendee.meal_option),
-            dietaryPreference: attendee.dietary_preference ? String(attendee.dietary_preference) : ""
-          }))
-        }
-      : null
+    inviteGroup: mapInviteGroup(data.invite_group),
+    rsvp: data.rsvp_response ? mapRsvpResponse(data.rsvp_response) : null,
   };
 }
 
-export async function submitGuestRsvp(draft: RsvpDraft): Promise<RsvpResponse> {
+export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
     assertRsvpWritesOpen();
-    const existing = getDemoResponse(draft.inviteGroupId);
-    const response = existing
-      ? {
-          ...draftToResponse(draft),
-          id: existing.id,
-          submittedAt: existing.submittedAt
-        }
-      : draftToResponse(draft);
+    const invites = readDemoInviteGroups();
+    const existingGroup = invites.find((invite) => invite.id === draft.inviteGroupId);
+    if (!existingGroup) {
+      throw new Error("Invite group not found.");
+    }
+
+    const draftByGuestId = new Map(draft.guests.map((g) => [g.guestId, g]));
+    const updatedGuests: InviteGuest[] = existingGroup.guests.map((guest) => {
+      const submitted = draftByGuestId.get(guest.id);
+      if (!submitted) {
+        return {
+          ...guest,
+          churchAttending: false,
+          dinnerAttending: false,
+        };
+      }
+
+      const churchAttending = Boolean(guest.churchInvited && submitted.churchAttending);
+      const dinnerAttending = Boolean(guest.dinnerInvited && submitted.dinnerAttending);
+      const customName = guest.isPlusOne ? submitted.customName.trim() || null : guest.customName;
+
+      if (guest.isPlusOne && (churchAttending || dinnerAttending) && !customName) {
+        throw new Error(`Please enter a name for ${guest.name.trim() || "your +1 guest"}.`);
+      }
+
+      return {
+        ...guest,
+        customName,
+        churchAttending,
+        dinnerAttending,
+        dinnerMeal: normalizeDinnerMealOption(submitted.dinnerMeal),
+        dietaryPreference: submitted.dietaryPreference.trim(),
+      };
+    });
+
+    const updatedGroup: InviteGroup = {
+      ...existingGroup,
+      guests: updatedGuests,
+      hasSubmitted: true,
+    };
+    writeDemoInviteGroups(invites.map((item) => (item.id === updatedGroup.id ? updatedGroup : item)));
+
+    const existingResponse = getDemoResponse(draft.inviteGroupId);
+    const now = new Date().toISOString();
+    const response: RsvpResponse = {
+      id: existingResponse?.id ?? crypto.randomUUID(),
+      inviteGroupId: draft.inviteGroupId,
+      responderName: draft.responderName.trim(),
+      generalNotes: draft.generalNotes.trim(),
+      lockedForGuestEdit: true,
+      submittedAt: existingResponse?.submittedAt ?? now,
+      updatedAt: now,
+    };
     upsertDemoResponse(response);
-    return response;
+
+    return { inviteGroup: updatedGroup, rsvp: response };
   }
 
   const { error } = await supabase.rpc("submit_guest_rsvp", {
     payload: {
       invite_group_id: draft.inviteGroupId,
       responder_name: draft.responderName,
-      ceremony_attending_count: draft.ceremonyAttendingCount,
-      dinner_attending_count: draft.dinnerAttendingCount,
       general_notes: draft.generalNotes,
-      ceremony_attendees: draft.ceremonyAttendees,
-      dinner_attendees: draft.dinnerAttendees
-    }
+      guests: draft.guests,
+    },
   });
 
   if (error) {
     throw error;
   }
 
-  const result = await getInviteWithRsvp(draft.inviteGroupId);
-  if (!result.rsvp) {
-    throw new Error("RSVP submitted but could not be loaded.");
-  }
-
-  return result.rsvp;
+  return getInviteWithRsvp(draft.inviteGroupId);
 }
 
 export async function getAdminSummary(): Promise<AdminSummary> {
@@ -403,7 +415,7 @@ export async function listAdminInvites() {
     return readDemoInviteGroups()
       .map((invite) => ({
         ...withDemoInviteStatus(invite),
-        rsvp: responses.find((response) => response.inviteGroupId === invite.id) ?? null
+        rsvp: responses.find((response) => response.inviteGroupId === invite.id) ?? null,
       }))
       .sort((first, second) => first.groupName.localeCompare(second.groupName));
   }
@@ -412,31 +424,44 @@ export async function listAdminInvites() {
   return payload.rows;
 }
 
+export type CreateAdminGuestInput = {
+  name: string;
+  isPlusOne?: boolean;
+  churchInvited: boolean;
+  dinnerInvited: boolean;
+  remarks?: string;
+};
+
 export async function createAdminInviteGroup(input: {
   groupName: string;
   invitePassword?: string;
-  guestNames?: string[];
-  dinnerGuestNames?: string[];
-  ceremonyAllowedCount: number;
-  dinnerAllowedCount: number;
+  guests: CreateAdminGuestInput[];
   notes: string;
 }) {
-  const providedGuestNames = input.guestNames?.filter(Boolean) ?? [];
-  const guestNames = providedGuestNames.length
-    ? providedGuestNames
-    : Array.from({ length: input.ceremonyAllowedCount }, (_, index) => `Guest ${index + 1}`);
-  const providedDinnerGuestNames = input.dinnerGuestNames?.filter(Boolean) ?? [];
-  const dinnerGuestNames = providedDinnerGuestNames.length ? providedDinnerGuestNames : guestNames.slice(0, input.dinnerAllowedCount);
+  const cleanedGuests: InviteGuest[] = input.guests
+    .map((guest, index) =>
+      normalizeGuest(
+        {
+          id: crypto.randomUUID(),
+          sortOrder: index,
+          name: guest.name.trim() || (guest.isPlusOne ? "Plus One" : ""),
+          isPlusOne: Boolean(guest.isPlusOne),
+          churchInvited: guest.churchInvited,
+          dinnerInvited: guest.dinnerInvited,
+          remarks: guest.remarks?.trim() ?? "",
+        },
+        index,
+      ),
+    )
+    .filter((guest) => guest.name);
+
   const inviteGroup: InviteGroup = {
     id: crypto.randomUUID(),
-    groupName: input.groupName,
+    groupName: input.groupName.trim(),
     invitePassword: input.invitePassword?.trim() || undefined,
-    guestNames,
-    dinnerGuestNames,
-    ceremonyAllowedCount: input.ceremonyAllowedCount,
-    dinnerAllowedCount: input.dinnerAllowedCount,
-    notes: input.notes,
-    invitedAt: null
+    guests: cleanedGuests,
+    notes: input.notes.trim() || null,
+    invitedAt: null,
   };
 
   if (!getSupabaseBrowserClient()) {
@@ -456,7 +481,6 @@ export async function deleteAdminInviteGroup(inviteGroupId: string) {
   if (!getSupabaseBrowserClient()) {
     writeDemoInviteGroups(readDemoInviteGroups().filter((invite) => invite.id !== inviteGroupId));
     writeDemoResponses(readDemoResponses().filter((response) => response.inviteGroupId !== inviteGroupId));
-    localStorage.removeItem(localStorageKey(inviteGroupId));
     return;
   }
 
@@ -467,8 +491,7 @@ export async function updateAdminInviteGroup(input: {
   id: string;
   groupName: string;
   invitePassword: string;
-  guestNames: string[];
-  dinnerGuestNames: string[];
+  guests: InviteGuest[];
   notes: string;
 }) {
   if (!getSupabaseBrowserClient()) {
@@ -480,13 +503,10 @@ export async function updateAdminInviteGroup(input: {
 
     const updated = withDemoInviteDefaults({
       ...existing,
-      groupName: input.groupName,
-      invitePassword: input.invitePassword,
-      guestNames: input.guestNames,
-      dinnerGuestNames: input.dinnerGuestNames,
-      ceremonyAllowedCount: input.guestNames.length,
-      dinnerAllowedCount: input.dinnerGuestNames.length,
-      notes: input.notes
+      groupName: input.groupName.trim(),
+      invitePassword: input.invitePassword.trim(),
+      guests: input.guests.map((guest, index) => normalizeGuest({ ...guest, sortOrder: index }, index)),
+      notes: input.notes.trim() || null,
     });
     writeDemoInviteGroups(invites.map((invite) => (invite.id === input.id ? updated : invite)));
     return updated;
@@ -505,7 +525,7 @@ export async function updateAdminRsvp(response: RsvpResponse) {
       ...response,
       updatedAt: new Date().toISOString(),
       submittedAt: response.submittedAt || new Date().toISOString(),
-      lockedForGuestEdit: true
+      lockedForGuestEdit: true,
     });
     return;
   }
@@ -521,7 +541,21 @@ export async function deleteAdminRsvp(responseId: string) {
     const response = readDemoResponses().find((item) => item.id === responseId);
     writeDemoResponses(readDemoResponses().filter((item) => item.id !== responseId));
     if (response) {
-      localStorage.removeItem(localStorageKey(response.inviteGroupId));
+      const invites = readDemoInviteGroups();
+      writeDemoInviteGroups(
+        invites.map((invite) =>
+          invite.id === response.inviteGroupId
+            ? {
+                ...invite,
+                guests: invite.guests.map((guest) => ({
+                  ...guest,
+                  churchAttending: false,
+                  dinnerAttending: false,
+                })),
+              }
+            : invite,
+        ),
+      );
     }
     return;
   }
@@ -529,15 +563,34 @@ export async function deleteAdminRsvp(responseId: string) {
   await adminApiJson<{ ok: boolean }>(`/api/admin/rsvp/${responseId}`, { method: "DELETE" });
 }
 
-export async function setAdminCheckIn(inviteGroupId: string, eventType: "ceremony" | "dinner", checkedInNames: string[]) {
+export async function setAdminCheckIn(
+  inviteGroupId: string,
+  eventType: CheckInEventType,
+  checkedInGuestIds: string[],
+) {
   if (!getSupabaseBrowserClient()) {
-    localStorage.setItem(`wedding-check-in:${inviteGroupId}:${eventType}`, JSON.stringify(checkedInNames));
+    const checkedSet = new Set(checkedInGuestIds);
+    const invites = readDemoInviteGroups();
+    writeDemoInviteGroups(
+      invites.map((invite) =>
+        invite.id === inviteGroupId
+          ? {
+              ...invite,
+              guests: invite.guests.map((guest) =>
+                eventType === "ceremony"
+                  ? { ...guest, churchCheckedIn: checkedSet.has(guest.id) }
+                  : { ...guest, dinnerCheckedIn: checkedSet.has(guest.id) },
+              ),
+            }
+          : invite,
+      ),
+    );
     return;
   }
 
   await adminApiJson<{ ok: boolean }>("/api/admin/check-ins", {
     method: "PUT",
-    body: JSON.stringify({ inviteGroupId, eventType, checkedInNames }),
+    body: JSON.stringify({ inviteGroupId, eventType, checkedInGuestIds }),
   });
 }
 
@@ -553,7 +606,7 @@ export async function updateGuestPasswords(input: { lunchPassword: string; fullP
   if (!getSupabaseBrowserClient()) {
     const passwords = {
       lunchPassword: input.lunchPassword.trim(),
-      fullPassword: input.fullPassword.trim()
+      fullPassword: input.fullPassword.trim(),
     };
     localStorage.setItem(demoGuestPasswordsStorageKey, JSON.stringify(passwords));
     return passwords;
@@ -577,7 +630,7 @@ export async function getRsvpSettings(): Promise<RsvpSettings> {
   }
 
   return {
-    rsvpDeadline: data?.rsvp_deadline ? String(data.rsvp_deadline) : null
+    rsvpDeadline: data?.rsvp_deadline ? String(data.rsvp_deadline) : null,
   };
 }
 
@@ -612,7 +665,7 @@ export async function updateInviteMessageTemplates(input: InviteMessageTemplates
     lunchTemplate: input.lunchTemplate.trim(),
     dinnerTemplate: input.dinnerTemplate.trim(),
     saveTheDateTemplate: input.saveTheDateTemplate?.trim() || defaultInviteMessageTemplates.saveTheDateTemplate,
-    saveTheDateUrl: input.saveTheDateUrl?.trim() || ""
+    saveTheDateUrl: input.saveTheDateUrl?.trim() || "",
   };
   if (!templates.lunchTemplate || !templates.dinnerTemplate || !templates.saveTheDateTemplate) {
     throw new Error("Lunch, dinner, and save the date invite message templates are required.");
@@ -699,50 +752,31 @@ export async function getGuestCheckInState(input: {
     }
 
     const eventType = input.eventType ?? (await getActiveCheckInEvent());
-    const responses = readDemoResponses();
-    const rsvp = responses.find((item) => item.inviteGroupId === group.id) ?? null;
+    const rsvp = getDemoResponse(group.id);
     const hasRsvp = rsvp !== null;
 
-    let candidateNames: string[] = [];
-    if (hasRsvp && rsvp) {
-      if (eventType === "ceremony") {
-        candidateNames = rsvp.ceremonyAttendees.map((a) => a.attendeeLabel.trim()).filter(Boolean);
-      } else {
-        candidateNames = rsvp.dinnerAttendees.map((a) => a.attendeeLabel.trim()).filter(Boolean);
-      }
-    }
+    const attendingGuests = hasRsvp
+      ? group.guests.filter((g) => (eventType === "ceremony" ? g.churchAttending : g.dinnerAttending))
+      : [];
 
-    if (!candidateNames.length) {
-      if (eventType === "ceremony") {
-        candidateNames = group.guestNames;
-      } else {
-        candidateNames = group.dinnerGuestNames.length ? group.dinnerGuestNames : group.guestNames;
-      }
-    }
+    const candidateGuests = attendingGuests.length
+      ? attendingGuests
+      : group.guests.filter((g) => (eventType === "ceremony" ? g.churchInvited : g.dinnerInvited));
 
-    const storedCheckInRaw = localStorage.getItem(`wedding-check-in:${group.id}:${eventType}`);
-    let checkedInNames: string[] = [];
-    if (storedCheckInRaw) {
-      try {
-        const parsed = JSON.parse(storedCheckInRaw);
-        if (Array.isArray(parsed)) {
-          checkedInNames = parsed.map(String);
-        }
-      } catch {
-        checkedInNames = [];
-      }
-    }
-
-    const attendees: GuestCheckInAttendee[] = candidateNames.map((name) => ({
-      name,
-      checkedIn: checkedInNames.includes(name),
+    const attendees: GuestCheckInAttendee[] = candidateGuests.map((guest) => ({
+      guestId: guest.id,
+      name: getGuestDisplayName(guest),
+      isPlusOne: guest.isPlusOne,
+      checkedIn: eventType === "ceremony" ? guest.churchCheckedIn : guest.dinnerCheckedIn,
     }));
 
+    const checkedInGuestIds = attendees.filter((a) => a.checkedIn).map((a) => a.guestId);
+
     return {
-      inviteGroup: group,
+      inviteGroup: withDemoInviteStatus(group),
       eventType,
       attendees,
-      checkedInNames,
+      checkedInGuestIds,
       hasRsvp,
     };
   }
@@ -766,13 +800,10 @@ export async function getGuestCheckInState(input: {
 export async function submitGuestCheckIn(input: {
   inviteGroupId: string;
   eventType: CheckInEventType;
-  checkedInNames: string[];
+  checkedInGuestIds: string[];
 }): Promise<{ ok: boolean }> {
   if (!getSupabaseBrowserClient()) {
-    localStorage.setItem(
-      `wedding-check-in:${input.inviteGroupId}:${input.eventType}`,
-      JSON.stringify(input.checkedInNames)
-    );
+    await setAdminCheckIn(input.inviteGroupId, input.eventType, input.checkedInGuestIds);
     return { ok: true };
   }
 
@@ -793,4 +824,3 @@ export async function submitGuestCheckIn(input: {
 
   return { ok: true };
 }
-

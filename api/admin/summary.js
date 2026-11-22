@@ -13,23 +13,42 @@ export default async function handler(req, res) {
 
   try {
     const rows = await listAdminInviteRows();
-    const responses = rows.map((row) => row.rsvp).filter(Boolean);
     const mealCounts = Object.fromEntries(dinnerMealOptions.map((option) => [option, 0]));
-    responses.forEach((response) => {
-      response.dinnerAttendees.forEach((attendee) => {
-        const meal = normalizeDinnerMealOption(attendee.mealOption);
-        mealCounts[meal] = (mealCounts[meal] || 0) + 1;
+
+    let ceremonyInvited = 0;
+    let ceremonyAttending = 0;
+    let dinnerInvited = 0;
+    let dinnerAttending = 0;
+    let pendingResponses = 0;
+
+    rows.forEach((group) => {
+      if (!group.rsvp) {
+        pendingResponses += 1;
+      }
+
+      group.guests.forEach((guest) => {
+        if (guest.churchInvited) ceremonyInvited += 1;
+        if (guest.dinnerInvited) dinnerInvited += 1;
+
+        if (group.rsvp) {
+          if (guest.churchAttending) ceremonyAttending += 1;
+          if (guest.dinnerAttending) {
+            dinnerAttending += 1;
+            const meal = normalizeDinnerMealOption(guest.dinnerMeal);
+            mealCounts[meal] = (mealCounts[meal] || 0) + 1;
+          }
+        }
       });
     });
 
     res.status(200).json({
       summary: {
         totalInviteGroups: rows.length,
-        ceremonyInvited: rows.reduce((sum, group) => sum + group.ceremonyAllowedCount, 0),
-        ceremonyAttending: responses.reduce((sum, response) => sum + response.ceremonyAttendingCount, 0),
-        dinnerInvited: rows.reduce((sum, group) => sum + group.dinnerAllowedCount, 0),
-        dinnerAttending: responses.reduce((sum, response) => sum + response.dinnerAttendingCount, 0),
-        pendingResponses: rows.length - responses.length,
+        ceremonyInvited,
+        ceremonyAttending,
+        dinnerInvited,
+        dinnerAttending,
+        pendingResponses,
         mealCounts,
       },
     });

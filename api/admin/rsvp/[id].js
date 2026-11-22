@@ -9,8 +9,26 @@ export default async function handler(req, res) {
     const supabase = getServiceClient();
 
     if (req.method === "DELETE") {
+      const { data: existing } = await supabase
+        .from("rsvp_responses")
+        .select("invite_group_id")
+        .eq("id", req.query.id)
+        .maybeSingle();
+
       const { error } = await supabase.from("rsvp_responses").delete().eq("id", req.query.id);
       if (error) throw error;
+
+      if (existing?.invite_group_id) {
+        await supabase
+          .from("invite_guests")
+          .update({
+            church_attending: false,
+            dinner_attending: false,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("invite_group_id", existing.invite_group_id);
+      }
+
       res.status(200).json({ ok: true });
       return;
     }
@@ -27,53 +45,14 @@ export default async function handler(req, res) {
         id: response.id,
         invite_group_id: response.inviteGroupId,
         responder_name: response.responderName,
-        ceremony_attending_count: response.ceremonyAttendingCount,
-        dinner_attending_count: response.dinnerAttendingCount,
         general_notes: response.generalNotes,
         locked_for_guest_edit: true,
         submitted_at: response.submittedAt || timestamp,
         updated_at: timestamp,
       },
-      { onConflict: "id" },
+      { onConflict: "invite_group_id" },
     );
     if (responseError) throw responseError;
-
-    const { error: deleteCeremonyError } = await supabase
-      .from("ceremony_attendees")
-      .delete()
-      .eq("rsvp_response_id", response.id);
-    if (deleteCeremonyError) throw deleteCeremonyError;
-
-    const { error: deleteDinnerError } = await supabase
-      .from("dinner_attendees")
-      .delete()
-      .eq("rsvp_response_id", response.id);
-    if (deleteDinnerError) throw deleteDinnerError;
-
-    if (response.ceremonyAttendees?.length) {
-      const { error } = await supabase.from("ceremony_attendees").insert(
-        response.ceremonyAttendees.map((attendee) => ({
-          rsvp_response_id: response.id,
-          attendee_index: attendee.attendeeIndex,
-          attendee_label: attendee.attendeeLabel,
-          dietary_preference: attendee.dietaryPreference,
-        })),
-      );
-      if (error) throw error;
-    }
-
-    if (response.dinnerAttendees?.length) {
-      const { error } = await supabase.from("dinner_attendees").insert(
-        response.dinnerAttendees.map((attendee) => ({
-          rsvp_response_id: response.id,
-          attendee_index: attendee.attendeeIndex,
-          attendee_label: attendee.attendeeLabel,
-          meal_option: attendee.mealOption,
-          dietary_preference: attendee.dietaryPreference,
-        })),
-      );
-      if (error) throw error;
-    }
 
     res.status(200).json({ ok: true });
   } catch (error) {

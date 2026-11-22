@@ -19,7 +19,7 @@ function renderCheckInPage(initialEntries = ["/check-in"]) {
           </Routes>
         </RsvpModalProvider>
       </AuthProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 
@@ -56,10 +56,10 @@ describe("CheckInPage Component", () => {
     await createAdminInviteGroup({
       groupName: "The Wang Family",
       invitePassword: "wang-pass-999",
-      guestNames: ["David Wang", "Elena Wang"],
-      dinnerGuestNames: ["David Wang", "Elena Wang"],
-      ceremonyAllowedCount: 2,
-      dinnerAllowedCount: 2,
+      guests: [
+        { name: "David Wang", churchInvited: true, dinnerInvited: true },
+        { name: "Elena Wang", churchInvited: true, dinnerInvited: true },
+      ],
       notes: "",
     });
 
@@ -71,7 +71,6 @@ describe("CheckInPage Component", () => {
     fireEvent.change(input, { target: { value: "wang-pass-999" } });
     fireEvent.click(submitBtn);
 
-    // Wait for roster phase
     await waitFor(() => {
       expect(screen.getByText("The Wang Family")).toBeDefined();
     });
@@ -82,41 +81,32 @@ describe("CheckInPage Component", () => {
     expect(davidCheckbox).toBeDefined();
     expect(elenaCheckbox).toBeDefined();
 
-    // Check in David only
     fireEvent.click(davidCheckbox);
 
     const confirmBtn = screen.getByRole("button", { name: /confirm check-in/i });
     fireEvent.click(confirmBtn);
 
-    // Wait for confirmation phase
     await waitFor(() => {
       expect(screen.getByText(/you're checked in!/i)).toBeDefined();
       expect(screen.getByText(/Arrived Attendees \(1 of 2\)/i)).toBeDefined();
     });
 
-    // Test Edit flow
     const editBtn = screen.getByRole("button", { name: /edit check-in/i });
     fireEvent.click(editBtn);
 
-    // Back in edit mode: check in Elena too
     await waitFor(() => {
       expect(screen.getByRole("checkbox", { name: /Elena Wang/i })).toBeDefined();
     });
 
-    const elenaCheckboxEdit = screen.getByRole("checkbox", { name: /Elena Wang/i });
-    fireEvent.click(elenaCheckboxEdit);
-
-    const confirmBtnEdit = screen.getByRole("button", { name: /confirm check-in/i });
-    fireEvent.click(confirmBtnEdit);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Elena Wang/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm check-in/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/you're checked in!/i)).toBeDefined();
       expect(screen.getByText(/Arrived Attendees \(2 of 2\)/i)).toBeDefined();
     });
 
-    // Test Check in another group (sign out)
-    const switchGroupBtn = screen.getByRole("button", { name: /check in another group/i });
-    fireEvent.click(switchGroupBtn);
+    fireEvent.click(screen.getByRole("button", { name: /check in another group/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /wedding check-in/i })).toBeDefined();

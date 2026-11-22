@@ -1,3 +1,4 @@
+import { getGuestDisplayName } from "../../types/rsvp";
 import type { AdminInviteRow } from "./types";
 
 export function exportCsv(rows: AdminInviteRow[]) {
@@ -5,32 +6,46 @@ export function exportCsv(rows: AdminInviteRow[]) {
         "group_name",
         "invite_password",
         "invited_at",
-        "ceremony_allowed",
-        "dinner_allowed",
+        "ceremony_invited",
+        "dinner_invited",
         "rsvp_submitted",
         "ceremony_attending",
         "dinner_attending",
+        "guests",
         "dinner_meals",
         "notes",
     ];
-    const body = rows.map((row) =>
-        [
+    const body = rows.map((row) => {
+        const ceremonyInvited = row.guests.filter((g) => g.churchInvited).length;
+        const dinnerInvited = row.guests.filter((g) => g.dinnerInvited).length;
+        const ceremonyAttending = row.rsvp ? row.guests.filter((g) => g.churchAttending).length : 0;
+        const dinnerAttending = row.rsvp ? row.guests.filter((g) => g.dinnerAttending).length : 0;
+        const guestSummary = row.guests
+            .map((g) => `${getGuestDisplayName(g)}${g.isPlusOne ? " (+1)" : ""}`)
+            .join("; ");
+        const dinnerMeals = row.rsvp
+            ? row.guests
+                  .filter((g) => g.dinnerAttending)
+                  .map((g) => `${getGuestDisplayName(g)}:${g.dinnerMeal}`)
+                  .join("; ")
+            : "";
+
+        return [
             row.groupName,
             row.invitePassword ?? "",
             row.invitedAt ?? "",
-            row.ceremonyAllowedCount,
-            row.dinnerAllowedCount,
+            ceremonyInvited,
+            dinnerInvited,
             row.rsvp ? "yes" : "no",
-            row.rsvp?.ceremonyAttendingCount ?? 0,
-            row.rsvp?.dinnerAttendingCount ?? 0,
-            row.rsvp?.dinnerAttendees
-                .map((attendee) => `${attendee.attendeeLabel}:${attendee.mealOption}`)
-                .join("; ") ?? "",
-            row.rsvp?.generalNotes ?? row.notes ?? "",
+            ceremonyAttending,
+            dinnerAttending,
+            guestSummary,
+            dinnerMeals,
+            row.rsvp?.generalNotes || row.notes || "",
         ]
             .map((value) => `"${String(value).replaceAll('"', '""')}"`)
-            .join(","),
-    );
+            .join(",");
+    });
 
     const blob = new Blob([[headers.join(","), ...body].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
