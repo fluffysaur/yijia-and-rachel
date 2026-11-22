@@ -462,7 +462,44 @@ export function AdminPage() {
         <Layout>
             <main className="bg-cream/50 pb-14 pt-28">
                 <div className="section-shell">
-                    <AdminHeader />
+                    <AdminHeader
+                        activeTab={activeTab}
+                        rightSlot={
+                            activeTab === "check-in" ? (
+                                <div className="space-y-2">
+                                    <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-taupe md:text-right">
+                                        Active Event
+                                    </span>
+                                    <div className="inline-flex rounded-xs border border-taupe/20 bg-taupe/10 p-1">
+                                        <button
+                                            type="button"
+                                            disabled={savingActiveEvent}
+                                            onClick={() => void handleActiveEventChange("ceremony")}
+                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition ${
+                                                activeCheckInEvent === "ceremony"
+                                                    ? "bg-white text-ink shadow-xs"
+                                                    : "text-ink/75 hover:text-ink"
+                                            }`}
+                                        >
+                                            Church
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={savingActiveEvent}
+                                            onClick={() => void handleActiveEventChange("dinner")}
+                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition ${
+                                                activeCheckInEvent === "dinner"
+                                                    ? "bg-white text-ink shadow-xs"
+                                                    : "text-ink/75 hover:text-ink"
+                                            }`}
+                                        >
+                                            Dinner
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : null
+                        }
+                    />
 
                     <div>
                         {message ? (
@@ -561,20 +598,18 @@ export function AdminPage() {
 
                         {activeTab === "check-in" ? (
                             <div className="mt-8 space-y-8">
-                                <AdminCheckInQrCard
-                                    activeEvent={activeCheckInEvent}
-                                    onEventChange={handleActiveEventChange}
-                                    savingEvent={savingActiveEvent}
-                                />
                                 <AdminCheckInRoster
                                     rows={rows}
                                     activeEvent={activeCheckInEvent}
+                                    onEventChange={handleActiveEventChange}
+                                    savingEvent={savingActiveEvent}
                                     refreshing={adminDataRefreshing}
                                     onRefresh={() => void loadAdminData()}
                                     onToggleCheckIn={(row, eventType, guestId) =>
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                 />
+                                <AdminCheckInQrCard activeEvent={activeCheckInEvent} />
                             </div>
                         ) : null}
 
