@@ -36,5 +36,6 @@ This project follows specific design system invariants and verification rules.
    - Particle/canvas ambient animations (falling petals or leaves) are confined to the Hero section to keep reading sections legible.
    - Must respect `prefers-reduced-motion`.
 
-7. **Verification**:
-   - Always run `npm test -- --run` and `npm run build` before completing work.
+7. **Verification & Workflow**:
+   - Always run `pnpm run check` (lint 0 warnings, build, unit tests) before completing work, and `pnpm run test:e2e` when UI flows changed.
+   - Follow git, PR, screenshot, migration, and backlog conventions in [AGENTS.md](AGENTS.md) and [docs/agent-workflow.md](docs/agent-workflow.md).
