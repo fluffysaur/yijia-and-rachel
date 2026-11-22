@@ -12,6 +12,7 @@ export { DeleteInviteModal } from "./sections/DeleteInviteModal";
 export { EditRsvpModal } from "./sections/EditRsvpModal";
 export { InviteMessageModal } from "./sections/InviteMessageModal";
 export { InviteGroupsSection } from "./sections/InviteGroupsSection";
+export { NotionSyncModal } from "./sections/NotionSyncModal";
 export { createNewInviteGuestRow } from "./createNewInviteGuestRow";
 export { exportCsv } from "./exportCsv";
 export type { AdminInviteRow, AdminRsvpEditState, NewInviteFormState, NewInviteGuestRow } from "./types";

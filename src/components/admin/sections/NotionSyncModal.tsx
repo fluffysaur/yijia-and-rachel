@@ -1,0 +1,227 @@
+import { useEffect, useState } from "react";
+import { Button } from "../../Button";
+import { FadeModal } from "../../FadeModal";
+import { applyNotionSync, previewNotionSync } from "../../../lib/rsvpRepository";
+import type { NotionSyncApplied, NotionSyncPreview } from "../../../types/notionSync";
+
+type ChangeItem = { key: string; title: string; detail: string; flagged: boolean };
+
+function RsvpBadge() {
+    return (
+        <span className="ml-2 inline-flex rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+            Has RSVP
+        </span>
+    );
+}
+
+function ChangeList({ heading, items }: { heading: string; items: ChangeItem[] }) {
+    if (!items.length) return null;
+    return (
+        <div>
+            <h3 className="font-display text-xl text-ink">
+                {heading} <span className="text-ink/60">({items.length})</span>
+            </h3>
+            <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
+                {items.map((item) => (
+                    <li key={item.key} className={`py-2 text-sm ${item.flagged ? "text-rose" : "text-ink"}`}>
+                        <span className="font-medium">{item.title}</span>
+                        {item.flagged ? <RsvpBadge /> : null}
+                        {item.detail ? (
+                            <span className={`block ${item.flagged ? "text-rose/80" : "text-ink/70"}`}>
+                                {item.detail}
+                            </span>
+                        ) : null}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+function describeApplied(applied: NotionSyncApplied) {
+    const parts = [
+        [applied.groupsCreated, "invites created"],
+        [applied.groupsUpdated, "invites updated"],
+        [applied.groupsDeleted, "invites removed"],
+        [applied.guestsAdded, "guests added"],
+        [applied.guestsUpdated, "guests updated"],
+        [applied.guestsRemoved, "guests removed"],
+    ] as const;
+    const summary = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
+    return summary.length ? `Synced: ${summary.join(", ")}.` : "Synced. Nothing needed to change.";
+}
+
+export function NotionSyncModal({
+    open,
+    onClose,
+    onApplied,
+}: {
+    open: boolean;
+    onClose: () => void;
+    onApplied: () => void;
+}) {
+    const [preview, setPreview] = useState<NotionSyncPreview | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [applying, setApplying] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [applied, setApplied] = useState<NotionSyncApplied | null>(null);
+    const [confirmed, setConfirmed] = useState(false);
+
+    useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
+        setPreview(null);
+        setApplied(null);
+        setError(null);
+        setConfirmed(false);
+        setLoading(true);
+        previewNotionSync()
+            .then((result) => {
+                if (!cancelled) setPreview(result);
+            })
+            .catch((cause: unknown) => {
+                if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to read Notion.");
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [open]);
+
+    const apply = async () => {
+        if (!preview) return;
+        setApplying(true);
+        setError(null);
+        try {
+            setApplied(await applyNotionSync(preview.flaggedCount));
+            onApplied();
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Notion sync failed.");
+        } finally {
+            setApplying(false);
+        }
+    };
+
+    const groupItems: ChangeItem[] = preview
+        ? [
+              ...preview.groupCreates.map((group) => ({
+                  key: `create-${group.ref}`,
+                  title: group.groupName,
+                  detail: "New invite (password generated)",
+                  flagged: false,
+              })),
+              ...preview.groupUpdates.map((group) => ({
+                  key: `update-${group.id}`,
+                  title: group.groupName,
+                  detail: group.changes.join(", "),
+                  flagged: false,
+              })),
+          ]
+        : [];
+    const guestItems: ChangeItem[] = preview
+        ? [
+              ...preview.guestInserts.map((guest, index) => ({
+                  key: `insert-${index}`,
+                  title: guest.name,
+                  detail: `Added to ${guest.groupName}`,
+                  flagged: false,
+              })),
+              ...preview.guestUpdates.map((guest) => ({
+                  key: `guest-${guest.id}`,
+                  title: guest.fields.name,
+                  detail: `${guest.groupName}: ${guest.changes.join(", ")}`,
+                  flagged: guest.flagged,
+              })),
+          ]
+        : [];
+    const removalItems: ChangeItem[] = preview
+        ? [
+              ...preview.groupDeletes.map((group) => ({
+                  key: `delete-group-${group.id}`,
+                  title: group.groupName,
+                  detail: `Invite not in Notion. Removes ${group.guestCount} guest(s)`,
+                  flagged: group.flagged,
+              })),
+              ...preview.guestDeletes.map((guest) => ({
+                  key: `delete-guest-${guest.id}`,
+                  title: guest.name,
+                  detail: `Removed from ${guest.groupName}`,
+                  flagged: guest.flagged,
+              })),
+          ]
+        : [];
+    const hasChanges = groupItems.length + guestItems.length + removalItems.length > 0;
+    const needsConfirm = Boolean(preview && preview.flaggedCount > 0);
+    const busy = loading || applying;
+
+    return (
+        <FadeModal open={open} title="Sync from Notion" onClose={onClose} closeDisabled={applying}>
+            <div className="space-y-6">
+                {loading ? <p className="text-base text-ink/80">Reading the Notion Guest List...</p> : null}
+
+                {error ? (
+                    <p className="rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose">{error}</p>
+                ) : null}
+
+                {applied ? <p className="text-base leading-relaxed text-ink">{describeApplied(applied)}</p> : null}
+
+                {preview && !applied ? (
+                    <>
+                        <p className="text-base leading-relaxed text-ink/80">
+                            Read {preview.stats.notionRows} Notion rows.
+                            {preview.stats.notInvited
+                                ? ` ${preview.stats.notInvited} with neither Church nor Dinner ticked were skipped.`
+                                : ""}
+                        </p>
+
+                        {preview.warnings.length ? (
+                            <ul className="space-y-1 rounded-xs border border-taupe/20 bg-cream px-4 py-3 text-sm text-ink">
+                                {preview.warnings.map((warning) => (
+                                    <li key={warning}>{warning}</li>
+                                ))}
+                            </ul>
+                        ) : null}
+
+                        {hasChanges ? (
+                            <div className="max-h-96 space-y-6 overflow-y-auto pr-1">
+                                <ChangeList heading="Invites" items={groupItems} />
+                                <ChangeList heading="Guests" items={guestItems} />
+                                <ChangeList heading="Removals" items={removalItems} />
+                            </div>
+                        ) : (
+                            <p className="text-base text-ink">Everything already matches Notion.</p>
+                        )}
+
+                        {needsConfirm ? (
+                            <label className="flex cursor-pointer items-start gap-3 text-sm text-rose">
+                                <input
+                                    type="checkbox"
+                                    className="mt-1 size-4 accent-rose"
+                                    checked={confirmed}
+                                    onChange={(event) => setConfirmed(event.target.checked)}
+                                />
+                                <span>
+                                    I understand {preview.flaggedCount} change(s) remove or move guests whose
+                                    invite already has an RSVP.
+                                </span>
+                            </label>
+                        ) : null}
+                    </>
+                ) : null}
+
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="secondary" onClick={onClose} disabled={applying}>
+                        {applied ? "Done" : "Cancel"}
+                    </Button>
+                    {preview && !applied && hasChanges ? (
+                        <Button onClick={() => void apply()} disabled={busy || (needsConfirm && !confirmed)}>
+                            {applying ? "Syncing..." : "Apply sync"}
+                        </Button>
+                    ) : null}
+                </div>
+            </div>
+        </FadeModal>
+    );
+}

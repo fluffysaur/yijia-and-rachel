@@ -18,6 +18,7 @@ import { normalizeName } from "./name";
 import { readAccessSession, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
+import type { NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
 const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v2";
@@ -46,6 +47,7 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     remarks: String(guest.remarks ?? ""),
     churchCheckedIn: Boolean(guest.churchCheckedIn),
     dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
+    notionPageId: guest.notionPageId ?? null,
   };
 }
 
@@ -823,4 +825,52 @@ export async function submitGuestCheckIn(input: {
   }
 
   return { ok: true };
+}
+
+// Demo mode has no Notion connection, so the preview is a fixed sample with placeholder names.
+const demoNotionSyncPreview: NotionSyncPreview = {
+  groupCreates: [{ ref: "new:group:demo family", groupName: "Demo Family", notionGroupKey: "group:demo family" }],
+  groupUpdates: [
+    { id: "demo-1", groupName: "Demo Friends", notionGroupKey: "group:demo friends", changes: ["linked to Notion"] },
+  ],
+  groupDeletes: [{ id: "demo-2", groupName: "Website Only Group", guestCount: 2, flagged: true }],
+  guestInserts: [
+    { groupRef: "new:group:demo family", groupName: "Demo Family", name: "Demo Guest A", slotType: "guest" },
+    { groupRef: "new:group:demo family", groupName: "Demo Family", name: "Child", slotType: "child" },
+  ],
+  guestUpdates: [
+    {
+      id: "demo-guest-1",
+      groupName: "Demo Friends",
+      movedFrom: null,
+      fields: { name: "Demo Guest B" },
+      changes: ["dinner invited"],
+      flagged: false,
+    },
+  ],
+  guestDeletes: [],
+  warnings: ['Invite groups "Demo Friends" and "Demo Frends" look alike. Check for a typo in Notion.'],
+  stats: { notionRows: 6, notInvited: 1, missingName: 0 },
+  flaggedCount: 1,
+};
+
+export async function previewNotionSync(): Promise<NotionSyncPreview> {
+  if (!getSupabaseBrowserClient()) {
+    return demoNotionSyncPreview;
+  }
+
+  const payload = await adminApiJson<{ preview: NotionSyncPreview }>("/api/admin/notion-sync");
+  return payload.preview;
+}
+
+export async function applyNotionSync(confirmFlaggedCount: number): Promise<NotionSyncApplied> {
+  if (!getSupabaseBrowserClient()) {
+    throw new Error("Notion sync needs the live site. Demo mode only shows a sample preview.");
+  }
+
+  const payload = await adminApiJson<{ applied: NotionSyncApplied }>("/api/admin/notion-sync", {
+    method: "POST",
+    body: JSON.stringify({ confirmFlaggedCount }),
+  });
+  return payload.applied;
 }

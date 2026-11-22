@@ -17,6 +17,7 @@ import {
     exportCsv,
     InviteGroupsSection,
     InviteMessageModal,
+    NotionSyncModal,
     type AdminInviteRow,
     type AdminRsvpEditState,
 } from "../components/admin";
@@ -58,6 +59,7 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
               remarks: guest.remarks,
               churchCheckedIn: guest.churchCheckedIn,
               dinnerCheckedIn: guest.dinnerCheckedIn,
+              notionPageId: guest.notionPageId ?? null,
           }))
         : [createNewInviteGuestRow()];
 
@@ -92,6 +94,7 @@ export function AdminPage() {
     const [inviteMessageTemplates, setInviteMessageTemplates] = useState<InviteMessageTemplates | null>(null);
     const [inviteMessageDeadline, setInviteMessageDeadline] = useState<string | null>(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [notionSyncOpen, setNotionSyncOpen] = useState(false);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
     const [deleteInviteRow, setDeleteInviteRow] = useState<AdminInviteRow | null>(null);
@@ -521,6 +524,12 @@ export function AdminPage() {
                             onImportCsv={(file) => void importCsv(file)}
                         />
 
+                        <NotionSyncModal
+                            open={notionSyncOpen}
+                            onClose={() => setNotionSyncOpen(false)}
+                            onApplied={() => void loadAdminData()}
+                        />
+
                         <EditRsvpModal
                             open={editModalOpen}
                             editingRow={editingRow}
@@ -575,6 +584,7 @@ export function AdminPage() {
                                     onFilterChange={setFilter}
                                     onAddInvite={() => setCreateModalOpen(true)}
                                     onImportCsv={(file) => void importCsv(file)}
+                                    onSyncNotion={() => setNotionSyncOpen(true)}
                                     onRefresh={() => void loadAdminData()}
                                     loading={adminDataLoading || adminDataRefreshing}
                                     refreshing={adminDataRefreshing}

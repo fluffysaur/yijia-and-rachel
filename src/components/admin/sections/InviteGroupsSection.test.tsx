@@ -68,6 +68,7 @@ describe("InviteGroupsSection", () => {
         filter=""
         onFilterChange={vi.fn()}
         onAddInvite={vi.fn()}
+        onSyncNotion={vi.fn()}
         onImportCsv={vi.fn()}
         onRefresh={vi.fn()}
         loading={false}
@@ -106,6 +107,7 @@ describe("InviteGroupsSection", () => {
         filter=""
         onFilterChange={vi.fn()}
         onAddInvite={vi.fn()}
+        onSyncNotion={vi.fn()}
         onImportCsv={vi.fn()}
         onRefresh={vi.fn()}
         loading={false}
@@ -132,5 +134,36 @@ describe("InviteGroupsSection", () => {
     expect(screen.getByRole("button", { name: /fullscreen table/i })).toBeDefined();
     expect(document.documentElement.style.overflow).toBe("");
     expect(document.body.style.overflow).toBe("");
+  });
+
+  it("shows Sync from Notion and hides manual add when the list is managed in Notion", () => {
+    const handleSync = vi.fn();
+    const props = {
+      filter: "",
+      onFilterChange: vi.fn(),
+      onAddInvite: vi.fn(),
+      onSyncNotion: handleSync,
+      onImportCsv: vi.fn(),
+      onRefresh: vi.fn(),
+      loading: false,
+      refreshing: false,
+      onExport: vi.fn(),
+      onToggleCheckIn: vi.fn(),
+      onInviteMessage: vi.fn(),
+      onEditRsvp: vi.fn(),
+      onDeleteInvite: vi.fn(),
+    };
+
+    const { rerender } = render(<InviteGroupsSection rows={mockRows} {...props} />);
+    expect(screen.getByRole("button", { name: /add invite/i })).toBeDefined();
+
+    rerender(
+      <InviteGroupsSection rows={mockRows.map((row) => ({ ...row, notionGroupKey: "group:tan family" }))} {...props} />,
+    );
+    expect(screen.queryByRole("button", { name: /add invite/i })).toBeNull();
+    expect(screen.getByText(/managed in Notion/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /sync from notion/i }));
+    expect(handleSync).toHaveBeenCalledTimes(1);
   });
 });

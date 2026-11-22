@@ -1,3 +1,4 @@
+import { applyNotionLocks } from "../_lib/notionSync.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
   buildGroupNormalizedName,
@@ -8,6 +9,24 @@ import {
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function cleanGuest(guest) {
+  return {
+    id: typeof guest.id === "string" && uuidRegex.test(guest.id) ? guest.id : null,
+    name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : ""),
+    isPlusOne: Boolean(guest.isPlusOne),
+    customName: guest.isPlusOne && guest.customName ? String(guest.customName).trim() : null,
+    churchInvited: Boolean(guest.churchInvited),
+    dinnerInvited: Boolean(guest.dinnerInvited),
+    churchAttending: Boolean(guest.churchInvited && guest.churchAttending),
+    dinnerAttending: Boolean(guest.dinnerInvited && guest.dinnerAttending),
+    dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
+    dietaryPreference: String(guest.dietaryPreference ?? "").trim(),
+    remarks: String(guest.remarks ?? "").trim(),
+    churchCheckedIn: Boolean(guest.churchCheckedIn),
+    dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
+  };
+}
+
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["DELETE", "PUT"])) return;
   if (!requireAdmin(req, res)) return;
@@ -15,7 +34,18 @@ export default async function handler(req, res) {
   try {
     const supabase = getServiceClient();
 
+    const { data: currentGroup, error: currentGroupError } = await supabase
+      .from("invite_groups")
+      .select("group_name,notion_group_key")
+      .eq("id", req.query.id)
+      .maybeSingle();
+    if (currentGroupError) throw currentGroupError;
+
     if (req.method === "DELETE") {
+      if (currentGroup?.notion_group_key) {
+        res.status(409).json({ error: "This invite is managed in Notion. Remove it there, then sync." });
+        return;
+      }
       const { error } = await supabase.from("invite_groups").delete().eq("id", req.query.id);
       if (error) throw error;
       res.status(200).json({ ok: true });
@@ -23,9 +53,21 @@ export default async function handler(req, res) {
     }
 
     const input = req.body || {};
-    const groupName = String(input.groupName || "").trim();
     const invitePassword = String(input.invitePassword || input.invite_password || "").trim();
     const rawGuests = Array.isArray(input.guests) ? input.guests : [];
+
+    const { data: currentGuests, error: currentGuestsError } = await supabase
+      .from("invite_guests")
+      .select("*")
+      .eq("invite_group_id", req.query.id);
+    if (currentGuestsError) throw currentGuestsError;
+
+    const locked = applyNotionLocks(currentGroup, currentGuests ?? [], {
+      groupName: String(input.groupName || "").trim(),
+      guests: rawGuests.map(cleanGuest).filter((guest) => guest.name),
+    });
+    const groupName = locked.groupName;
+    const cleanedGuests = locked.guests.map((guest, index) => ({ ...guest, sortOrder: index }));
 
     if (!groupName) {
       res.status(400).json({ error: "Invite group name is required." });
@@ -35,25 +77,6 @@ export default async function handler(req, res) {
       res.status(400).json({ error: "Invite password is required." });
       return;
     }
-
-    const cleanedGuests = rawGuests
-      .map((guest, index) => ({
-        id: typeof guest.id === "string" && uuidRegex.test(guest.id) ? guest.id : null,
-        sortOrder: index,
-        name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : ""),
-        isPlusOne: Boolean(guest.isPlusOne),
-        customName: guest.isPlusOne && guest.customName ? String(guest.customName).trim() : null,
-        churchInvited: Boolean(guest.churchInvited),
-        dinnerInvited: Boolean(guest.dinnerInvited),
-        churchAttending: Boolean(guest.churchInvited && guest.churchAttending),
-        dinnerAttending: Boolean(guest.dinnerInvited && guest.dinnerAttending),
-        dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
-        dietaryPreference: String(guest.dietaryPreference ?? "").trim(),
-        remarks: String(guest.remarks ?? "").trim(),
-        churchCheckedIn: Boolean(guest.churchCheckedIn),
-        dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
-      }))
-      .filter((guest) => guest.name);
 
     if (!cleanedGuests.length) {
       res.status(400).json({ error: "Please keep at least one guest." });
@@ -82,15 +105,9 @@ export default async function handler(req, res) {
       throw groupError;
     }
 
-    // Fetch existing guest IDs so we can delete removed rows and upsert kept/new rows
-    const { data: existingGuests, error: existingError } = await supabase
-      .from("invite_guests")
-      .select("id")
-      .eq("invite_group_id", req.query.id);
-    if (existingError) throw existingError;
-
+    // Delete removed rows and upsert kept/new rows
     const keptIds = new Set(cleanedGuests.map((guest) => guest.id).filter(Boolean));
-    const removedIds = (existingGuests ?? [])
+    const removedIds = (currentGuests ?? [])
       .map((row) => row.id)
       .filter((id) => !keptIds.has(id));
 

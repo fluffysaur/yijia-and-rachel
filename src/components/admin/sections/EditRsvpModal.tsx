@@ -51,6 +51,10 @@ export function EditRsvpModal({
         );
     };
 
+    // Groups synced from Notion keep their name, guest list and invites; edit those in Notion.
+    const notionManaged = Boolean(editingRow?.notionGroupKey);
+    const isGuestLocked = (guest: NewInviteGuestRow) => notionManaged && Boolean(guest.notionPageId);
+
     const updateRsvp = (changes: Partial<RsvpResponse>) => {
         setEditingRow((value) =>
             value?.rsvp
@@ -78,8 +82,9 @@ export function EditRsvpModal({
                                     Group name
                                 </span>
                                 <input
-                                    className={`mt-2 ${inputClass}`}
+                                    className={`mt-2 ${inputClass} disabled:cursor-not-allowed disabled:bg-cream/60 disabled:text-ink/70`}
                                     value={editingRow.groupName}
+                                    disabled={notionManaged}
                                     onChange={(event) =>
                                         setEditingRow((value) =>
                                             value ? { ...value, groupName: event.target.value } : value,
@@ -166,7 +171,12 @@ export function EditRsvpModal({
                         <div className="mt-6 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h3 className="font-display text-2xl text-ink">Guests &amp; Attendance</h3>
-                                <div className="flex flex-wrap gap-2">
+                                {notionManaged ? (
+                                    <p className="text-sm text-ink/70">
+                                        Names, guests, and invites come from Notion. Edit them there, then sync.
+                                    </p>
+                                ) : null}
+                                <div className={notionManaged ? "hidden" : "flex flex-wrap gap-2"}>
                                     <button
                                         className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xs border border-taupe/30 bg-white px-3 py-2 text-control font-medium uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-cream"
                                         type="button"
@@ -223,8 +233,9 @@ export function EditRsvpModal({
                                                     {guest.isPlusOne ? "Slot label (+1)" : "Guest name"}
                                                 </span>
                                                 <input
-                                                    className={`mt-2 ${inputClass}`}
+                                                    className={`mt-2 ${inputClass} disabled:cursor-not-allowed disabled:bg-cream/60 disabled:text-ink/70`}
                                                     value={guest.fullName}
+                                                    disabled={isGuestLocked(guest)}
                                                     onChange={(event) =>
                                                         updateGuest(guest.id, { fullName: event.target.value })
                                                     }
@@ -237,6 +248,7 @@ export function EditRsvpModal({
                                                     className="size-4 accent-rose"
                                                     type="checkbox"
                                                     checked={guest.isPlusOne}
+                                                    disabled={isGuestLocked(guest)}
                                                     onChange={(event) =>
                                                         updateGuest(guest.id, {
                                                             isPlusOne: event.target.checked,
@@ -256,6 +268,7 @@ export function EditRsvpModal({
                                                         className="size-4 accent-rose"
                                                         type="checkbox"
                                                         checked={guest.church}
+                                                        disabled={isGuestLocked(guest)}
                                                         onChange={(event) =>
                                                             updateGuest(guest.id, {
                                                                 church: event.target.checked,
@@ -272,6 +285,7 @@ export function EditRsvpModal({
                                                         className="size-4 accent-rose"
                                                         type="checkbox"
                                                         checked={guest.dinner}
+                                                        disabled={isGuestLocked(guest)}
                                                         onChange={(event) =>
                                                             updateGuest(guest.id, {
                                                                 dinner: event.target.checked,
@@ -314,7 +328,7 @@ export function EditRsvpModal({
                                                             : value,
                                                     )
                                                 }
-                                                disabled={editingRow.editGuests.length <= 1}
+                                                disabled={editingRow.editGuests.length <= 1 || isGuestLocked(guest)}
                                                 aria-label="Remove guest"
                                             >
                                                 <Trash2 size={16} />

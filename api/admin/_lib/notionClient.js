@@ -1,0 +1,37 @@
+const notionVersion = "2025-09-03";
+
+export function readNotionConfig() {
+  const token = process.env.NOTION_TOKEN;
+  const dataSourceId = process.env.NOTION_GUEST_DATA_SOURCE_ID;
+  if (!token || !dataSourceId) return null;
+  return { token, dataSourceId };
+}
+
+/** Fetch every live page of the Notion Guest List data source. */
+export async function fetchNotionGuestPages({ token, dataSourceId }, fetchImpl = fetch) {
+  const pages = [];
+  let cursor;
+
+  do {
+    const response = await fetchImpl(`https://api.notion.com/v1/data_sources/${dataSourceId}/query`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Notion-Version": notionVersion,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(`Notion API error (${response.status}): ${payload?.message ?? "unknown error"}`);
+    }
+
+    pages.push(
+      ...(payload?.results ?? []).filter((page) => page.object === "page" && !page.in_trash && !page.archived),
+    );
+    cursor = payload?.has_more ? payload.next_cursor : undefined;
+  } while (cursor);
+
+  return pages;
+}

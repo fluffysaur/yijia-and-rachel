@@ -16,6 +16,7 @@ export type NewInviteGuestRow = {
     remarks: string;
     churchCheckedIn: boolean;
     dinnerCheckedIn: boolean;
+    notionPageId?: string | null;
 };
 
 export type NewInviteFormState = {
