@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyNotionLocks,
+  buildPlannedGroups,
+  diffNotionSync,
+  parseNotionPage,
+} from "./notionSync.js";
+
+function notionPage(id, props) {
+  const {
+    name = "",
+    group = "",
+    church = true,
+    dinner = false,
+    churchPlusOnes = null,
+    dinnerPlusOnes = null,
+    churchKids = null,
+    dinnerKids = null,
+  } = props;
+  return {
+    object: "page",
+    id,
+    properties: {
+      "Guest Name": { type: "title", title: name ? [{ plain_text: name }] : [] },
+      "Invite Group": { type: "rich_text", rich_text: group ? [{ plain_text: group }] : [] },
+      Church: { type: "checkbox", checkbox: church },
+      Dinner: { type: "checkbox", checkbox: dinner },
+      "Church +1s": { type: "number", number: churchPlusOnes },
+      "Dinner +1s": { type: "number", number: dinnerPlusOnes },
+      "Church Kids": { type: "number", number: churchKids },
+      "Dinner Kids": { type: "number", number: dinnerKids },
+    },
+  };
+}
+
+function plan(pages) {
+  return buildPlannedGroups(pages.map(parseNotionPage));
+}
+
+describe("parseNotionPage", () => {
+  it("reads title, text, checkbox and number properties", () => {
+    const row = parseNotionPage(
+      notionPage("p1", { name: " Guest A ", group: "Family A", dinner: true, churchPlusOnes: 1, dinnerKids: 2.7 }),
+    );
+    expect(row).toEqual({
+      pageId: "p1",
+      name: "Guest A",
+      inviteGroup: "Family A",
+      church: true,
+      dinner: true,
+      churchPlusOnes: 1,
+      dinnerPlusOnes: 0,
+      churchKids: 0,
+      dinnerKids: 2,
+    });
+  });
+});
+
+describe("buildPlannedGroups", () => {
+  it("groups rows sharing Invite Group text, ignoring case and spacing", () => {
+    const { groups } = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A" }),
+      notionPage("p2", { name: "Guest B", group: "  family   a " }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].groupName).toBe("Family A");
+    expect(groups[0].guests.map((guest) => guest.name)).toEqual(["Guest A", "Guest B"]);
+  });
+
+  it("makes a solo group named after the guest when Invite Group is blank", () => {
+    const { groups } = plan([notionPage("p1", { name: "Guest A" }), notionPage("p2", { name: "Guest B" })]);
+    expect(groups.map((group) => [group.key, group.groupName])).toEqual([
+      ["solo:p1", "Guest A"],
+      ["solo:p2", "Guest B"],
+    ]);
+  });
+
+  it("skips rows invited to neither event and rows without a name", () => {
+    const { groups, stats, warnings } = plan([
+      notionPage("p1", { name: "Guest A", church: false, dinner: false }),
+      notionPage("p2", { name: "" }),
+      notionPage("p3", { name: "Guest C" }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(stats).toMatchObject({ notionRows: 3, notInvited: 1, missingName: 1 });
+    expect(warnings).toEqual([expect.stringContaining("no Guest Name")]);
+  });
+
+  it("creates per-event +1 and kid slots after the named guests", () => {
+    const { groups } = plan([
+      notionPage("p1", {
+        name: "Guest A",
+        group: "Family A",
+        dinner: true,
+        churchPlusOnes: 1,
+        dinnerPlusOnes: 1,
+        churchKids: 2,
+        dinnerKids: 0,
+      }),
+      notionPage("p2", { name: "Guest B", group: "Family A", dinner: true }),
+    ]);
+    const guests = groups[0].guests;
+    expect(guests.map((guest) => [guest.key, guest.slotType, guest.churchInvited, guest.dinnerInvited])).toEqual([
+      ["p1", "guest", true, true],
+      ["p2", "guest", true, true],
+      ["p1:plus_one:1", "plus_one", true, true],
+      ["p1:child:1", "child", true, false],
+      ["p1:child:2", "child", true, false],
+    ]);
+    expect(guests.map((guest) => guest.sortOrder)).toEqual([0, 1, 2, 3, 4]);
+    expect(guests[2]).toMatchObject({ name: "Plus One", isPlusOne: true });
+    expect(guests[3]).toMatchObject({ name: "Child", isPlusOne: true });
+  });
+
+  it("does not invite slots to an event the host row is not invited to", () => {
+    const { groups } = plan([notionPage("p1", { name: "Guest A", dinner: false, dinnerPlusOnes: 1 })]);
+    expect(groups[0].guests[1]).toMatchObject({ churchInvited: false, dinnerInvited: false });
+  });
+
+  it("warns about near-duplicate Invite Group names", () => {
+    const { warnings } = plan([
+      notionPage("p1", { name: "Guest A", group: "Family Alpha" }),
+      notionPage("p2", { name: "Guest B", group: "Family Alhpa" }),
+      notionPage("p3", { name: "Guest C", group: "Friends Beta" }),
+    ]);
+    expect(warnings).toEqual([expect.stringContaining('"Family Alpha" and "Family Alhpa"')]);
+  });
+});
+
+function existingGuest(id, overrides = {}) {
+  return {
+    id,
+    name: "Guest",
+    isPlusOne: false,
+    slotType: "guest",
+    notionPageId: null,
+    churchInvited: true,
+    dinnerInvited: false,
+    sortOrder: 0,
+    ...overrides,
+  };
+}
+
+function existingGroup(id, overrides = {}) {
+  return { id, groupName: "Group", notionGroupKey: null, hasRsvp: false, guests: [], ...overrides };
+}
+
+describe("diffNotionSync", () => {
+  it("creates groups and guests that are new", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A" })]);
+    const diff = diffNotionSync(planned, []);
+    expect(diff.groupCreates).toEqual([{ ref: "new:group:family a", groupName: "Family A", notionGroupKey: "group:family a" }]);
+    expect(diff.guestInserts).toEqual([
+      expect.objectContaining({ groupRef: "new:group:family a", name: "Guest A", notionPageId: "p1" }),
+    ]);
+    expect(diff.flaggedCount).toBe(0);
+  });
+
+  it("is a no-op when everything already matches by Notion keys", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A" })]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        guests: [existingGuest("x1", { name: "Guest A", notionPageId: "p1" })],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.groupCreates).toEqual([]);
+    expect(diff.groupUpdates).toEqual([]);
+    expect(diff.groupDeletes).toEqual([]);
+    expect(diff.guestInserts).toEqual([]);
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.guestDeletes).toEqual([]);
+  });
+
+  it("links unlinked website groups and guests by name on first sync", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", churchPlusOnes: 1 })]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "family a",
+        hasRsvp: true,
+        guests: [
+          existingGuest("x1", { name: "guest a" }),
+          existingGuest("x2", { name: "Plus One", isPlusOne: true, slotType: "plus_one", sortOrder: 1 }),
+        ],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.groupCreates).toEqual([]);
+    expect(diff.groupUpdates).toEqual([
+      expect.objectContaining({ id: "g1", groupName: "Family A", notionGroupKey: "group:family a" }),
+    ]);
+    expect(diff.guestUpdates.map((update) => [update.id, update.fields.notionPageId])).toEqual([
+      ["x1", "p1"],
+      ["x2", "p1:plus_one:1"],
+    ]);
+    expect(diff.guestDeletes).toEqual([]);
+    expect(diff.flaggedCount).toBe(0);
+  });
+
+  it("falls back to guest-name overlap when group names differ on first sync", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A" })]);
+    const existing = [
+      existingGroup("g1", { groupName: "Old Name", guests: [existingGuest("x1", { name: "Guest A" })] }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.groupUpdates[0]).toMatchObject({ id: "g1", groupName: "Family A" });
+    expect(diff.groupUpdates[0].changes).toContain('name "Old Name" → "Family A"');
+  });
+
+  it("reports invite changes on linked guests", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A2", group: "Family A", dinner: true })]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        guests: [existingGuest("x1", { name: "Guest A", notionPageId: "p1" })],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.guestUpdates).toHaveLength(1);
+    expect(diff.guestUpdates[0].changes).toEqual(['name "Guest A" → "Guest A2"', "dinner invited"]);
+    expect(diff.guestUpdates[0].flagged).toBe(false);
+  });
+
+  it("flags removals from groups that have an RSVP", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A" })]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        hasRsvp: true,
+        guests: [
+          existingGuest("x1", { name: "Guest A", notionPageId: "p1" }),
+          existingGuest("x2", { name: "Guest Gone", notionPageId: "p-gone", sortOrder: 1 }),
+        ],
+      }),
+      existingGroup("g2", { groupName: "Website Only", hasRsvp: true, guests: [existingGuest("x3")] }),
+      existingGroup("g3", { groupName: "Website Only 2", guests: [existingGuest("x4")] }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.guestDeletes).toEqual([
+      expect.objectContaining({ id: "x2", name: "Guest Gone", groupName: "Family A", flagged: true }),
+    ]);
+    expect(diff.groupDeletes).toEqual([
+      expect.objectContaining({ id: "g2", groupName: "Website Only", guestCount: 1, flagged: true }),
+      expect.objectContaining({ id: "g3", groupName: "Website Only 2", flagged: false }),
+    ]);
+    expect(diff.flaggedCount).toBe(2);
+  });
+
+  it("moves a linked guest to another group instead of deleting and re-adding", () => {
+    const planned = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A" }),
+      notionPage("p2", { name: "Guest B", group: "Family B" }),
+    ]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        hasRsvp: true,
+        guests: [
+          existingGuest("x1", { name: "Guest A", notionPageId: "p1" }),
+          existingGuest("x2", { name: "Guest B", notionPageId: "p2", sortOrder: 1 }),
+        ],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.guestDeletes).toEqual([]);
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({
+        id: "x2",
+        groupRef: "new:group:family b",
+        movedFrom: "Family A",
+        flagged: true,
+      }),
+    ]);
+    expect(diff.guestUpdates[0].changes).toContain('moved from "Family A"');
+  });
+});
+
+describe("applyNotionLocks", () => {
+  const dbGroup = { group_name: "Family A", notion_group_key: "group:family a" };
+  const dbGuests = [
+    {
+      id: "x1",
+      name: "Guest A",
+      is_plus_one: false,
+      notion_page_id: "p1",
+      church_invited: true,
+      dinner_invited: false,
+      sort_order: 0,
+    },
+  ];
+
+  it("passes edits through untouched for groups not linked to Notion", () => {
+    const incoming = { groupName: "Edited", guests: [{ id: null, name: "New" }] };
+    expect(applyNotionLocks({ ...dbGroup, notion_group_key: null }, dbGuests, incoming)).toBe(incoming);
+  });
+
+  it("keeps Notion-owned fields and guest list for linked groups", () => {
+    const result = applyNotionLocks(dbGroup, dbGuests, {
+      groupName: "Edited",
+      guests: [
+        {
+          id: "x1",
+          name: "Hacked",
+          isPlusOne: true,
+          churchInvited: false,
+          dinnerInvited: true,
+          churchAttending: true,
+          dinnerAttending: true,
+          dietaryPreference: "Vegetarian",
+          sortOrder: 5,
+        },
+        { id: null, name: "Extra" },
+      ],
+    });
+    expect(result.groupName).toBe("Family A");
+    expect(result.guests).toEqual([
+      expect.objectContaining({
+        id: "x1",
+        name: "Guest A",
+        isPlusOne: false,
+        churchInvited: true,
+        dinnerInvited: false,
+        churchAttending: true,
+        dinnerAttending: false,
+        dietaryPreference: "Vegetarian",
+        sortOrder: 0,
+      }),
+    ]);
+  });
+
+  it("restores linked guests that the edit tried to remove", () => {
+    const result = applyNotionLocks(dbGroup, dbGuests, { groupName: "Family A", guests: [] });
+    expect(result.guests).toEqual([expect.objectContaining({ id: "x1", name: "Guest A" })]);
+  });
+});

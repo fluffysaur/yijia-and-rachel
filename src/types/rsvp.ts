@@ -21,6 +21,8 @@ export type InviteGuest = {
   remarks: string;
   churchCheckedIn: boolean;
   dinnerCheckedIn: boolean;
+  /** Set when the guest is synced from the Notion Guest List. */
+  notionPageId?: string | null;
 };
 
 export function getGuestDisplayName(
@@ -40,6 +42,8 @@ export type InviteGroup = {
   guests: InviteGuest[];
   notes?: string | null;
   hasSubmitted?: boolean;
+  /** Set when the invite group is managed by the Notion Guest List. */
+  notionGroupKey?: string | null;
 };
 
 export type RsvpResponse = {

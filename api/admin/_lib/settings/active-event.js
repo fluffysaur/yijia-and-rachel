@@ -1,5 +1,5 @@
-import { jsonMethod, requireAdmin } from "../_lib/session.js";
-import { getServiceClient } from "../_lib/supabase.js";
+import { jsonMethod, requireAdmin } from "../session.js";
+import { getServiceClient } from "../supabase.js";
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["GET", "PUT"])) return;

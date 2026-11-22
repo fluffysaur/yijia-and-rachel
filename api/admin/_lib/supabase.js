@@ -42,6 +42,7 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     remarks: row.remarks ? String(row.remarks) : "",
     churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
     dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
+    notionPageId: row.notion_page_id ?? row.notionPageId ?? null,
   };
 }
 
@@ -63,6 +64,7 @@ export function mapInviteGroup(row, guestRows = null) {
       .sort((a, b) => a.sortOrder - b.sortOrder),
     notes: row.notes ? String(row.notes) : null,
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
+    notionGroupKey: row.notion_group_key ?? row.notionGroupKey ?? null,
   };
 }
 

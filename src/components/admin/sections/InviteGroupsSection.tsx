@@ -2,6 +2,7 @@ import {
     Check,
     ChevronDown,
     Church,
+    CloudDownload,
     Download,
     List,
     LoaderCircle,
@@ -169,6 +170,7 @@ export function InviteGroupsSection({
     onFilterChange,
     onAddInvite,
     onImportCsv,
+    onSyncNotion,
     onRefresh,
     loading,
     refreshing,
@@ -183,6 +185,7 @@ export function InviteGroupsSection({
     onFilterChange: (value: string) => void;
     onAddInvite: () => void;
     onImportCsv: (file: File) => void;
+    onSyncNotion: () => void;
     onRefresh: () => void;
     loading: boolean;
     refreshing: boolean;
@@ -208,6 +211,7 @@ export function InviteGroupsSection({
     const [toolbarMenuPosition, setToolbarMenuPosition] = useState({ left: 0, top: 0, width: 180 });
     const [rowMenuPosition, setRowMenuPosition] = useState({ left: 0, top: 0, width: 176 });
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const notionManaged = useMemo(() => rows.some((row) => Boolean(row.notionGroupKey)), [rows]);
 
     useEffect(() => {
         if (!isFullscreen) return;
@@ -616,14 +620,22 @@ export function InviteGroupsSection({
                 <div>
                     <h2 className="font-display text-3xl text-ink">Invite Groups &amp; RSVP</h2>
                     <p className="mt-1 text-base leading-relaxed text-ink/80">
-                        Create, import, invite, export, edit RSVPs, and mark day-of check-ins.
+                        {notionManaged
+                            ? "Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in."
+                            : "Create, import, invite, export, edit RSVPs, and mark day-of check-ins."}
                     </p>
                 </div>
                 <div className="ml-auto flex w-full flex-wrap justify-end gap-2 md:w-auto">
-                    <Button onClick={onAddInvite}>
-                        <Plus size={16} />
-                        Add invite
+                    <Button onClick={onSyncNotion}>
+                        <CloudDownload size={16} />
+                        Sync from Notion
                     </Button>
+                    {notionManaged ? null : (
+                        <Button variant="secondary" onClick={onAddInvite}>
+                            <Plus size={16} />
+                            Add invite
+                        </Button>
+                    )}
                     <Button
                         variant="secondary"
                         className="min-w-11 px-3"
@@ -880,17 +892,19 @@ export function InviteGroupsSection({
                               width: toolbarMenuPosition.width,
                           }}
                       >
-                          <button
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
-                              type="button"
-                              onClick={() => {
-                                  setToolbarMenuOpen(false);
-                                  importCsvInputRef.current?.click();
-                              }}
-                          >
-                              <Upload size={16} />
-                              Add by CSV
-                          </button>
+                          {notionManaged ? null : (
+                              <button
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
+                                  type="button"
+                                  onClick={() => {
+                                      setToolbarMenuOpen(false);
+                                      importCsvInputRef.current?.click();
+                                  }}
+                              >
+                                  <Upload size={16} />
+                                  Add by CSV
+                              </button>
+                          )}
                           <button
                               className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
                               type="button"
@@ -940,17 +954,19 @@ export function InviteGroupsSection({
                           >
                               Edit
                           </button>
-                          <button
-                              className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-rose transition hover:bg-rose/10"
-                              type="button"
-                              onClick={() => {
-                                  onDeleteInvite(rowMenuRow);
-                                  setRowMenuOpenKey(null);
-                                  setRowMenuRow(null);
-                              }}
-                          >
-                              Delete
-                          </button>
+                          {rowMenuRow.notionGroupKey ? null : (
+                              <button
+                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-rose transition hover:bg-rose/10"
+                                  type="button"
+                                  onClick={() => {
+                                      onDeleteInvite(rowMenuRow);
+                                      setRowMenuOpenKey(null);
+                                      setRowMenuRow(null);
+                                  }}
+                              >
+                                  Delete
+                              </button>
+                          )}
                       </div>,
                       document.body,
                   )
