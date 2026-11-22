@@ -21,5 +21,6 @@
 ## 4. Verification Workflow
 
 - Before declaring UI or code changes complete, always execute:
-    1. `npm test -- --run`
-    2. `npm run build`
+    1. `pnpm run check` (lint, build, unit tests)
+    2. `pnpm run test:e2e` (when UI flows changed)
+- Follow git, PR, screenshot, and backlog rules in `AGENTS.md` and `docs/agent-workflow.md`.
