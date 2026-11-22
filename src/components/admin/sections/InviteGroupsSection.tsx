@@ -20,9 +20,10 @@ import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import {
     dinnerMealOptions,
-    type CeremonyAttendee,
-    type DinnerAttendee,
+    getGuestDisplayName,
+    type CheckInEventType,
     type DinnerMealOption,
+    type InviteGuest,
 } from "../../../types/rsvp";
 
 type TableView = "master" | "church" | "dinner";
@@ -30,27 +31,6 @@ type RsvpFilter = "all" | "rsvped" | "pending";
 type CheckInFilter = "all" | "checked" | "not_checked";
 type DietaryFilter = "all" | "none" | "present";
 type MealFilter = "all" | DinnerMealOption;
-
-const inviteeRemarksHeading = "Invitee remarks:";
-
-function parseInviteRemarks(notes: string | null | undefined) {
-    const rawNotes = notes ?? "";
-    const [, remarksBlock = ""] = rawNotes.split(inviteeRemarksHeading);
-    const remarksByName = new Map<string, string>();
-
-    remarksBlock
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .forEach((line) => {
-            const separatorIndex = line.indexOf(":");
-            if (separatorIndex <= 0) return;
-
-            remarksByName.set(line.slice(0, separatorIndex).trim(), line.slice(separatorIndex + 1).trim());
-        });
-
-    return remarksByName;
-}
 
 function joinRemarks(...remarks: Array<string | null | undefined>) {
     return remarks
@@ -65,6 +45,14 @@ function includesSearch(values: Array<string | number | null | undefined>, searc
         .join(" ")
         .toLowerCase()
         .includes(search);
+}
+
+function PlusOneBadge() {
+    return (
+        <span className="ml-1 inline-block rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+            +1
+        </span>
+    );
 }
 
 function InviteStatus({
@@ -161,6 +149,20 @@ function FilterSelect({
     );
 }
 
+function GuestNameList({ guests }: { guests: InviteGuest[] }) {
+    return (
+        <>
+            {guests.map((guest, index) => (
+                <span key={guest.id}>
+                    {index > 0 ? ", " : ""}
+                    {getGuestDisplayName(guest)}
+                    {guest.isPlusOne ? <PlusOneBadge /> : null}
+                </span>
+            ))}
+        </>
+    );
+}
+
 export function InviteGroupsSection({
     rows,
     filter,
@@ -172,7 +174,6 @@ export function InviteGroupsSection({
     refreshing,
     onExport,
     onToggleCheckIn,
-    getCheckedInNames,
     onInviteMessage,
     onEditRsvp,
     onDeleteInvite,
@@ -186,8 +187,7 @@ export function InviteGroupsSection({
     loading: boolean;
     refreshing: boolean;
     onExport: (rows: AdminInviteRow[]) => void;
-    onToggleCheckIn: (row: AdminInviteRow, eventType: "ceremony" | "dinner", name: string) => void;
-    getCheckedInNames: (row: AdminInviteRow, eventType: "ceremony" | "dinner") => string[];
+    onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
     onDeleteInvite: (row: AdminInviteRow) => void;
@@ -236,31 +236,25 @@ export function InviteGroupsSection({
     const masterRows = useMemo(
         () =>
             rows.filter((row) => {
-                const remarksByName = parseInviteRemarks(row.notes);
-                const checkedNames = [...getCheckedInNames(row, "ceremony"), ...getCheckedInNames(row, "dinner")];
-                const checkedTotal = checkedNames.length;
-                const attendeeTotal =
-                    (row.rsvp?.ceremonyAttendees.length ?? 0) + (row.rsvp?.dinnerAttendees.length ?? 0);
-                const groupRemarks = joinRemarks(row.rsvp?.generalNotes, ...Array.from(remarksByName.values()));
-                const attendeeDetails = [
-                    ...(row.rsvp?.ceremonyAttendees.flatMap((attendee) => [
-                        attendee.attendeeLabel,
-                        attendee.dietaryPreference,
-                    ]) ?? []),
-                    ...(row.rsvp?.dinnerAttendees.flatMap((attendee) => [
-                        attendee.attendeeLabel,
-                        attendee.mealOption,
-                        attendee.dietaryPreference,
-                    ]) ?? []),
-                ];
-                const dietaryPreferences = [
-                    ...(row.rsvp?.ceremonyAttendees.map((attendee) => attendee.dietaryPreference.trim()) ?? []),
-                    ...(row.rsvp?.dinnerAttendees.map((attendee) => attendee.dietaryPreference.trim()) ?? []),
-                ];
-                const hasDietaryPreference = dietaryPreferences.some(Boolean);
+                const checkedTotal = row.guests.reduce(
+                    (count, g) => count + (g.churchCheckedIn ? 1 : 0) + (g.dinnerCheckedIn ? 1 : 0),
+                    0,
+                );
+                const attendeeTotal = row.rsvp
+                    ? row.guests.reduce(
+                          (count, g) => count + (g.churchAttending ? 1 : 0) + (g.dinnerAttending ? 1 : 0),
+                          0,
+                      )
+                    : 0;
+                const groupRemarks = joinRemarks(
+                    row.rsvp?.generalNotes,
+                    row.notes,
+                    ...row.guests.map((g) => g.remarks),
+                );
+                const hasDietaryPreference = row.guests.some((g) => Boolean(g.dietaryPreference.trim()));
                 const hasMatchingMeal =
                     mealFilter === "all" ||
-                    Boolean(row.rsvp?.dinnerAttendees.some((attendee) => attendee.mealOption === mealFilter));
+                    Boolean(row.rsvp && row.guests.some((g) => g.dinnerAttending && g.dinnerMeal === mealFilter));
 
                 if (rsvpFilter === "rsvped" && !row.rsvp) return false;
                 if (rsvpFilter === "pending" && row.rsvp) return false;
@@ -277,15 +271,19 @@ export function InviteGroupsSection({
                     [
                         row.groupName,
                         row.invitePassword,
-                        ...row.guestNames,
-                        ...row.dinnerGuestNames,
-                        ...attendeeDetails,
+                        ...row.guests.flatMap((g) => [
+                            g.name,
+                            g.customName,
+                            g.dinnerMeal,
+                            g.dietaryPreference,
+                            g.remarks,
+                        ]),
                         groupRemarks,
                     ],
                     search,
                 );
             }),
-        [checkInFilter, dietaryFilter, getCheckedInNames, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
     );
 
     const churchRows = useMemo(
@@ -295,29 +293,29 @@ export function InviteGroupsSection({
                 if (rsvpFilter === "pending" && row.rsvp) return [];
                 if (!row.rsvp) return [];
 
-                const checkedNames = getCheckedInNames(row, "ceremony");
-                const remarksByName = parseInviteRemarks(row.notes);
-
-                return row.rsvp.ceremonyAttendees
-                    .map((attendee, index) => ({
-                        key: `church:${row.id}:${attendee.attendeeLabel}:${index}`,
+                return row.guests
+                    .filter((guest) => guest.churchAttending)
+                    .map((guest) => ({
+                        key: `church:${row.id}:${guest.id}`,
                         row,
-                        attendee,
-                        checked: checkedNames.includes(attendee.attendeeLabel),
-                        remarks: joinRemarks(remarksByName.get(attendee.attendeeLabel), row.rsvp?.generalNotes),
+                        guest,
+                        displayName: getGuestDisplayName(guest),
+                        checked: guest.churchCheckedIn,
+                        remarks: joinRemarks(guest.remarks, row.rsvp?.generalNotes),
                     }))
                     .filter((item) => {
                         if (checkInFilter === "checked" && !item.checked) return false;
                         if (checkInFilter === "not_checked" && item.checked) return false;
-                        if (dietaryFilter === "present" && !item.attendee.dietaryPreference.trim()) return false;
-                        if (dietaryFilter === "none" && item.attendee.dietaryPreference.trim()) return false;
+                        if (dietaryFilter === "present" && !item.guest.dietaryPreference.trim()) return false;
+                        if (dietaryFilter === "none" && item.guest.dietaryPreference.trim()) return false;
                         if (mealFilter !== "all") return false;
                         if (!search) return true;
 
                         return includesSearch(
                             [
-                                item.attendee.attendeeLabel,
-                                item.attendee.dietaryPreference,
+                                item.displayName,
+                                item.guest.name,
+                                item.guest.dietaryPreference,
                                 item.row.groupName,
                                 item.row.invitePassword,
                                 item.remarks,
@@ -326,7 +324,7 @@ export function InviteGroupsSection({
                         );
                     });
             }),
-        [checkInFilter, dietaryFilter, getCheckedInNames, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
     );
 
     const dinnerRows = useMemo(
@@ -336,30 +334,30 @@ export function InviteGroupsSection({
                 if (rsvpFilter === "pending" && row.rsvp) return [];
                 if (!row.rsvp) return [];
 
-                const checkedNames = getCheckedInNames(row, "dinner");
-                const remarksByName = parseInviteRemarks(row.notes);
-
-                return row.rsvp.dinnerAttendees
-                    .map((attendee, index) => ({
-                        key: `dinner:${row.id}:${attendee.attendeeLabel}:${index}`,
+                return row.guests
+                    .filter((guest) => guest.dinnerAttending)
+                    .map((guest) => ({
+                        key: `dinner:${row.id}:${guest.id}`,
                         row,
-                        attendee,
-                        checked: checkedNames.includes(attendee.attendeeLabel),
-                        remarks: joinRemarks(remarksByName.get(attendee.attendeeLabel), row.rsvp?.generalNotes),
+                        guest,
+                        displayName: getGuestDisplayName(guest),
+                        checked: guest.dinnerCheckedIn,
+                        remarks: joinRemarks(guest.remarks, row.rsvp?.generalNotes),
                     }))
                     .filter((item) => {
                         if (checkInFilter === "checked" && !item.checked) return false;
                         if (checkInFilter === "not_checked" && item.checked) return false;
-                        if (dietaryFilter === "present" && !item.attendee.dietaryPreference.trim()) return false;
-                        if (dietaryFilter === "none" && item.attendee.dietaryPreference.trim()) return false;
-                        if (mealFilter !== "all" && item.attendee.mealOption !== mealFilter) return false;
+                        if (dietaryFilter === "present" && !item.guest.dietaryPreference.trim()) return false;
+                        if (dietaryFilter === "none" && item.guest.dietaryPreference.trim()) return false;
+                        if (mealFilter !== "all" && item.guest.dinnerMeal !== mealFilter) return false;
                         if (!search) return true;
 
                         return includesSearch(
                             [
-                                item.attendee.attendeeLabel,
-                                item.attendee.mealOption,
-                                item.attendee.dietaryPreference,
+                                item.displayName,
+                                item.guest.name,
+                                item.guest.dinnerMeal,
+                                item.guest.dietaryPreference,
                                 item.row.groupName,
                                 item.row.invitePassword,
                                 item.remarks,
@@ -368,7 +366,7 @@ export function InviteGroupsSection({
                         );
                     });
             }),
-        [checkInFilter, dietaryFilter, getCheckedInNames, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
     );
 
     const visibleMasterRows = view === "master" ? masterRows : rows;
@@ -377,23 +375,23 @@ export function InviteGroupsSection({
     const tableColSpan = view === "master" ? 5 : view === "church" ? 7 : 8;
 
     const churchAttendeeCount = useMemo(
-        () => rows.reduce((total, row) => total + (row.rsvp?.ceremonyAttendees.length ?? 0), 0),
+        () => rows.reduce((total, row) => total + (row.rsvp ? row.guests.filter((g) => g.churchAttending).length : 0), 0),
         [rows],
     );
 
     const churchCheckedInCount = useMemo(
-        () => rows.reduce((total, row) => total + getCheckedInNames(row, "ceremony").length, 0),
-        [rows, getCheckedInNames],
+        () => rows.reduce((total, row) => total + row.guests.filter((g) => g.churchCheckedIn).length, 0),
+        [rows],
     );
 
     const dinnerAttendeeCount = useMemo(
-        () => rows.reduce((total, row) => total + (row.rsvp?.dinnerAttendees.length ?? 0), 0),
+        () => rows.reduce((total, row) => total + (row.rsvp ? row.guests.filter((g) => g.dinnerAttending).length : 0), 0),
         [rows],
     );
 
     const dinnerCheckedInCount = useMemo(
-        () => rows.reduce((total, row) => total + getCheckedInNames(row, "dinner").length, 0),
-        [rows, getCheckedInNames],
+        () => rows.reduce((total, row) => total + row.guests.filter((g) => g.dinnerCheckedIn).length, 0),
+        [rows],
     );
 
     const updateToolbarMenuPosition = () => {
@@ -505,49 +503,48 @@ export function InviteGroupsSection({
 
     const renderMasterRows = () =>
         masterRows.map((row) => {
-            const hasDinnerInvite = row.dinnerGuestNames.length > 0 || row.dinnerAllowedCount > 0;
-            const remarksByName = parseInviteRemarks(row.notes);
-            const remarks = joinRemarks(row.rsvp?.generalNotes, ...Array.from(remarksByName.values()));
+            const churchGuests = row.guests.filter((g) => g.churchInvited);
+            const dinnerGuests = row.guests.filter((g) => g.dinnerInvited);
+            const remarks = joinRemarks(row.rsvp?.generalNotes, ...row.guests.map((g) => g.remarks));
 
             return (
                 <tr key={row.id} className="transition-colors hover:bg-cream/25">
                     <td className="py-3 pl-4 pr-4 sm:pl-6">
-                        <span className="block font-medium">{row.groupName}</span>
+                        <span className="block font-medium text-ink">{row.groupName}</span>
                     </td>
                     <td className="py-3 pr-4">
                         <div className="space-y-2">
-                            <p>
-                                <span className="font-medium">Church: </span>
-                                {row.guestNames.join(", ") || row.ceremonyAllowedCount}
-                                <span className="ml-2 text-caption text-ink/65">
-                                    ({row.guestNames.length || row.ceremonyAllowedCount} invited)
-                                </span>
-                            </p>
-                            {hasDinnerInvite ? (
+                            {churchGuests.length > 0 ? (
+                                <p>
+                                    <span className="font-medium">Church: </span>
+                                    <GuestNameList guests={churchGuests} />
+                                    <span className="ml-2 text-caption text-ink/65">
+                                        ({churchGuests.length} invited)
+                                    </span>
+                                </p>
+                            ) : null}
+                            {dinnerGuests.length > 0 ? (
                                 <p>
                                     <span className="font-medium">Dinner: </span>
-                                    {row.dinnerGuestNames.join(", ") || row.dinnerAllowedCount}
+                                    <GuestNameList guests={dinnerGuests} />
                                     <span className="ml-2 text-caption text-ink/65">
-                                        ({row.dinnerGuestNames.length || row.dinnerAllowedCount} invited)
+                                        ({dinnerGuests.length} invited)
                                     </span>
                                 </p>
                             ) : null}
                         </div>
                     </td>
                     <td className="py-3 pr-4">
-                        <InviteStatus
-                            row={row}
-                            onInviteMessage={onInviteMessage}
-                        />
+                        <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                     </td>
-                    <td className="max-w-72 py-3 pr-4">{remarks || <EmptyValue />}</td>
+                    <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
                     <td className="py-3 pr-4 sm:pr-6">{renderActionButton(row.id, row)}</td>
                 </tr>
             );
         });
 
     const renderChurchRows = () =>
-        churchRows.map(({ key, row, attendee, checked, remarks }) => (
+        churchRows.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
                 className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
@@ -555,28 +552,28 @@ export function InviteGroupsSection({
                 <td className="py-2 pl-4 pr-4 sm:pl-6">
                     <AttendeeCheckInCheckbox
                         checked={checked}
-                        attendeeName={(attendee as CeremonyAttendee).attendeeLabel}
-                        onToggle={() => onToggleCheckIn(row, "ceremony", attendee.attendeeLabel)}
+                        attendeeName={displayName}
+                        onToggle={() => onToggleCheckIn(row, "ceremony", guest.id)}
                     />
                 </td>
                 <td className="py-3 pr-4">
-                    <span className="font-medium text-ink">{(attendee as CeremonyAttendee).attendeeLabel}</span>
+                    <span className="font-medium text-ink">
+                        {displayName}
+                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                    </span>
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus
-                        row={row}
-                        onInviteMessage={onInviteMessage}
-                    />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
-                <td className="py-3 pr-4 text-ink/80">{attendee.dietaryPreference || <EmptyValue />}</td>
+                <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>
                 <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
                 <td className="py-3 pr-4 sm:pr-6">{renderActionButton(key, row)}</td>
             </tr>
         ));
 
     const renderDinnerRows = () =>
-        dinnerRows.map(({ key, row, attendee, checked, remarks }) => (
+        dinnerRows.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
                 className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
@@ -584,22 +581,22 @@ export function InviteGroupsSection({
                 <td className="py-2 pl-4 pr-4 sm:pl-6">
                     <AttendeeCheckInCheckbox
                         checked={checked}
-                        attendeeName={(attendee as DinnerAttendee).attendeeLabel}
-                        onToggle={() => onToggleCheckIn(row, "dinner", attendee.attendeeLabel)}
+                        attendeeName={displayName}
+                        onToggle={() => onToggleCheckIn(row, "dinner", guest.id)}
                     />
                 </td>
                 <td className="py-3 pr-4">
-                    <span className="font-medium text-ink">{(attendee as DinnerAttendee).attendeeLabel}</span>
+                    <span className="font-medium text-ink">
+                        {displayName}
+                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                    </span>
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus
-                        row={row}
-                        onInviteMessage={onInviteMessage}
-                    />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
-                <td className="py-3 pr-4 text-ink/80">{attendee.mealOption}</td>
-                <td className="py-3 pr-4 text-ink/80">{attendee.dietaryPreference || <EmptyValue />}</td>
+                <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
+                <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>
                 <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
                 <td className="py-3 pr-4 sm:pr-6">{renderActionButton(key, row)}</td>
             </tr>
@@ -617,8 +614,8 @@ export function InviteGroupsSection({
         >
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 className="font-display text-3xl text-ink">Invite Groups & RSVP</h2>
-                    <p className="mt-1 text-base text-ink/80 leading-relaxed">
+                    <h2 className="font-display text-3xl text-ink">Invite Groups &amp; RSVP</h2>
+                    <p className="mt-1 text-base leading-relaxed text-ink/80">
                         Create, import, invite, export, edit RSVPs, and mark day-of check-ins.
                     </p>
                 </div>
@@ -635,10 +632,7 @@ export function InviteGroupsSection({
                         aria-label="Refresh invites"
                         title={refreshing ? "Refreshing" : "Refresh"}
                     >
-                        <RefreshCw
-                            size={16}
-                            className={refreshing ? "animate-spin" : undefined}
-                        />
+                        <RefreshCw size={16} className={refreshing ? "animate-spin" : undefined} />
                     </Button>
                     <button
                         className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
@@ -749,10 +743,7 @@ export function InviteGroupsSection({
                 >
                     <option value="all">All meals</option>
                     {dinnerMealOptions.map((option) => (
-                        <option
-                            key={option}
-                            value={option}
-                        >
+                        <option key={option} value={option}>
                             {option}
                         </option>
                     ))}
@@ -778,10 +769,7 @@ export function InviteGroupsSection({
 
             {refreshing ? (
                 <p className="mt-4 inline-flex items-center gap-2 text-sm text-ink/75">
-                    <LoaderCircle
-                        size={16}
-                        className="animate-spin text-ink"
-                    />
+                    <LoaderCircle size={16} className="animate-spin text-ink" />
                     Refreshing dashboard...
                 </p>
             ) : null}
@@ -806,7 +794,7 @@ export function InviteGroupsSection({
                         ) : view === "church" ? (
                             <tr>
                                 <th
-                                    className="w-20 bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe whitespace-nowrap sm:w-24 sm:pl-6"
+                                    className="w-20 whitespace-nowrap bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-24 sm:pl-6"
                                     aria-label="Check-in"
                                 >
                                     Check
@@ -823,7 +811,7 @@ export function InviteGroupsSection({
                         ) : (
                             <tr>
                                 <th
-                                    className="w-20 bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe whitespace-nowrap sm:w-24 sm:pl-6"
+                                    className="w-20 whitespace-nowrap bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-24 sm:pl-6"
                                     aria-label="Check-in"
                                 >
                                     Check

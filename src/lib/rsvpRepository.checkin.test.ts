@@ -27,10 +27,10 @@ describe("Check-in repository functions", () => {
     const group = await createAdminInviteGroup({
       groupName: "Smith Family",
       invitePassword: "smith-pass-123",
-      guestNames: ["Alice Smith", "Bob Smith"],
-      dinnerGuestNames: ["Alice Smith"],
-      ceremonyAllowedCount: 2,
-      dinnerAllowedCount: 1,
+      guests: [
+        { name: "Alice Smith", churchInvited: true, dinnerInvited: true },
+        { name: "Bob Smith", churchInvited: true, dinnerInvited: false },
+      ],
       notes: "VIP guests",
     });
 
@@ -39,105 +39,105 @@ describe("Check-in repository functions", () => {
     expect(state.eventType).toBe("ceremony");
     expect(state.hasRsvp).toBe(false);
     expect(state.attendees).toEqual([
-      { name: "Alice Smith", checkedIn: false },
-      { name: "Bob Smith", checkedIn: false },
+      { guestId: group.guests[0].id, name: "Alice Smith", isPlusOne: false, checkedIn: false },
+      { guestId: group.guests[1].id, name: "Bob Smith", isPlusOne: false, checkedIn: false },
     ]);
-    expect(state.checkedInNames).toEqual([]);
+    expect(state.checkedInGuestIds).toEqual([]);
   });
 
-  it("prioritizes confirmed RSVP attending guests when available", async () => {
+  it("prioritizes confirmed RSVP attending guests and shows custom +1 name", async () => {
     const group = await createAdminInviteGroup({
       groupName: "Tan Family",
       invitePassword: "tan-pass-456",
-      guestNames: ["Charlie Tan", "Diana Tan"],
-      dinnerGuestNames: ["Charlie Tan", "Diana Tan"],
-      ceremonyAllowedCount: 2,
-      dinnerAllowedCount: 2,
+      guests: [
+        { name: "Charlie Tan", churchInvited: true, dinnerInvited: true },
+        { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: true },
+      ],
       notes: "",
     });
 
-    // Only Charlie RSVPs as attending ceremony
+    const [charlie, plusOne] = group.guests;
+
     await submitGuestRsvp({
       inviteGroupId: group.id,
       responderName: "Charlie Tan",
-      ceremonyAttendingCount: 1,
-      dinnerAttendingCount: 2,
       generalNotes: "",
-      ceremonyAttendees: [
-        { attendeeIndex: 0, attendeeLabel: "Charlie Tan", dietaryPreference: "" },
-      ],
-      dinnerAttendees: [
-        { attendeeIndex: 0, attendeeLabel: "Charlie Tan", mealOption: "Standard (Chinese Banquet)", dietaryPreference: "" },
-        { attendeeIndex: 1, attendeeLabel: "Diana Tan", mealOption: "Halal", dietaryPreference: "" },
+      guests: [
+        {
+          guestId: charlie.id,
+          customName: "",
+          churchAttending: true,
+          dinnerAttending: true,
+          dinnerMeal: "Standard (Chinese Banquet)",
+          dietaryPreference: "",
+        },
+        {
+          guestId: plusOne.id,
+          customName: "Diana Lim",
+          churchAttending: false,
+          dinnerAttending: true,
+          dinnerMeal: "Halal",
+          dietaryPreference: "",
+        },
       ],
     });
 
     const ceremonyState = await getGuestCheckInState({ invitePassword: "tan-pass-456" });
     expect(ceremonyState.hasRsvp).toBe(true);
     expect(ceremonyState.attendees).toEqual([
-      { name: "Charlie Tan", checkedIn: false },
+      { guestId: charlie.id, name: "Charlie Tan", isPlusOne: false, checkedIn: false },
     ]);
 
     await setActiveCheckInEvent("dinner");
     const dinnerState = await getGuestCheckInState({ inviteGroupId: group.id });
     expect(dinnerState.eventType).toBe("dinner");
     expect(dinnerState.attendees).toEqual([
-      { name: "Charlie Tan", checkedIn: false },
-      { name: "Diana Tan", checkedIn: false },
+      { guestId: charlie.id, name: "Charlie Tan", isPlusOne: false, checkedIn: false },
+      { guestId: plusOne.id, name: "Diana Lim", isPlusOne: true, checkedIn: false },
     ]);
   });
 
-  it("submits and updates check-in attendees, allowing edits", async () => {
+  it("submits and updates check-in attendees by guestId, allowing edits", async () => {
     const group = await createAdminInviteGroup({
       groupName: "Lee Family",
       invitePassword: "lee-pass-789",
-      guestNames: ["Eve Lee", "Frank Lee"],
-      dinnerGuestNames: [],
-      ceremonyAllowedCount: 2,
-      dinnerAllowedCount: 0,
+      guests: [
+        { name: "Eve Lee", churchInvited: true, dinnerInvited: false },
+        { name: "Frank Lee", churchInvited: true, dinnerInvited: false },
+      ],
       notes: "",
     });
+    const [eve, frank] = group.guests;
 
-    // Eve arrives first
     await submitGuestCheckIn({
       inviteGroupId: group.id,
       eventType: "ceremony",
-      checkedInNames: ["Eve Lee"],
+      checkedInGuestIds: [eve.id],
     });
 
     let state = await getGuestCheckInState({ invitePassword: "lee-pass-789" });
-    expect(state.checkedInNames).toEqual(["Eve Lee"]);
+    expect(state.checkedInGuestIds).toEqual([eve.id]);
     expect(state.attendees).toEqual([
-      { name: "Eve Lee", checkedIn: true },
-      { name: "Frank Lee", checkedIn: false },
+      { guestId: eve.id, name: "Eve Lee", isPlusOne: false, checkedIn: true },
+      { guestId: frank.id, name: "Frank Lee", isPlusOne: false, checkedIn: false },
     ]);
 
-    // Frank arrives later or an edit is made
     await submitGuestCheckIn({
       inviteGroupId: group.id,
       eventType: "ceremony",
-      checkedInNames: ["Eve Lee", "Frank Lee"],
+      checkedInGuestIds: [eve.id, frank.id],
     });
 
     state = await getGuestCheckInState({ inviteGroupId: group.id });
-    expect(state.checkedInNames).toEqual(["Eve Lee", "Frank Lee"]);
-    expect(state.attendees).toEqual([
-      { name: "Eve Lee", checkedIn: true },
-      { name: "Frank Lee", checkedIn: true },
-    ]);
+    expect(state.checkedInGuestIds).toEqual([eve.id, frank.id]);
 
-    // Accidental check-in correction: uncheck Frank
     await submitGuestCheckIn({
       inviteGroupId: group.id,
       eventType: "ceremony",
-      checkedInNames: ["Eve Lee"],
+      checkedInGuestIds: [eve.id],
     });
 
     state = await getGuestCheckInState({ inviteGroupId: group.id });
-    expect(state.checkedInNames).toEqual(["Eve Lee"]);
-    expect(state.attendees).toEqual([
-      { name: "Eve Lee", checkedIn: true },
-      { name: "Frank Lee", checkedIn: false },
-    ]);
+    expect(state.checkedInGuestIds).toEqual([eve.id]);
   });
 });

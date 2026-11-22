@@ -27,14 +27,21 @@ export default async function handler(req, res) {
     const supabase = getServiceClient();
     const { data, error } = await supabase
       .from("invite_groups")
-      .select("id,dinner_allowed_count,dinner_guest_names")
+      .select("id")
       .eq("invite_password", password)
       .maybeSingle();
     if (error) throw error;
 
     if (data) {
-      const dinnerGuestCount = Array.isArray(data.dinner_guest_names) ? data.dinner_guest_names.length : 0;
-      const role = dinnerGuestCount || Number(data.dinner_allowed_count || 0) ? "full" : "lunch";
+      const { data: dinnerGuests, error: guestError } = await supabase
+        .from("invite_guests")
+        .select("id")
+        .eq("invite_group_id", data.id)
+        .eq("dinner_invited", true)
+        .limit(1);
+      if (guestError) throw guestError;
+
+      const role = (dinnerGuests ?? []).length > 0 ? "full" : "lunch";
       res.status(200).json(createSessionToken(role, String(data.id)));
       return;
     }

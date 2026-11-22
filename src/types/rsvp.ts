@@ -6,54 +6,66 @@ export const dinnerMealOptions = [
 
 export type DinnerMealOption = (typeof dinnerMealOptions)[number];
 
+export type InviteGuest = {
+  id: string;
+  sortOrder: number;
+  name: string;
+  isPlusOne: boolean;
+  customName: string | null;
+  churchInvited: boolean;
+  dinnerInvited: boolean;
+  churchAttending: boolean;
+  dinnerAttending: boolean;
+  dinnerMeal: DinnerMealOption;
+  dietaryPreference: string;
+  remarks: string;
+  churchCheckedIn: boolean;
+  dinnerCheckedIn: boolean;
+};
+
+export function getGuestDisplayName(
+  guest: Pick<InviteGuest, "name" | "isPlusOne" | "customName">,
+): string {
+  if (guest.isPlusOne && guest.customName?.trim()) {
+    return guest.customName.trim();
+  }
+  return guest.name.trim() || (guest.isPlusOne ? "Plus One" : "Guest");
+}
+
 export type InviteGroup = {
   id: string;
   groupName: string;
   invitePassword?: string | null;
   invitedAt?: string | null;
-  guestNames: string[];
-  dinnerGuestNames: string[];
-  ceremonyAllowedCount: number;
-  dinnerAllowedCount: number;
+  guests: InviteGuest[];
   notes?: string | null;
   hasSubmitted?: boolean;
-};
-
-export type CeremonyAttendee = {
-  attendeeIndex: number;
-  attendeeLabel: string;
-  dietaryPreference: string;
-};
-
-export type DinnerAttendee = {
-  attendeeIndex: number;
-  attendeeLabel: string;
-  mealOption: DinnerMealOption;
-  dietaryPreference: string;
 };
 
 export type RsvpResponse = {
   id: string;
   inviteGroupId: string;
   responderName: string;
-  ceremonyAttendingCount: number;
-  dinnerAttendingCount: number;
   generalNotes: string;
   lockedForGuestEdit: boolean;
   submittedAt: string;
   updatedAt: string;
-  ceremonyAttendees: CeremonyAttendee[];
-  dinnerAttendees: DinnerAttendee[];
+};
+
+export type RsvpGuestDraft = {
+  guestId: string;
+  customName: string;
+  churchAttending: boolean;
+  dinnerAttending: boolean;
+  dinnerMeal: DinnerMealOption;
+  dietaryPreference: string;
 };
 
 export type RsvpDraft = {
   inviteGroupId: string;
   responderName: string;
-  ceremonyAttendingCount: number;
-  dinnerAttendingCount: number;
   generalNotes: string;
-  ceremonyAttendees: CeremonyAttendee[];
-  dinnerAttendees: DinnerAttendee[];
+  guests: RsvpGuestDraft[];
 };
 
 export type RsvpValidationResult = {
@@ -90,7 +102,9 @@ export type AdminSummary = {
 export type CheckInEventType = "ceremony" | "dinner";
 
 export type GuestCheckInAttendee = {
+  guestId: string;
   name: string;
+  isPlusOne: boolean;
   checkedIn: boolean;
 };
 
@@ -98,7 +112,6 @@ export type GuestCheckInState = {
   inviteGroup: InviteGroup;
   eventType: CheckInEventType;
   attendees: GuestCheckInAttendee[];
-  checkedInNames: string[];
+  checkedInGuestIds: string[];
   hasRsvp: boolean;
 };
-

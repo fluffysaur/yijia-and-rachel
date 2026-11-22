@@ -7,12 +7,8 @@ import type { CheckInEventType } from "../../../types/rsvp";
 
 export function AdminCheckInQrCard({
   activeEvent,
-  onEventChange,
-  savingEvent,
 }: {
   activeEvent: CheckInEventType;
-  onEventChange: (event: CheckInEventType) => Promise<void>;
-  savingEvent: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -40,7 +36,7 @@ export function AdminCheckInQrCard({
         },
         (error) => {
           if (error) console.error("Error drawing QR code to canvas", error);
-        }
+        },
       );
     }
 
@@ -98,56 +94,18 @@ export function AdminCheckInQrCard({
         className="scroll-mt-24 rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs"
       >
         <div>
-          <h2 className="font-display text-3xl text-ink">
-            Reception Check-In Station
-          </h2>
-          <p className="mt-1 max-w-2xl text-base text-ink/80 leading-relaxed">
-            Display or print this QR code at the wedding reception table. Attendees can scan to check in their party at <span className="font-mono text-xs text-taupe">/check-in</span> using their invite password.
+          <h2 className="font-display text-3xl text-ink">Reception Check-In QR</h2>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink/80">
+            Display or print this QR code at the reception table. Guests can scan to check in their party at{" "}
+            <span className="font-mono text-xs text-taupe">/check-in</span> using their invite password.
           </p>
         </div>
 
         <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            {/* QR Code Canvas Frame */}
-            <div className="flex size-44 shrink-0 items-center justify-center rounded-xs border border-taupe/20 bg-white p-2 shadow-xs">
-              <canvas ref={canvasRef} className="size-40" />
-            </div>
-
-            {/* Active Event Toggle */}
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                Active Event for Arriving Guests
-              </span>
-              <div className="inline-flex rounded-xs border border-taupe/20 bg-taupe/10 p-1">
-                <button
-                  type="button"
-                  disabled={savingEvent}
-                  onClick={() => void onEventChange("ceremony")}
-                  className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-6 text-xs font-semibold uppercase tracking-[0.16em] transition ${
-                    activeEvent === "ceremony"
-                      ? "bg-white text-ink shadow-xs"
-                      : "text-ink/75 hover:text-ink"
-                  }`}
-                >
-                  Church
-                </button>
-                <button
-                  type="button"
-                  disabled={savingEvent}
-                  onClick={() => void onEventChange("dinner")}
-                  className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-6 text-xs font-semibold uppercase tracking-[0.16em] transition ${
-                    activeEvent === "dinner"
-                      ? "bg-white text-ink shadow-xs"
-                      : "text-ink/75 hover:text-ink"
-                  }`}
-                >
-                  Dinner
-                </button>
-              </div>
-            </div>
+          <div className="flex size-44 shrink-0 items-center justify-center rounded-xs border border-taupe/20 bg-white p-2 shadow-xs">
+            <canvas ref={canvasRef} className="size-40" />
           </div>
 
-          {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-2 border-t border-taupe/15 pt-4 lg:border-t-0 lg:pt-0">
             <Button
               className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"

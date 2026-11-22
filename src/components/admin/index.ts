@@ -1,4 +1,6 @@
 export { AddInviteModal } from "./sections/AddInviteModal";
+export { AdminCheckInQrCard } from "./sections/AdminCheckInQrCard";
+export { AdminCheckInRoster } from "./sections/AdminCheckInRoster";
 export { AdminHeader } from "./sections/AdminHeader";
 export { AdminInviteMessageSettings } from "./sections/AdminInviteMessageSettings";
 export { AdminMealCounts } from "./sections/AdminMealCounts";

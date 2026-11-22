@@ -63,19 +63,17 @@ export function filterInviteForRole(invite: InviteGroup, role: AccessRole | null
 
   return {
     ...invite,
-    dinnerGuestNames: [],
-    dinnerAllowedCount: 0,
+    guests: invite.guests.map((guest) => ({
+      ...guest,
+      dinnerInvited: false,
+      dinnerAttending: false,
+      dinnerCheckedIn: false,
+    })),
   };
 }
 
-export function filterRsvpForRole(rsvp: RsvpResponse | null, role: AccessRole | null): RsvpResponse | null {
-  if (!rsvp || canSeeDinner(role)) return rsvp;
-
-  return {
-    ...rsvp,
-    dinnerAttendingCount: 0,
-    dinnerAttendees: [],
-  };
+export function filterRsvpForRole(rsvp: RsvpResponse | null, _role: AccessRole | null): RsvpResponse | null {
+  return rsvp;
 }
 
 export function filterInviteWithRsvpForRole(result: InviteWithRsvp, role: AccessRole | null): InviteWithRsvp {

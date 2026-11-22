@@ -1,10 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
+import { Plus, Shuffle, UserPlus } from "lucide-react";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { createNewInviteGuestRow } from "../createNewInviteGuestRow";
 import { createInvitePassword } from "../../../lib/invitePassword";
 import type { NewInviteFormState } from "../types";
-import { Shuffle } from "lucide-react";
 
 export function AddInviteModal({
     open,
@@ -60,6 +60,7 @@ export function AddInviteModal({
                             <button
                                 className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs border border-taupe/25 px-3 text-control font-semibold text-ink transition hover:border-ink hover:bg-cream"
                                 type="button"
+                                aria-label="Generate random password"
                                 onClick={() =>
                                     setNewInvite((value) => ({ ...value, invitePassword: createInvitePassword() }))
                                 }
@@ -69,15 +70,16 @@ export function AddInviteModal({
                         </div>
                     </label>
                 </div>
-                <div className="mt-3 overflow-x-auto">
+                <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-160 text-left text-sm">
                         <thead className="border-b border-taupe/15 text-taupe">
                             <tr>
-                                <th className="py-2 pr-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Full name</th>
+                                <th className="py-2 pr-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Name / Label</th>
+                                <th className="py-2 pr-3 text-center text-xs font-semibold uppercase tracking-[0.16em] text-taupe">+1</th>
                                 <th className="py-2 pr-3 text-center text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Church</th>
                                 <th className="py-2 pr-3 text-center text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Dinner</th>
                                 <th className="py-2 pr-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
-                                <th className="py-2 text-right text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Actions</th>
+                                <th className="py-2 text-right text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remove</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-taupe/10">
@@ -92,20 +94,43 @@ export function AddInviteModal({
                                                     ...value,
                                                     guests: value.guests.map((row) =>
                                                         row.id === guest.id
-                                                            ? {
-                                                                  ...row,
-                                                                  fullName: event.target.value,
-                                                              }
+                                                            ? { ...row, fullName: event.target.value }
                                                             : row,
                                                     ),
                                                 }))
                                             }
-                                            placeholder="Guest name"
+                                            placeholder={guest.isPlusOne ? "Plus One (guest can rename)" : "Guest name"}
                                         />
                                     </td>
                                     <td className="py-2 pr-3 text-center align-top">
                                         <input
-                                            className="mt-2 h-4 w-4"
+                                            className="mt-2 size-4 accent-rose"
+                                            type="checkbox"
+                                            checked={guest.isPlusOne}
+                                            onChange={(event) => {
+                                                const isPlusOne = event.target.checked;
+                                                setNewInvite((value) => ({
+                                                    ...value,
+                                                    guests: value.guests.map((row) =>
+                                                        row.id === guest.id
+                                                            ? {
+                                                                  ...row,
+                                                                  isPlusOne,
+                                                                  fullName:
+                                                                      isPlusOne && !row.fullName.trim()
+                                                                          ? "Plus One"
+                                                                          : row.fullName,
+                                                              }
+                                                            : row,
+                                                    ),
+                                                }));
+                                            }}
+                                            aria-label={`Mark ${guest.fullName || "guest"} as +1`}
+                                        />
+                                    </td>
+                                    <td className="py-2 pr-3 text-center align-top">
+                                        <input
+                                            className="mt-2 size-4 accent-rose"
                                             type="checkbox"
                                             checked={guest.church}
                                             onChange={(event) =>
@@ -123,7 +148,7 @@ export function AddInviteModal({
                                     </td>
                                     <td className="py-2 pr-3 text-center align-top">
                                         <input
-                                            className="mt-2 h-4 w-4"
+                                            className="mt-2 size-4 accent-rose"
                                             type="checkbox"
                                             checked={guest.dinner}
                                             onChange={(event) =>
@@ -148,10 +173,7 @@ export function AddInviteModal({
                                                     ...value,
                                                     guests: value.guests.map((row) =>
                                                         row.id === guest.id
-                                                            ? {
-                                                                  ...row,
-                                                                  remarks: event.target.value,
-                                                              }
+                                                            ? { ...row, remarks: event.target.value }
                                                             : row,
                                                     ),
                                                 }))
@@ -187,20 +209,44 @@ export function AddInviteModal({
                             ))}
                         </tbody>
                     </table>
-                    <button
-                        className="mt-3 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-taupe/30 bg-white px-4 py-2 text-control font-medium uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-cream"
-                        type="button"
-                        onClick={() =>
-                            setNewInvite((value) => ({
-                                ...value,
-                                guests: [...value.guests, createNewInviteGuestRow()],
-                            }))
-                        }
-                    >
-                        + Add row
-                    </button>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-taupe/30 bg-white px-4 py-2 text-control font-medium uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-cream"
+                            type="button"
+                            onClick={() =>
+                                setNewInvite((value) => ({
+                                    ...value,
+                                    guests: [...value.guests, createNewInviteGuestRow()],
+                                }))
+                            }
+                        >
+                            <Plus size={16} />
+                            Add guest
+                        </button>
+                        <button
+                            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-rose/30 bg-blush/20 px-4 py-2 text-control font-medium uppercase tracking-[0.14em] text-ink transition hover:border-ink hover:bg-cream"
+                            type="button"
+                            onClick={() => {
+                                const lastGuest = newInvite.guests[newInvite.guests.length - 1];
+                                setNewInvite((value) => ({
+                                    ...value,
+                                    guests: [
+                                        ...value.guests,
+                                        createNewInviteGuestRow({
+                                            isPlusOne: true,
+                                            church: lastGuest?.church ?? true,
+                                            dinner: lastGuest?.dinner ?? false,
+                                        }),
+                                    ],
+                                }));
+                            }}
+                        >
+                            <UserPlus size={16} />
+                            Add +1 slot
+                        </button>
+                    </div>
                 </div>
-                <label className="mt-3 block">
+                <label className="mt-4 block">
                     <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">Internal notes</span>
                     <textarea
                         className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
@@ -210,7 +256,7 @@ export function AddInviteModal({
                     />
                 </label>
             </fieldset>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                     onClick={onCreateInvite}
                     disabled={submitting}

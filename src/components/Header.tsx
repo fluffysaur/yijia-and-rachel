@@ -1,6 +1,6 @@
 import { LogOut, Menu, X } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { clsx } from "clsx";
 import { siteContent } from "../content/wedding";
 import { Button } from "./Button";
@@ -9,8 +9,15 @@ import { useAuth } from "./auth/AuthContext";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
+const adminTabs = [
+    { tab: "overview", label: "Overview" },
+    { tab: "check-in", label: "Check-in" },
+    { tab: "settings", label: "Settings" },
+] as const;
+
 export function Header() {
     const location = useLocation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { openRsvp } = useRsvpModal();
     const { session, signOut } = useAuth();
     const isAdmin = location.pathname === "/admin";
@@ -18,19 +25,15 @@ export function Header() {
     const [observedSection, setObservedSection] = useState("");
     const [backgroundProgress, setBackgroundProgress] = useState(0);
 
-    const navItems = useMemo(() => {
-        const items = isAdmin
-            ? [
-                  { href: "#summary", label: "Summary" },
-                  { href: "#rsvp-settings", label: "Deadline" },
-                  { href: "#settings", label: "Passwords" },
-                  { href: "#invite-message-settings", label: "Templates" },
-                  { href: "#check-in-station", label: "Check-In" },
-                  { href: "#invites", label: "Table" },
-              ]
-            : siteContent.navigation;
+    const activeAdminTab = useMemo(() => {
+        const param = searchParams.get("tab");
+        if (param === "check-in" || param === "settings") return param;
+        return "overview";
+    }, [searchParams]);
 
-        return items.map((item) => ({
+    const navItems = useMemo(() => {
+        if (isAdmin) return [];
+        return siteContent.navigation.map((item) => ({
             ...item,
             sectionId: item.href.replace("#", ""),
         }));
@@ -39,6 +42,8 @@ export function Header() {
     useEffect(() => {
         const updateHeaderState = () => {
             setBackgroundProgress(location.pathname === "/" ? clamp(window.scrollY / 96) : 1);
+
+            if (isAdmin) return;
 
             const probeY = window.scrollY + Math.min(window.innerHeight * 0.42, 360);
             const active = navItems.reduce<string>((current, item) => {
@@ -58,17 +63,18 @@ export function Header() {
             window.removeEventListener("scroll", updateHeaderState);
             window.removeEventListener("resize", updateHeaderState);
         };
-    }, [location.pathname, navItems]);
+    }, [isAdmin, location.pathname, navItems]);
 
-    const navHref = (href: string) => (location.pathname === "/" || isAdmin ? href : `/${href}`);
-    const activeSection = location.pathname === "/" || isAdmin ? observedSection : "";
-    const navLinkClass = (sectionId: string) =>
+    const navHref = (href: string) => (location.pathname === "/" ? href : `/${href}`);
+    const activeSection = location.pathname === "/" ? observedSection : "";
+    const navLinkClass = (isActive: boolean) =>
         clsx(
             "underline-offset-8 decoration-rose/70 transition hover:text-ink hover:underline",
-            activeSection === sectionId ? "font-semibold text-ink underline" : "font-medium text-ink/80 hover:text-ink",
+            isActive ? "font-semibold text-ink underline" : "font-medium text-ink/80 hover:text-ink",
         );
+
     const handleSectionClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
-        if (location.pathname !== "/" && !isAdmin) {
+        if (location.pathname !== "/") {
             return;
         }
 
@@ -79,11 +85,27 @@ export function Header() {
 
         event.preventDefault();
         setMenuOpen(false);
-        const headerOffset = isAdmin ? 80 : 0;
-        window.scrollTo({ top: Math.max(0, section.offsetTop - headerOffset), behavior: "smooth" });
+        window.scrollTo({ top: Math.max(0, section.offsetTop), behavior: "smooth" });
     };
+
+    const handleAdminTabClick = (tab: (typeof adminTabs)[number]["tab"]) => {
+        setMenuOpen(false);
+        if (tab === "overview") {
+            setSearchParams({});
+        } else {
+            setSearchParams({ tab });
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     const handleBrandClick = (event: MouseEvent<HTMLAnchorElement>) => {
-        if (location.pathname !== "/" && !isAdmin) {
+        if (isAdmin) {
+            event.preventDefault();
+            handleAdminTabClick("overview");
+            return;
+        }
+
+        if (location.pathname !== "/") {
             return;
         }
 
@@ -111,17 +133,28 @@ export function Header() {
                 >
                     {isAdmin ? "Yi Jia & Rachel Admin" : siteContent.couple.names}
                 </Link>
-                <nav className="hidden flex-1 flex-wrap items-center justify-start gap-x-5 gap-y-2 text-small lg:flex ml-8">
-                    {navItems.map((item) => (
-                        <a
-                            key={item.href}
-                            href={navHref(item.href)}
-                            className={navLinkClass(item.sectionId)}
-                            onClick={(event) => handleSectionClick(event, item.href)}
-                        >
-                            {item.label}
-                        </a>
-                    ))}
+                <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
+                    {isAdmin
+                        ? adminTabs.map((item) => (
+                              <button
+                                  key={item.tab}
+                                  type="button"
+                                  className={clsx("cursor-pointer", navLinkClass(activeAdminTab === item.tab))}
+                                  onClick={() => handleAdminTabClick(item.tab)}
+                              >
+                                  {item.label}
+                              </button>
+                          ))
+                        : navItems.map((item) => (
+                              <a
+                                  key={item.href}
+                                  href={navHref(item.href)}
+                                  className={navLinkClass(activeSection === item.sectionId)}
+                                  onClick={(event) => handleSectionClick(event, item.href)}
+                              >
+                                  {item.label}
+                              </a>
+                          ))}
                 </nav>
                 <div className="flex items-center gap-2">
                     {!isAdmin ? (
@@ -171,16 +204,30 @@ export function Header() {
                 )}
             >
                 <nav className="section-shell grid gap-2 py-4 text-small">
-                    {navItems.map((item) => (
-                        <a
-                            key={item.href}
-                            href={navHref(item.href)}
-                            className={clsx("rounded-xs px-2 py-2", navLinkClass(item.sectionId))}
-                            onClick={(event) => handleSectionClick(event, item.href)}
-                        >
-                            {item.label}
-                        </a>
-                    ))}
+                    {isAdmin
+                        ? adminTabs.map((item) => (
+                              <button
+                                  key={item.tab}
+                                  type="button"
+                                  className={clsx(
+                                      "cursor-pointer rounded-xs px-2 py-2 text-left",
+                                      navLinkClass(activeAdminTab === item.tab),
+                                  )}
+                                  onClick={() => handleAdminTabClick(item.tab)}
+                              >
+                                  {item.label}
+                              </button>
+                          ))
+                        : navItems.map((item) => (
+                              <a
+                                  key={item.href}
+                                  href={navHref(item.href)}
+                                  className={clsx("rounded-xs px-2 py-2", navLinkClass(activeSection === item.sectionId))}
+                                  onClick={(event) => handleSectionClick(event, item.href)}
+                              >
+                                  {item.label}
+                              </a>
+                          ))}
                     {!isAdmin ? (
                         <Button
                             className="mt-2 w-full sm:hidden"
@@ -194,7 +241,7 @@ export function Header() {
                     ) : null}
                     {session ? (
                         <button
-                            className="mt-2 rounded-xs px-2 py-2 text-left font-semibold text-rose transition hover:bg-rose/10 cursor-pointer"
+                            className="mt-2 cursor-pointer rounded-xs px-2 py-2 text-left font-semibold text-rose transition hover:bg-rose/10"
                             type="button"
                             onClick={() => {
                                 setMenuOpen(false);
