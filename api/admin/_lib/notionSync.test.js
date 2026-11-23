@@ -22,6 +22,9 @@ function notionPage(id, props) {
     churchPlusOne,
     dinnerPlusOne,
     plusOneName,
+    editedAt,
+    dietary,
+    notes,
   } = props;
   // The new columns are added only when given, so the default page has the old (pre-migration) shape.
   const newColumns = {
@@ -34,8 +37,13 @@ function notionPage(id, props) {
   return {
     object: "page",
     id,
+    ...(editedAt === undefined ? {} : { last_edited_time: editedAt }),
     properties: {
       ...newColumns,
+      ...(dietary === undefined
+        ? {}
+        : { "Dietary Restrictions": { type: "multi_select", multi_select: dietary.map((name) => ({ name })) } }),
+      ...(notes === undefined ? {} : { Notes: { type: "rich_text", rich_text: [{ plain_text: notes }] } }),
       "Guest Name": { type: "title", title: name ? [{ plain_text: name }] : [] },
       "Invite Group": { type: "rich_text", rich_text: group ? [{ plain_text: group }] : [] },
       Church: { type: "checkbox", checkbox: church },
@@ -72,6 +80,8 @@ describe("parseNotionPage", () => {
       tableName: null,
       rsvpStatus: null,
       plusOneName: null,
+      dietary: "",
+      lastEditedTime: null,
     });
   });
 
@@ -626,5 +636,151 @@ describe("+1 checkboxes and Plus One Name", () => {
     const diff = diffNotionSync(plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "Pat Lee" })]), []);
     const slot = diff.guestInserts.find((guest) => guest.slotType === "plus_one");
     expect(slot).toEqual(expect.objectContaining({ name: "Plus One", customName: "Pat Lee" }));
+  });
+});
+
+describe("sync conflicts (issue #28)", () => {
+  const seenAt = "2026-11-20T09:00:00.000Z";
+  const notionAt = "2026-11-21T09:00:00.000Z";
+  const host = (overrides = {}) =>
+    existingGuest("x1", {
+      name: "Guest A",
+      notionPageId: "p1",
+      churchInvited: false,
+      dinnerInvited: true,
+      tableName: "Table 9",
+      notionSyncPending: true,
+      notionLastEditedAt: seenAt,
+      updatedAt: "2026-11-22T09:00:00+00:00",
+      ...overrides,
+    });
+  const slot = (overrides = {}) =>
+    existingGuest("x2", {
+      name: "Plus One",
+      isPlusOne: true,
+      slotType: "plus_one",
+      notionPageId: "p1:plus_one:1",
+      churchInvited: false,
+      dinnerInvited: true,
+      sortOrder: 1,
+      tableName: "Table 9",
+      ...overrides,
+    });
+  const group = (guests, overrides = {}) =>
+    existingGroup("g1", { groupName: "Family A", notionGroupKey: "group:family a", guests, ...overrides });
+  const page = (overrides = {}) =>
+    notionPage("p1", {
+      name: "Guest A",
+      group: "Family A",
+      church: false,
+      dinner: true,
+      table: "Table 1",
+      editedAt: notionAt,
+      ...overrides,
+    });
+
+  it("reads the page edit time and Notion dietary (chips plus the website's Notes line)", () => {
+    const row = parseNotionPage(
+      page({ dietary: ["Vegan", "None"], notes: "Call first\nWebsite dietary: no shellfish" }),
+    );
+    expect(row.lastEditedTime).toBe(notionAt);
+    expect(row.dietary).toBe("Vegan, no shellfish");
+  });
+
+  it("does not flag a one-sided Notion edit and pulls it", () => {
+    const diff = diffNotionSync(plan([page()]), [group([host({ notionSyncPending: false })])]);
+    expect(diff.conflicts).toEqual([]);
+    expect(diff.guestUpdates[0].fields.tableName).toBe("Table 1");
+  });
+
+  it("does not flag a one-sided website edit and keeps it for the write-back", () => {
+    const diff = diffNotionSync(plan([page({ editedAt: seenAt })]), [group([host()])]);
+    expect(diff.conflicts).toEqual([]);
+    expect(diff.guestUpdates).toEqual([]);
+  });
+
+  it("does not treat our own push as a Notion edit (same instant, Postgres format)", () => {
+    const diff = diffNotionSync(plan([page({ editedAt: seenAt })]), [
+      group([host({ notionLastEditedAt: "2026-11-20T09:00:00+00:00" })]),
+    ]);
+    expect(diff.conflicts).toEqual([]);
+    expect(diff.notionSeen).toEqual([]);
+  });
+
+  it("never flags before an edit time has been stored", () => {
+    const diff = diffNotionSync(plan([page()]), [group([host({ notionLastEditedAt: null })])]);
+    expect(diff.conflicts).toEqual([]);
+  });
+
+  it("flags a guest changed on both sides with both values, pre-selecting the newer edit", () => {
+    const diff = diffNotionSync(plan([page()]), [group([host()])]);
+    expect(diff.conflicts).toEqual([
+      expect.objectContaining({
+        guestId: "x1",
+        name: "Guest A",
+        groupName: "Family A",
+        fields: [{ field: "table", label: "Table", notion: "Table 1", website: "Table 9" }],
+        notionEditedAt: notionAt,
+        preferred: "website",
+        choice: "website",
+      }),
+    ]);
+    // Keeping the website leaves its table and pending flag for the write-back.
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.notionSeen).toEqual([{ id: "x1", notionLastEditedAt: notionAt }]);
+
+    const older = diffNotionSync(plan([page()]), [group([host({ updatedAt: "2026-11-20T10:00:00Z" })])]);
+    expect(older.conflicts[0].preferred).toBe("notion");
+  });
+
+  it("ignores a Notion-only change to fields the website cannot write", () => {
+    const diff = diffNotionSync(plan([page({ table: "Table 9", church: true })]), [group([host()])]);
+    expect(diff.conflicts).toEqual([]);
+  });
+
+  it("copies Notion's values in when the admin keeps Notion, for the host and its slots", () => {
+    const planned = plan([page({ dinnerPlusOnes: 1, plusOneName: "Sam Lee" })]);
+    const existing = [group([host(), slot({ customName: "Sam Tan" })])];
+    const diff = diffNotionSync(planned, existing, { conflictChoices: { x1: "notion" } });
+    expect(diff.conflicts[0].fields.map((entry) => entry.field)).toEqual(["table", "plusOneName"]);
+    const hostUpdate = diff.guestUpdates.find((update) => update.id === "x1");
+    expect(hostUpdate.fields).toMatchObject({ tableName: "Table 1", notionSyncPending: false });
+    expect(hostUpdate.changes).toContain("kept Notion's Table, +1 name");
+    const slotUpdate = diff.guestUpdates.find((update) => update.id === "x2");
+    expect(slotUpdate.fields).toMatchObject({ tableName: "Table 1", customName: "Sam Lee" });
+  });
+
+  it("keeps the website's +1 name when the admin keeps the website", () => {
+    const planned = plan([page({ table: "Table 9", dinnerPlusOnes: 1, plusOneName: "Sam Lee" })]);
+    const existing = [group([host(), slot({ customName: "Sam Tan" })])];
+    const diff = diffNotionSync(planned, existing, { conflictChoices: { x1: "website" } });
+    expect(diff.conflicts).toHaveLength(1);
+    expect(diff.guestUpdates).toEqual([]);
+  });
+
+  it("compares RSVP and dietary for website RSVPs and can pull them from Notion", () => {
+    const planned = plan([page({ table: "Table 9", rsvp: "Not Attending", dietary: ["Vegetarian"] })]);
+    const existing = [
+      group([host({ dinnerAttending: true, dietaryPreference: "Vegan" })], { hasRsvp: true, rsvpSource: "site" }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.conflicts[0].fields).toEqual([
+      { field: "rsvp", label: "RSVP", notion: "Not Attending", website: "Dinner Only" },
+      { field: "dietary", label: "Dietary", notion: "Vegetarian", website: "Vegan" },
+    ]);
+    expect(diff.guestUpdates).toEqual([]);
+
+    const keepNotion = diffNotionSync(planned, existing, { conflictChoices: { x1: "notion" } });
+    expect(keepNotion.guestUpdates[0].fields).toMatchObject({
+      dietaryPreference: "Vegetarian",
+      notionSyncPending: false,
+      rsvp: { notionRsvpStatus: "Not Attending", churchAttending: false, dinnerAttending: false },
+    });
+  });
+
+  it("treats matching dietary text as equal regardless of order and case", () => {
+    const planned = plan([page({ table: "Table 9", dietary: ["Halal", "Vegan"] })]);
+    const existing = [group([host({ dietaryPreference: "vegan, halal" })], { hasRsvp: true, rsvpSource: "site" })];
+    expect(diffNotionSync(planned, existing).conflicts).toEqual([]);
   });
 });

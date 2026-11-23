@@ -5,9 +5,11 @@ import {
     buildNotionUpdate,
     buildPlusOneNameUpdate,
     buildTableUpdate,
+    dietaryFromNotion,
     mergeNotes,
     notionDietaryOptions,
     parseDietary,
+    sameDietary,
 } from "./notionWriteback.js";
 
 function page({ status = null, notes = "" } = {}) {
@@ -148,5 +150,40 @@ describe("buildPlusOneNameUpdate", () => {
         expect(buildPlusOneNameUpdate(null, namePage(""))).toBeNull();
         expect(buildPlusOneNameUpdate("Pat Lee", namePage("Pat Lee"))).toBeNull();
         expect(buildPlusOneNameUpdate("Pat Lee", { properties: {} })).toBeNull();
+    });
+});
+
+describe("dietaryFromNotion", () => {
+    it("reads chips (dropping None) and the website's Notes line back into dietary text", () => {
+        const notionPage = {
+            properties: {
+                "Dietary Restrictions": { multi_select: [{ name: "Halal" }, { name: "None" }] },
+                Notes: { rich_text: [{ plain_text: "Seat near the door\nWebsite dietary: no shellfish" }] },
+            },
+        };
+        expect(dietaryFromNotion(notionPage)).toBe("Halal, no shellfish");
+    });
+
+    it("round-trips what buildNotionUpdate writes", () => {
+        const update = buildNotionUpdate({
+            guest: { churchAttending: true, dinnerAttending: false, dietaryPreference: "Vegan, no nuts please" },
+            hasRsvp: true,
+            invited: true,
+            page: page(),
+        });
+        const written = { properties: { "Dietary Restrictions": update["Dietary Restrictions"], Notes: update.Notes } };
+        expect(sameDietary(dietaryFromNotion(written), "Vegan, no nuts please")).toBe(true);
+    });
+
+    it("is empty when Notion says None", () => {
+        expect(dietaryFromNotion({ properties: { "Dietary Restrictions": { multi_select: [{ name: "None" }] } } })).toBe("");
+    });
+});
+
+describe("sameDietary", () => {
+    it("ignores chip order, case and spacing", () => {
+        expect(sameDietary("Vegan, Halal", "halal ,  vegan")).toBe(true);
+        expect(sameDietary("", "  ")).toBe(true);
+        expect(sameDietary("Vegan", "Vegetarian")).toBe(false);
     });
 });

@@ -1,3 +1,17 @@
+export type NotionConflictSide = "notion" | "website";
+
+/** A guest edited on both Notion and the website since the last sync (issue #28). */
+export type NotionSyncConflict = {
+    guestId: string;
+    name: string;
+    groupName: string;
+    fields: { field: "table" | "plusOneName" | "rsvp" | "dietary"; label: string; notion: string; website: string }[];
+    notionEditedAt: string | null;
+    websiteEditedAt: string | null;
+    /** The side with the newer edit, pre-selected in the review. */
+    preferred: NotionConflictSide;
+};
+
 export type NotionSyncPreview = {
     groupCreates: { ref: string; groupName: string; notionGroupKey: string }[];
     groupUpdates: { id: string; groupName: string; notionGroupKey: string; changes: string[] }[];
@@ -18,6 +32,7 @@ export type NotionSyncPreview = {
     warnings: string[];
     stats: { notionRows: number; notInvited: number; missingName: number };
     flaggedCount: number;
+    conflicts: NotionSyncConflict[];
     pendingWritebacks: number;
 };
 
@@ -31,6 +46,7 @@ export type NotionSyncApplied = {
     rsvpsRecorded: number;
     rsvpsCleared: number;
     invitesMarkedSent: number;
+    conflictsResolved: number;
     writebacksRetried: number;
     writebacksFailed: number;
 };
