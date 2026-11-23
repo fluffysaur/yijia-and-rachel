@@ -16,6 +16,7 @@ import {
 import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { readAccessSession, sessionDurationForRole, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
+import { buildAdminSummary } from "./adminSummary";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import { createInvitePassword } from "./invitePassword";
 import type { NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
@@ -190,47 +191,6 @@ function upsertDemoResponse(response: RsvpResponse) {
     ...responses.filter((item) => item.id !== response.id && item.inviteGroupId !== response.inviteGroupId),
     response,
   ]);
-}
-
-function buildAdminSummary(rows: (InviteGroup & { rsvp: RsvpResponse | null })[]): AdminSummary {
-  return rows.reduce<AdminSummary>(
-    (summary, row) => {
-      summary.totalInviteGroups += 1;
-
-      if (!row.rsvp) {
-        summary.pendingResponses += 1;
-      }
-
-      row.guests.forEach((guest) => {
-        if (guest.churchInvited) summary.ceremonyInvited += 1;
-        if (guest.dinnerInvited) summary.dinnerInvited += 1;
-
-        if (row.rsvp) {
-          if (guest.churchAttending) summary.ceremonyAttending += 1;
-          if (guest.dinnerAttending) {
-            summary.dinnerAttending += 1;
-            const meal = normalizeDinnerMealOption(guest.dinnerMeal);
-            summary.mealCounts[meal] = (summary.mealCounts[meal] || 0) + 1;
-          }
-        }
-      });
-
-      return summary;
-    },
-    {
-      totalInviteGroups: 0,
-      ceremonyInvited: 0,
-      ceremonyAttending: 0,
-      dinnerInvited: 0,
-      dinnerAttending: 0,
-      pendingResponses: 0,
-      mealCounts: {
-        "Standard (Chinese Banquet)": 0,
-        Halal: 0,
-        Vegetarian: 0,
-      },
-    },
-  );
 }
 
 async function adminApiJson<T>(path: string, init: RequestInit = {}): Promise<T> {

@@ -28,7 +28,7 @@ describe("demo RSVP repository", () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows[0].invitePassword).toMatch(/^demo-/);
     expect(summary.totalInviteGroups).toBe(rows.length);
-    expect(summary.pendingResponses).toBeGreaterThan(0);
+    expect(summary.repliedGroups).toBeLessThan(summary.totalInviteGroups);
   });
 
   it("persists local invite create, update, and delete with +1 slots", async () => {
