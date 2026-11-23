@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAdminSummary, eventReplyRatio, type SummaryRow } from "./adminSummary";
+import { arrivedPercent, buildAdminSummary, eventReplyRatio, type SummaryRow } from "./adminSummary";
 
 type Guest = SummaryRow["guests"][number];
 
@@ -75,5 +75,18 @@ describe("eventReplyRatio", () => {
     it("is 0 with nothing expected and 1 when everyone answered", () => {
         expect(eventReplyRatio({ invited: 0, attending: 0, declined: 0, awaiting: 0 })).toBe(0);
         expect(eventReplyRatio({ invited: 5, attending: 2, declined: 1, awaiting: 0 })).toBe(1);
+    });
+});
+
+describe("arrivedPercent", () => {
+    it("returns null when nobody is attending", () => {
+        expect(arrivedPercent(0, 0)).toBeNull();
+        expect(arrivedPercent(3, 0)).toBeNull();
+    });
+
+    it("rounds to a whole percent and does not cap above 100", () => {
+        expect(arrivedPercent(42, 60)).toBe(70);
+        expect(arrivedPercent(1, 3)).toBe(33);
+        expect(arrivedPercent(63, 60)).toBe(105);
     });
 });

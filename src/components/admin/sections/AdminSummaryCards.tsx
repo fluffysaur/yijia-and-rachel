@@ -1,4 +1,4 @@
-import { eventReplyRatio } from "../../../lib/adminSummary";
+import { arrivedPercent, eventReplyRatio } from "../../../lib/adminSummary";
 import type { AdminEventSummary, AdminSummary } from "../../../types/rsvp";
 
 const cardClass =
@@ -6,7 +6,7 @@ const cardClass =
 const eyebrowClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe whitespace-nowrap";
 const figureClass = "font-display text-ink lining-nums tabular-nums";
 
-type Stat = { label: string; value: number };
+type Stat = { label: string; value: number | string; note?: string };
 
 type SummaryCardProps = {
     title: string;
@@ -34,6 +34,9 @@ function SummaryCard({ title, headline, context, stats, progress, className = ""
                         <div key={stat.label} className="px-6 first:pl-0 sm:first:pl-6">
                             <dt className={eyebrowClass}>{stat.label}</dt>
                             <dd className={`mt-2 text-4xl leading-none ${figureClass}`}>{stat.value}</dd>
+                            {stat.note && (
+                                <dd className="mt-2 text-xs text-taupe lining-nums tabular-nums">{stat.note}</dd>
+                            )}
                         </div>
                     ))}
                 </dl>
@@ -88,19 +91,26 @@ export function AdminSummaryCards({
                     caption: `${totalInviteGroups - repliedGroups} groups yet to reply`,
                 }}
             />
-            {events.map(({ title, event, arrived }) => (
-                <SummaryCard
-                    key={title}
-                    title={title}
-                    headline={{ label: "Attending", value: event.attending }}
-                    context={`of ${event.invited} invited`}
-                    stats={[
-                        { label: "Declined", value: event.declined },
-                        { label: "Arrived", value: arrived },
-                    ]}
-                    progress={{ ratio: eventReplyRatio(event), caption: eventCaption(event) }}
-                />
-            ))}
+            {events.map(({ title, event, arrived }) => {
+                const percent = arrivedPercent(arrived, event.attending);
+                return (
+                    <SummaryCard
+                        key={title}
+                        title={title}
+                        headline={{ label: "Attending", value: event.attending }}
+                        context={`of ${event.invited} invited`}
+                        stats={[
+                            { label: "Declined", value: event.declined },
+                            {
+                                label: "Arrived",
+                                value: percent === null ? "\u2014" : `${percent}%`,
+                                note: `${arrived} of ${event.attending} attending`,
+                            },
+                        ]}
+                        progress={{ ratio: eventReplyRatio(event), caption: eventCaption(event) }}
+                    />
+                );
+            })}
         </section>
     );
 }

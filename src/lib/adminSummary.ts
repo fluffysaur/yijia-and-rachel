@@ -63,3 +63,8 @@ export function eventReplyRatio(event: AdminEventSummary) {
     const total = answered + event.awaiting;
     return total === 0 ? 0 : answered / total;
 }
+
+/** Whole-number share of attending guests who have arrived, or null when nobody is attending. Uncapped. */
+export function arrivedPercent(arrived: number, attending: number) {
+    return attending === 0 ? null : Math.round((arrived / attending) * 100);
+}
