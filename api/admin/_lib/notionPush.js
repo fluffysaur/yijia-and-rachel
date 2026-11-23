@@ -34,13 +34,16 @@ async function loadTargets(supabase, { groupIds, guestIds, pendingOnly }) {
     const ids = [...new Set(guests.map((guest) => guest.invite_group_id))];
     const [groups, responses] = await Promise.all([
         selectIn(supabase, "invite_groups", "id,invited_at", "id", ids),
-        selectIn(supabase, "rsvp_responses", "id,invite_group_id", "invite_group_id", ids),
+        selectIn(supabase, "rsvp_responses", "id,invite_group_id,source", "invite_group_id", ids),
     ]);
 
     return {
         guests,
         groups: new Map(groups.map((group) => [group.id, group])),
-        answered: new Set(responses.map((row) => row.invite_group_id)),
+        // Notion-sourced RSVPs came from Notion, so there is nothing to write back for them.
+        answered: new Set(
+            responses.filter((row) => (row.source ?? "site") === "site").map((row) => row.invite_group_id),
+        ),
     };
 }
 

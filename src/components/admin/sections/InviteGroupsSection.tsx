@@ -28,6 +28,7 @@ import {
     type DinnerMealOption,
     type InviteGuest,
 } from "../../../types/rsvp";
+import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -65,12 +66,24 @@ function InviteStatus({
     row: AdminInviteRow;
     onInviteMessage: (row: AdminInviteRow) => void;
 }) {
-    if (row.rsvp) {
-        return <span>RSVPed</span>;
+    const status = getInviteStatus(row);
+    const fromNotion = row.rsvp?.source === "notion" || status === "partial";
+    const title = fromNotion ? "Recorded from replies marked in Notion" : undefined;
+
+    if (status === "rsvped" || status === "declined") {
+        return <span title={title}>{inviteStatusLabels[status]}</span>;
     }
 
-    if (row.invitedAt) {
-        return <span className="font-medium text-ink/80">Invited</span>;
+    if (status === "partial") {
+        return (
+            <span className="font-medium text-ink/80" title={title}>
+                {inviteStatusLabels.partial}
+            </span>
+        );
+    }
+
+    if (status === "invited") {
+        return <span className="font-medium text-ink/80">{inviteStatusLabels.invited}</span>;
     }
 
     return (

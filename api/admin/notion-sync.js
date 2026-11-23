@@ -11,16 +11,16 @@ const INSERT_CHUNK_SIZE = 500;
 export async function loadExisting(supabase) {
   // Paged: a truncated read makes the diff re-insert guests that already exist (issue #17).
   const [groups, guests, responses] = await Promise.all([
-    selectAll(supabase, "invite_groups", "id,group_name,notion_group_key"),
+    selectAll(supabase, "invite_groups", "id,group_name,notion_group_key,invited_at"),
     selectAll(
       supabase,
       "invite_guests",
-      "id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,sort_order,table_name,notion_sync_pending",
+      "id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,church_attending,dinner_attending,notion_rsvp_status,sort_order,table_name,notion_sync_pending",
     ),
-    selectAll(supabase, "rsvp_responses", "id,invite_group_id"),
+    selectAll(supabase, "rsvp_responses", "id,invite_group_id,source"),
   ]);
 
-  const answered = new Set(responses.map((row) => row.invite_group_id));
+  const sourceByGroup = new Map(responses.map((row) => [row.invite_group_id, row.source ?? "site"]));
   const guestsByGroup = new Map();
   for (const guest of guests) {
     const list = guestsByGroup.get(guest.invite_group_id) ?? [];
@@ -31,7 +31,10 @@ export async function loadExisting(supabase) {
     id: group.id,
     groupName: group.group_name,
     notionGroupKey: group.notion_group_key,
-    hasRsvp: answered.has(group.id),
+    invitedAt: group.invited_at ?? null,
+    // Only website RSVPs are protected; Notion-sourced ones just mirror Notion.
+    hasRsvp: sourceByGroup.get(group.id) === "site",
+    rsvpSource: sourceByGroup.get(group.id) ?? null,
     guests: (guestsByGroup.get(group.id) ?? [])
       .map((guest) => ({
         id: guest.id,
@@ -41,6 +44,9 @@ export async function loadExisting(supabase) {
         notionPageId: guest.notion_page_id,
         churchInvited: Boolean(guest.church_invited),
         dinnerInvited: Boolean(guest.dinner_invited),
+        churchAttending: Boolean(guest.church_attending),
+        dinnerAttending: Boolean(guest.dinner_attending),
+        notionRsvpStatus: guest.notion_rsvp_status ?? null,
         sortOrder: Number(guest.sort_order ?? 0),
         tableName: guest.table_name ?? null,
         notionSyncPending: Boolean(guest.notion_sync_pending),
@@ -82,6 +88,13 @@ function guestRow(fields, groupId, now, { isInsert = false } = {}) {
   // set the attending flags on insert; on update, only clear them when not invited.
   if (isInsert || !fields.churchInvited) row.church_attending = false;
   if (isInsert || !fields.dinnerInvited) row.dinner_attending = false;
+  if (isInsert) row.notion_rsvp_status = null;
+  // A reply pulled from Notion (or the clearing of one) sets attendance explicitly.
+  if (fields.rsvp) {
+    row.church_attending = fields.rsvp.churchAttending;
+    row.dinner_attending = fields.rsvp.dinnerAttending;
+    row.notion_rsvp_status = fields.rsvp.notionRsvpStatus;
+  }
   return row;
 }
 
@@ -167,6 +180,37 @@ export async function applyDiff(supabase, { diff, planned }) {
     if (error) throw error;
   }
 
+  // Notion RSVP replies: clear withdrawn ones, record complete ones, mark texted invites as sent.
+  // Deletes only ever match Notion-sourced rows, so a guest's own RSVP is never removed here.
+  for (const ids of chunk(diff.rsvpDeletes.map((rsvp) => rsvp.groupId))) {
+    const { error } = await supabase.from("rsvp_responses").delete().in("invite_group_id", ids).eq("source", "notion");
+    if (error) throw error;
+  }
+  for (const creates of chunk(diff.rsvpCreates, INSERT_CHUNK_SIZE)) {
+    const { error } = await supabase.from("rsvp_responses").upsert(
+      creates.map((rsvp) => ({
+        invite_group_id: resolve(rsvp.groupRef),
+        responder_name: rsvp.responderName,
+        general_notes: "",
+        locked_for_guest_edit: false,
+        source: "notion",
+        submitted_at: now,
+        updated_at: now,
+      })),
+      // A guest may have submitted between the read and now: keep their RSVP.
+      { onConflict: "invite_group_id", ignoreDuplicates: true },
+    );
+    if (error) throw error;
+  }
+  for (const ids of chunk(diff.invitedUpdates.map((group) => resolve(group.groupRef)))) {
+    const { error } = await supabase
+      .from("invite_groups")
+      .update({ invited_at: now, updated_at: now })
+      .in("id", ids)
+      .is("invited_at", null);
+    if (error) throw error;
+  }
+
   return {
     groupsCreated: diff.groupCreates.length,
     groupsUpdated: diff.groupUpdates.length,
@@ -174,6 +218,9 @@ export async function applyDiff(supabase, { diff, planned }) {
     guestsAdded: diff.guestInserts.length,
     guestsUpdated: diff.guestUpdates.length,
     guestsRemoved: diff.guestDeletes.length,
+    rsvpsRecorded: diff.rsvpCreates.length,
+    rsvpsCleared: diff.rsvpDeletes.length,
+    invitesMarkedSent: diff.invitedUpdates.length,
   };
 }
 

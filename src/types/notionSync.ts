@@ -12,6 +12,9 @@ export type NotionSyncPreview = {
         flagged: boolean;
     }[];
     guestDeletes: { id: string; groupId: string; name: string; groupName: string; flagged: boolean }[];
+    rsvpCreates: { groupRef: string; groupName: string; responderName: string }[];
+    rsvpDeletes: { groupId: string; groupName: string }[];
+    invitedUpdates: { groupRef: string; groupName: string }[];
     warnings: string[];
     stats: { notionRows: number; notInvited: number; missingName: number };
     flaggedCount: number;
@@ -25,6 +28,9 @@ export type NotionSyncApplied = {
     guestsAdded: number;
     guestsUpdated: number;
     guestsRemoved: number;
+    rsvpsRecorded: number;
+    rsvpsCleared: number;
+    invitesMarkedSent: number;
     writebacksRetried: number;
     writebacksFailed: number;
 };

@@ -3,6 +3,7 @@ import {
   applyNotionLocks,
   buildPlannedGroups,
   diffNotionSync,
+  notionReply,
   parseNotionPage,
 } from "./notionSync.js";
 
@@ -17,6 +18,7 @@ function notionPage(id, props) {
     churchKids = null,
     dinnerKids = null,
     table = null,
+    rsvp = null,
   } = props;
   return {
     object: "page",
@@ -31,6 +33,7 @@ function notionPage(id, props) {
       "Church Kids": { type: "number", number: churchKids },
       "Dinner Kids": { type: "number", number: dinnerKids },
       Table: { type: "select", select: table ? { name: table } : null },
+      RSVP: { type: "status", status: rsvp ? { name: rsvp } : null },
     },
   };
 }
@@ -55,7 +58,12 @@ describe("parseNotionPage", () => {
       churchKids: 0,
       dinnerKids: 2,
       tableName: null,
+      rsvpStatus: null,
     });
+  });
+
+  it("reads the RSVP status", () => {
+    expect(parseNotionPage(notionPage("p1", { name: "A", rsvp: "Not Attending" })).rsvpStatus).toBe("Not Attending");
   });
 
   it("reads the Table select, trimming blanks to null", () => {
@@ -405,5 +413,112 @@ describe("applyNotionLocks", () => {
   it("restores linked guests that the edit tried to remove", () => {
     const result = applyNotionLocks(dbGroup, dbGuests, { groupName: "Family A", guests: [] });
     expect(result.guests).toEqual([expect.objectContaining({ id: "x1", name: "Guest A" })]);
+  });
+});
+
+describe("Notion RSVP pull", () => {
+  const linkedGroup = (overrides = {}, guestOverrides = {}) =>
+    existingGroup("g1", {
+      groupName: "Family A",
+      notionGroupKey: "group:family a",
+      guests: [existingGuest("x1", { name: "Guest A", notionPageId: "p1", dinnerInvited: true, ...guestOverrides })],
+      ...overrides,
+    });
+
+  it("maps reply statuses and ignores non-replies", () => {
+    expect(notionReply("Not Attending")).toEqual({ church: false, dinner: false });
+    expect(notionReply("Church Only")).toEqual({ church: true, dinner: false });
+    expect(notionReply("Sent")).toBeNull();
+    expect(notionReply("Not Sent")).toBeNull();
+    expect(notionReply("RSVPed")).toBeNull();
+    expect(notionReply(null)).toBeNull();
+  });
+
+  it("records a Not Attending reply and an RSVP for a group with no website RSVP", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, rsvp: "Not Attending" })]);
+    const diff = diffNotionSync(planned, [linkedGroup({}, { churchAttending: true })]);
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({
+        id: "x1",
+        fields: expect.objectContaining({
+          rsvp: { notionRsvpStatus: "Not Attending", churchAttending: false, dinnerAttending: false },
+        }),
+        changes: ['RSVP "Not Attending" from Notion'],
+      }),
+    ]);
+    expect(diff.rsvpCreates).toEqual([{ groupRef: "g1", groupName: "Family A", responderName: "Guest A" }]);
+    expect(diff.invitedUpdates).toEqual([{ groupRef: "g1", groupName: "Family A" }]);
+  });
+
+  it("limits attendance to invited events and passes the host reply to +1 slots", () => {
+    const planned = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A", church: true, dinner: false, churchPlusOnes: 1, rsvp: "Attending Both" }),
+    ]);
+    const diff = diffNotionSync(planned, []);
+    expect(diff.guestInserts.map((guest) => guest.rsvp)).toEqual([
+      { notionRsvpStatus: "Attending Both", churchAttending: true, dinnerAttending: false },
+      { notionRsvpStatus: "Attending Both", churchAttending: true, dinnerAttending: false },
+    ]);
+    expect(diff.rsvpCreates).toHaveLength(1);
+  });
+
+  it("never overrides a website RSVP", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, rsvp: "Not Attending" })]);
+    const diff = diffNotionSync(planned, [
+      linkedGroup({ hasRsvp: true, rsvpSource: "site", invitedAt: "2026-11-01T00:00:00Z" }, { churchAttending: true }),
+    ]);
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.rsvpCreates).toEqual([]);
+    expect(diff.rsvpDeletes).toEqual([]);
+    expect(diff.invitedUpdates).toEqual([]);
+  });
+
+  it("records partial replies on guests without creating an RSVP", () => {
+    const planned = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A", rsvp: "Not Attending" }),
+      notionPage("p2", { name: "Guest B", group: "Family A", rsvp: "Sent" }),
+    ]);
+    const diff = diffNotionSync(planned, []);
+    expect(diff.guestInserts.map((guest) => guest.rsvp?.notionRsvpStatus ?? null)).toEqual(["Not Attending", null]);
+    expect(diff.rsvpCreates).toEqual([]);
+  });
+
+  it("clears a Notion-sourced reply when Notion goes back to Sent", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, rsvp: "Sent" })]);
+    const diff = diffNotionSync(planned, [
+      linkedGroup(
+        { rsvpSource: "notion", invitedAt: "2026-11-01T00:00:00Z" },
+        { notionRsvpStatus: "Dinner Only", dinnerAttending: true },
+      ),
+    ]);
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({
+        fields: expect.objectContaining({
+          rsvp: { notionRsvpStatus: null, churchAttending: false, dinnerAttending: false },
+        }),
+        changes: ["Notion RSVP cleared"],
+      }),
+    ]);
+    expect(diff.rsvpDeletes).toEqual([{ groupId: "g1", groupName: "Family A" }]);
+  });
+
+  it("leaves website-set attendance alone when Notion has no reply", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, rsvp: "Not Sent" })]);
+    const diff = diffNotionSync(planned, [linkedGroup({}, { churchAttending: true })]);
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.invitedUpdates).toEqual([]);
+  });
+
+  it("is a no-op once a Notion reply is already applied", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, rsvp: "Dinner Only" })]);
+    const diff = diffNotionSync(planned, [
+      linkedGroup(
+        { rsvpSource: "notion", invitedAt: "2026-11-01T00:00:00Z" },
+        { notionRsvpStatus: "Dinner Only", dinnerAttending: true },
+      ),
+    ]);
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.rsvpCreates).toEqual([]);
+    expect(diff.rsvpDeletes).toEqual([]);
   });
 });

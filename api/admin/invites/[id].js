@@ -170,6 +170,26 @@ export default async function handler(req, res) {
       if (insertError) throw insertError;
     }
 
+    // Changing attendance on an RSVP pulled from Notion makes it a website RSVP, so the next
+    // sync keeps the admin's answer instead of re-applying Notion's.
+    const currentById = new Map((currentGuests ?? []).map((row) => [row.id, row]));
+    const attendanceChanged = cleanedGuests.some((guest) => {
+      const current = guest.id ? currentById.get(guest.id) : null;
+      return (
+        !current ||
+        Boolean(current.church_attending) !== Boolean(guest.churchAttending) ||
+        Boolean(current.dinner_attending) !== Boolean(guest.dinnerAttending)
+      );
+    });
+    if (attendanceChanged) {
+      const { error: sourceError } = await supabase
+        .from("rsvp_responses")
+        .update({ source: "site", updated_at: now })
+        .eq("invite_group_id", req.query.id)
+        .eq("source", "notion");
+      if (sourceError) throw sourceError;
+    }
+
     const { data: finalGuests, error: finalGuestsError } = await supabase
       .from("invite_guests")
       .select("*")

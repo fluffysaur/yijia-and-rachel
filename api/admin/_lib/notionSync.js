@@ -41,7 +41,27 @@ export function parseNotionPage(page) {
     churchKids: count(props["Church Kids"]),
     dinnerKids: count(props["Dinner Kids"]),
     tableName: selectName(props.Table),
+    rsvpStatus: props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null,
   };
+}
+
+// Notion RSVP statuses that record a reply, and which events they mean the guest attends.
+// "Not Sent", "Sent" and the legacy "RSVPed" (no attendance detail) are not replies.
+const notionReplies = {
+  "Attending Both": { church: true, dinner: true },
+  "Church Only": { church: true, dinner: false },
+  "Dinner Only": { church: false, dinner: true },
+  "Not Attending": { church: false, dinner: false },
+};
+
+/** The attendance a Notion RSVP status records, or null when it is not a reply. */
+export function notionReply(status) {
+  return Object.hasOwn(notionReplies, status ?? "") ? notionReplies[status] : null;
+}
+
+/** Notion statuses that mean the invite has gone out (so the website should show it as sent). */
+export function notionMarksInvited(status) {
+  return status === "Sent" || Boolean(notionReply(status));
 }
 
 function buildSlots(row, slotType, churchCount, dinnerCount) {
@@ -54,6 +74,8 @@ function buildSlots(row, slotType, churchCount, dinnerCount) {
     churchInvited: row.church && index < churchCount,
     dinnerInvited: row.dinner && index < dinnerCount,
     tableName: row.tableName,
+    // Slots have no Notion row of their own, so they follow the host's reply.
+    rsvpStatus: row.rsvpStatus ?? null,
   }));
 }
 
@@ -117,6 +139,7 @@ export function buildPlannedGroups(rows) {
       churchInvited: row.church,
       dinnerInvited: row.dinner,
       tableName: row.tableName,
+      rsvpStatus: row.rsvpStatus ?? null,
     });
     group.slots.push(
       ...buildSlots(row, "plus_one", row.churchPlusOnes, row.dinnerPlusOnes),
@@ -151,7 +174,36 @@ function describeGuestChanges(current, next) {
   if ((current.tableName ?? null) !== next.tableName) {
     changes.push(next.tableName ? `table "${current.tableName ?? "none"}" → "${next.tableName}"` : "table cleared");
   }
+  if (next.rsvp && rsvpDiffers(current, next.rsvp)) {
+    changes.push(next.rsvp.notionRsvpStatus ? `RSVP "${next.rsvp.notionRsvpStatus}" from Notion` : "Notion RSVP cleared");
+  }
   return changes;
+}
+
+/**
+ * Attendance to apply from Notion for one guest, or null to leave the website's answer alone.
+ * A Notion reply sets attendance (limited to the events the guest is invited to). A guest whose
+ * earlier answer came from Notion and who no longer has a reply there is reset to unanswered.
+ */
+function notionRsvpFields(planned, current) {
+  const reply = notionReply(planned.rsvpStatus);
+  if (reply) {
+    return {
+      notionRsvpStatus: planned.rsvpStatus,
+      churchAttending: Boolean(planned.churchInvited && reply.church),
+      dinnerAttending: Boolean(planned.dinnerInvited && reply.dinner),
+    };
+  }
+  if (current?.notionRsvpStatus) return { notionRsvpStatus: null, churchAttending: false, dinnerAttending: false };
+  return null;
+}
+
+function rsvpDiffers(current, rsvp) {
+  return (
+    (current.notionRsvpStatus ?? null) !== rsvp.notionRsvpStatus ||
+    Boolean(current.churchAttending) !== rsvp.churchAttending ||
+    Boolean(current.dinnerAttending) !== rsvp.dinnerAttending
+  );
 }
 
 function guestFields(planned) {
@@ -176,16 +228,21 @@ function fieldsDiffer(current, fields) {
     current.churchInvited !== fields.churchInvited ||
     current.dinnerInvited !== fields.dinnerInvited ||
     current.sortOrder !== fields.sortOrder ||
-    (current.tableName ?? null) !== fields.tableName
+    (current.tableName ?? null) !== fields.tableName ||
+    Boolean(fields.rsvp && rsvpDiffers(current, fields.rsvp))
   );
 }
 
 /**
  * Compare the planned groups with what the website has.
- * `existing`: [{ id, groupName, notionGroupKey, hasRsvp, guests: [{ id, name, isPlusOne, slotType,
- *   notionPageId, churchInvited, dinnerInvited, sortOrder, tableName, notionSyncPending }] }]
+ * `existing`: [{ id, groupName, notionGroupKey, invitedAt, hasRsvp, rsvpSource, guests: [{ id, name,
+ *   isPlusOne, slotType, notionPageId, churchInvited, dinnerInvited, churchAttending, dinnerAttending,
+ *   notionRsvpStatus, sortOrder, tableName, notionSyncPending }] }]
+ * `hasRsvp` means a website (guest form or admin) RSVP exists; `rsvpSource` is "site", "notion" or null.
  * A table edited on the website and not yet written to Notion (host row still pending) is kept,
  * so the pending retry after the sync pushes it instead of the pull undoing it.
+ * RSVP replies recorded in Notion are pulled for groups without a website RSVP: they set each
+ * guest's attendance, and once every main guest has replied the group gets a Notion-sourced RSVP.
  */
 export function diffNotionSync(plannedResult, existing) {
   const { groups: planned, warnings, stats } = plannedResult;
@@ -196,6 +253,9 @@ export function diffNotionSync(plannedResult, existing) {
     guestInserts: [],
     guestUpdates: [],
     guestDeletes: [],
+    rsvpCreates: [],
+    rsvpDeletes: [],
+    invitedUpdates: [],
     warnings: [...warnings],
     stats,
     flaggedCount: 0,
@@ -265,6 +325,8 @@ export function diffNotionSync(plannedResult, existing) {
     }
     diff.groupRefs[plannedGroup.key] = groupRef;
 
+    // A website RSVP (guest form or admin edit) always wins over Notion.
+    const siteOwned = match?.rsvpSource === "site";
     const localGuests = match ? match.guests.filter((guest) => !guest.notionPageId) : [];
     const freeLocal = (predicate) =>
       localGuests
@@ -280,6 +342,8 @@ export function diffNotionSync(plannedResult, existing) {
           ? freeLocal((guest) => guest.isPlusOne)
           : freeLocal((guest) => !guest.isPlusOne && normalizeName(guest.name) === normalizeName(plannedGuest.name));
       }
+
+      fields.rsvp = siteOwned ? null : notionRsvpFields(plannedGuest, current);
 
       if (!current) {
         diff.guestInserts.push({ groupRef, groupName: plannedGroup.groupName, ...fields });
@@ -305,6 +369,18 @@ export function diffNotionSync(plannedResult, existing) {
         });
         if (flagged) diff.flaggedCount += 1;
       }
+    }
+
+    const mainGuests = plannedGroup.guests.filter((guest) => !guest.isPlusOne);
+    const allReplied =
+      !siteOwned && mainGuests.length > 0 && mainGuests.every((guest) => notionReply(guest.rsvpStatus));
+    if (allReplied && match?.rsvpSource !== "notion") {
+      diff.rsvpCreates.push({ groupRef, groupName: plannedGroup.groupName, responderName: mainGuests[0].name });
+    } else if (!allReplied && match?.rsvpSource === "notion") {
+      diff.rsvpDeletes.push({ groupId: match.id, groupName: plannedGroup.groupName });
+    }
+    if (!match?.invitedAt && plannedGroup.guests.some((guest) => notionMarksInvited(guest.rsvpStatus))) {
+      diff.invitedUpdates.push({ groupRef, groupName: plannedGroup.groupName });
     }
   }
 

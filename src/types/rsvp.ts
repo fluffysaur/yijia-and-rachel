@@ -25,6 +25,8 @@ export type InviteGuest = {
   notionPageId?: string | null;
   /** Dinner table, from the Notion Table select; editable at dinner check-in. */
   tableName?: string | null;
+  /** The Notion RSVP reply last pulled for this guest (e.g. a reply by text); null when not from Notion. */
+  notionRsvpStatus?: string | null;
 };
 
 export function getGuestDisplayName(
@@ -56,6 +58,8 @@ export type RsvpResponse = {
   lockedForGuestEdit: boolean;
   submittedAt: string;
   updatedAt: string;
+  /** "notion" when the Notion sync recorded this RSVP from replies marked there. */
+  source?: "site" | "notion";
 };
 
 export type RsvpGuestDraft = {
