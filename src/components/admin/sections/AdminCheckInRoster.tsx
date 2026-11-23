@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../Button";
 import { getGuestDisplayName, type CheckInEventType, type InviteGuest } from "../../../types/rsvp";
 import type { AdminInviteRow } from "../types";
+import { Pagination } from "../Pagination";
+import { usePagination } from "../../../lib/usePagination";
 
 type CheckInStatusFilter = "all" | "checked" | "not_checked";
 
@@ -153,6 +155,8 @@ export function AdminCheckInRoster({
                 .includes(query);
         });
     }, [allAttendees, search, statusFilter, activeEvent]);
+
+    const pagination = usePagination(filteredAttendees, [search, statusFilter, activeEvent]);
 
     return (
         <section
@@ -305,7 +309,7 @@ export function AdminCheckInRoster({
                     </thead>
                     <tbody className="divide-y divide-taupe/10">
                         {filteredAttendees.length ? (
-                            filteredAttendees.map(
+                            pagination.pageItems.map(
                                 ({
                                     row,
                                     guest,
@@ -392,6 +396,15 @@ export function AdminCheckInRoster({
                     ))}
                 </datalist>
             </div>
+
+            <Pagination
+                page={pagination.page}
+                pageCount={pagination.pageCount}
+                total={pagination.total}
+                start={pagination.start}
+                end={pagination.end}
+                onPageChange={pagination.setPage}
+            />
         </section>
     );
 }

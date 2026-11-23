@@ -19,6 +19,8 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
+import { Pagination } from "../Pagination";
+import { usePagination } from "../../../lib/usePagination";
 import {
     dinnerMealOptions,
     getGuestDisplayName,
@@ -373,6 +375,12 @@ export function InviteGroupsSection({
         [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
     );
 
+    const masterPagination = usePagination(masterRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
+    const churchPagination = usePagination(churchRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
+    const dinnerPagination = usePagination(dinnerRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
+    const activePagination =
+        view === "master" ? masterPagination : view === "church" ? churchPagination : dinnerPagination;
+
     const visibleMasterRows = view === "master" ? masterRows : rows;
     const visibleRowCount =
         view === "master" ? masterRows.length : view === "church" ? churchRows.length : dinnerRows.length;
@@ -506,7 +514,7 @@ export function InviteGroupsSection({
     );
 
     const renderMasterRows = () =>
-        masterRows.map((row) => {
+        masterPagination.pageItems.map((row) => {
             const churchGuests = row.guests.filter((g) => g.churchInvited);
             const dinnerGuests = row.guests.filter((g) => g.dinnerInvited);
             const remarks = joinRemarks(row.rsvp?.generalNotes, ...row.guests.map((g) => g.remarks));
@@ -548,7 +556,7 @@ export function InviteGroupsSection({
         });
 
     const renderChurchRows = () =>
-        churchRows.map(({ key, row, guest, displayName, checked, remarks }) => (
+        churchPagination.pageItems.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
                 className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
@@ -577,7 +585,7 @@ export function InviteGroupsSection({
         ));
 
     const renderDinnerRows = () =>
-        dinnerRows.map(({ key, row, guest, displayName, checked, remarks }) => (
+        dinnerPagination.pageItems.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
                 className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
@@ -764,8 +772,8 @@ export function InviteGroupsSection({
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-ink/75">
-                    Showing <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
-                    {view === "master" ? "invite groups" : "attendees"}.
+                    <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
+                    {view === "master" ? "invite groups" : "attendees"}
                 </p>
                 {view !== "master" ? (
                     <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
@@ -880,6 +888,17 @@ export function InviteGroupsSection({
                     </tbody>
                 </table>
             </div>
+
+            {loading ? null : (
+                <Pagination
+                    page={activePagination.page}
+                    pageCount={activePagination.pageCount}
+                    total={activePagination.total}
+                    start={activePagination.start}
+                    end={activePagination.end}
+                    onPageChange={activePagination.setPage}
+                />
+            )}
 
             {toolbarMenuOpen
                 ? createPortal(
