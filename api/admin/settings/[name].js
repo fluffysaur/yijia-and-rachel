@@ -2,13 +2,13 @@
 // Hobby plan's 12-function limit. URLs are unchanged: /api/admin/settings/<name>.
 import activeEvent from "../_lib/settings/active-event.js";
 import inviteMessages from "../_lib/settings/invite-messages.js";
-import passwords from "../_lib/settings/passwords.js";
+import invitePasswords from "../_lib/settings/invite-passwords.js";
 import rsvp from "../_lib/settings/rsvp.js";
 
 const handlers = {
   "active-event": activeEvent,
   "invite-messages": inviteMessages,
-  passwords,
+  "invite-passwords": invitePasswords,
   rsvp,
 };
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  accessSessionStorageKey,
   clearAccessSession,
   filterEventsForRole,
   filterInviteForRole,
@@ -39,7 +40,7 @@ describe("access helpers", () => {
     } satisfies Storage;
 
     fakeStorage.setItem(
-      "wedding-access-session",
+      accessSessionStorageKey,
       JSON.stringify({ role: "lunch", expiresAt: Date.now() + 2000, token: "token", inviteGroupId: "invite-1" }),
     );
 
@@ -47,6 +48,16 @@ describe("access helpers", () => {
       role: "lunch",
       inviteGroupId: "invite-1",
     });
+  });
+
+  it("drops guest sessions that are not bound to an invite", () => {
+    localStorage.clear();
+    saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "shared-token" });
+    expect(readAccessSession()).toBeNull();
+
+    saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token" });
+    expect(readAccessSession()).toMatchObject({ role: "admin" });
+    clearAccessSession();
   });
 
   it("uses a long guest session and a shorter admin session", () => {
@@ -57,9 +68,9 @@ describe("access helpers", () => {
 
   it("persists sessions in localStorage by default", () => {
     localStorage.clear();
-    saveAccessSession({ role: "lunch", expiresAt: Date.now() + 60_000, token: "token" });
+    saveAccessSession({ role: "lunch", expiresAt: Date.now() + 60_000, token: "token", inviteGroupId: "invite-1" });
 
-    expect(localStorage.getItem("wedding-access-session")).not.toBeNull();
+    expect(localStorage.getItem(accessSessionStorageKey)).not.toBeNull();
     expect(readAccessSession()).toMatchObject({ role: "lunch", token: "token" });
 
     clearAccessSession();

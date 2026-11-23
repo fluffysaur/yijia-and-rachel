@@ -3,14 +3,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const guestSessionDurationMs = 7 * 24 * 60 * 60 * 1000;
 const adminSessionDurationMs = 8 * 60 * 60 * 1000;
 
+// A dedicated secret means rotating ADMIN_PASSWORD no longer signs every guest out.
 function secret() {
-  return [
-    process.env.ADMIN_PASSWORD,
-    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
-    process.env.VITE_SUPABASE_URL,
-  ]
-    .filter(Boolean)
-    .join(":");
+  return process.env.SESSION_SECRET || "";
+}
+
+export function hasSessionSecret() {
+  return secret().length >= 32;
 }
 
 function base64UrlEncode(value) {
@@ -26,6 +25,9 @@ function sign(payload) {
 }
 
 export function createSessionToken(role, inviteGroupId = null) {
+  if (!hasSessionSecret()) {
+    throw new Error("SESSION_SECRET must be set to at least 32 characters.");
+  }
   const expiresAt = Date.now() + (role === "admin" ? adminSessionDurationMs : guestSessionDurationMs);
   const payload = base64UrlEncode(JSON.stringify({ role, expiresAt, inviteGroupId }));
   return {
@@ -37,7 +39,7 @@ export function createSessionToken(role, inviteGroupId = null) {
 }
 
 export function verifySessionToken(token) {
-  if (!token || !secret()) return null;
+  if (!token || !hasSessionSecret()) return null;
 
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
@@ -64,10 +66,13 @@ export function verifySessionToken(token) {
   }
 }
 
+export function readBearerSession(req) {
+  const header = req.headers?.authorization || "";
+  return verifySessionToken(header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "");
+}
+
 export function requireAdmin(req, res) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-  const session = verifySessionToken(token);
+  const session = readBearerSession(req);
 
   if (session?.role !== "admin") {
     res.status(401).json({ error: "Admin session required." });

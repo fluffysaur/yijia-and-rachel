@@ -32,8 +32,6 @@ export default defineConfig({
         env: {
             VITE_SUPABASE_URL: "",
             VITE_SUPABASE_ANON_KEY: "",
-            LUNCH_PASSWORD: "church",
-            FULL_PASSWORD: "dinner",
             ADMIN_PASSWORD: "admin",
         },
     },

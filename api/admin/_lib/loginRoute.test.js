@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { maxFailuresPerWindow } from "./rateLimit.js";
+import { verifySessionToken } from "./session.js";
+
+const state = vi.hoisted(() => ({ failures: 0, inserted: 0, invite: null, dinnerGuests: [] }));
+
+// Minimal chainable stand-in for the Supabase query builder used by login and rate limiting.
+function query(table) {
+  const ops = [];
+  const resolve = () => {
+    if (table === "login_attempts") {
+      if (ops.includes("insert")) {
+        state.inserted += 1;
+        return { error: null };
+      }
+      return { count: state.failures, error: null };
+    }
+    if (table === "invite_groups") return { data: state.invite, error: null };
+    if (table === "invite_guests") return { data: state.dinnerGuests, error: null };
+    return { data: null, error: null };
+  };
+  const builder = {
+    select: () => builder,
+    eq: () => builder,
+    gte: () => builder,
+    lt: () => builder,
+    limit: () => builder,
+    delete: () => {
+      ops.push("delete");
+      return builder;
+    },
+    insert: () => {
+      ops.push("insert");
+      return builder;
+    },
+    maybeSingle: async () => resolve(),
+    then: (onFulfilled, onRejected) => Promise.resolve(resolve()).then(onFulfilled, onRejected),
+  };
+  return builder;
+}
+
+vi.mock("./supabase.js", () => ({
+  getServiceClient: () => ({ from: (table) => query(table) }),
+}));
+
+const { default: login } = await import("../../auth/login.js");
+
+function call(password, headers = {}) {
+  const res = {
+    statusCode: 200,
+    body: null,
+    headers: {},
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+    setHeader(name, value) {
+      this.headers[name] = value;
+    },
+  };
+  return login({ method: "POST", body: { password }, headers: { "x-forwarded-for": "203.0.113.7", ...headers } }, res).then(
+    () => res,
+  );
+}
+
+describe("POST /api/auth/login", () => {
+  beforeEach(() => {
+    vi.stubEnv("ADMIN_PASSWORD", "correct-admin-password");
+    vi.stubEnv("SESSION_SECRET", "s".repeat(48));
+    Object.assign(state, { failures: 0, inserted: 0, invite: null, dinnerGuests: [] });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("refuses to sign anyone in when ADMIN_PASSWORD is unset", async () => {
+    vi.stubEnv("ADMIN_PASSWORD", "");
+    const res = await call("admin");
+    expect(res.statusCode).toBe(500);
+    expect(res.body.token).toBeUndefined();
+  });
+
+  it("refuses to sign anyone in when SESSION_SECRET is missing or short", async () => {
+    vi.stubEnv("SESSION_SECRET", "too-short");
+    const res = await call("correct-admin-password");
+    expect(res.statusCode).toBe(500);
+  });
+
+  it("signs in the admin with a verifiable token", async () => {
+    const res = await call("correct-admin-password");
+    expect(res.statusCode).toBe(200);
+    expect(verifySessionToken(res.body.token)).toMatchObject({ role: "admin", inviteGroupId: null });
+  });
+
+  it("rejects the retired shared guest passwords", async () => {
+    for (const password of ["dinner", "church", "admin"]) {
+      const res = await call(password);
+      expect(res.statusCode).toBe(401);
+    }
+    expect(state.inserted).toBe(3);
+  });
+
+  it("derives the role from the invite", async () => {
+    state.invite = { id: "invite-1" };
+    state.dinnerGuests = [{ id: "guest-1" }];
+    const full = await call("rose-sage-lake-1234");
+    expect(verifySessionToken(full.body.token)).toMatchObject({ role: "full", inviteGroupId: "invite-1" });
+
+    state.dinnerGuests = [];
+    const lunch = await call("rose-sage-lake-1234");
+    expect(verifySessionToken(lunch.body.token)).toMatchObject({ role: "lunch", inviteGroupId: "invite-1" });
+  });
+
+  it("locks out an IP after too many failures, even for the right password", async () => {
+    state.failures = maxFailuresPerWindow;
+    const res = await call("correct-admin-password");
+    expect(res.statusCode).toBe(429);
+    expect(res.headers["Retry-After"]).toBe("900");
+  });
+});
