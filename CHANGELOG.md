@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.3.0...v0.3.1) (2026-11-23)
+
+
+### Bug Fixes
+
+* **admin:** default attending flags on Notion sync guest inserts ([#20](https://github.com/fluffysaur/yijia-and-rachel/issues/20)) ([13ba64e](https://github.com/fluffysaur/yijia-and-rachel/commit/13ba64eae58a536ff1a92daf822f67e54c4457cb))
+* **admin:** page past Supabase's 1,000-row cap, batch Notion sync, paginate admin tables ([#18](https://github.com/fluffysaur/yijia-and-rachel/issues/18)) ([783961f](https://github.com/fluffysaur/yijia-and-rachel/commit/783961f4dc1851047a3c71a3e61e508adf2eaddb)), closes [#17](https://github.com/fluffysaur/yijia-and-rachel/issues/17)
+
 ## [0.3.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.2.0...v0.3.0) (2026-11-23)
 
 
