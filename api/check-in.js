@@ -1,6 +1,7 @@
 import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "./admin/_lib/rateLimit.js";
 import { jsonMethod, readBearerSession } from "./admin/_lib/session.js";
 import { getServiceClient, mapInviteGroup } from "./admin/_lib/supabase.js";
+import { toGuestInvite } from "./rsvp/index.js";
 
 function getDisplayName(guest) {
   if (guest.isPlusOne && guest.customName?.trim()) {
@@ -99,7 +100,7 @@ export default async function handler(req, res) {
       const checkedInGuestIds = attendees.filter((a) => a.checkedIn).map((a) => a.guestId);
 
       res.status(200).json({
-        inviteGroup,
+        inviteGroup: toGuestInvite(inviteGroup),
         eventType,
         attendees,
         checkedInGuestIds,
