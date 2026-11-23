@@ -10,7 +10,8 @@ export type AccessSession = {
   inviteGroupId?: string | null;
 };
 
-export const accessSessionStorageKey = "wedding-access-session";
+// v2: sessions are now signed with SESSION_SECRET and guests always carry an invite id.
+export const accessSessionStorageKey = "wedding-access-session-v2";
 
 // Keep in sync with api/admin/_lib/session.js (fixed expiry from login, no sliding renewal).
 export const guestSessionDurationMs = 7 * 24 * 60 * 60 * 1000;
@@ -48,6 +49,8 @@ export function readAccessSession(storage: Storage = defaultStorage()): AccessSe
       token: parsed.token,
       inviteGroupId: typeof parsed.inviteGroupId === "string" ? parsed.inviteGroupId : null,
     };
+    // Guest sessions from the retired shared passwords have no invite and cannot RSVP.
+    if (session.role !== "admin" && !session.inviteGroupId) return null;
     return isSessionActive(session) ? session : null;
   } catch {
     return null;

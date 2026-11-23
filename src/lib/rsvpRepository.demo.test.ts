@@ -1,18 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { invitePasswordWords } from "./invitePassword";
 import {
   createAdminInviteGroup,
   createDemoSessionForPassword,
   deleteAdminInviteGroup,
   getAdminSummary,
-  getGuestPasswords,
   getInviteMessageTemplates,
   getRsvpSettings,
   listAdminInvites,
-  searchInviteGroups,
+  regenerateInvitePasswords,
   submitGuestRsvp,
   updateAdminInviteStatus,
   updateAdminInviteGroup,
-  updateGuestPasswords,
   updateInviteMessageTemplates,
   updateRsvpSettings,
 } from "./rsvpRepository";
@@ -32,7 +31,7 @@ describe("demo RSVP repository", () => {
     expect(summary.pendingResponses).toBeGreaterThan(0);
   });
 
-  it("persists local invite create, update, search, and delete with +1 slots", async () => {
+  it("persists local invite create, update, and delete with +1 slots", async () => {
     const created = await createAdminInviteGroup({
       groupName: "Local Test Group",
       invitePassword: "local-test-pass",
@@ -43,9 +42,9 @@ describe("demo RSVP repository", () => {
       notes: "Created locally",
     });
 
-    expect(await searchInviteGroups("local test")).toEqual([
+    expect((await listAdminInvites()).find((row) => row.id === created.id)).toEqual(
       expect.objectContaining({ id: created.id, invitePassword: "local-test-pass" }),
-    ]);
+    );
     expect(createDemoSessionForPassword("local-test-pass")).toMatchObject({
       role: "full",
       inviteGroupId: created.id,
@@ -59,17 +58,16 @@ describe("demo RSVP repository", () => {
       notes: "Updated locally",
     });
 
-    const renamed = await searchInviteGroups("renamed");
-    expect(renamed).toHaveLength(1);
-    expect(renamed[0].groupName).toBe("Renamed Local Group");
-    expect(renamed[0].guests.some((g) => g.dinnerInvited)).toBe(false);
+    const renamed = (await listAdminInvites()).find((row) => row.id === created.id);
+    expect(renamed?.groupName).toBe("Renamed Local Group");
+    expect(renamed?.guests.some((guest) => guest.dinnerInvited)).toBe(false);
     expect(createDemoSessionForPassword("renamed-pass")).toMatchObject({
       role: "lunch",
       inviteGroupId: created.id,
     });
 
     await deleteAdminInviteGroup(created.id);
-    expect(await searchInviteGroups("renamed")).toEqual([]);
+    expect((await listAdminInvites()).some((row) => row.id === created.id)).toBe(false);
   });
 
   it("persists custom +1 name on guest RSVP submission and allows edits before deadline", async () => {
@@ -171,10 +169,34 @@ describe("demo RSVP repository", () => {
     ).rejects.toThrow("The RSVP deadline has passed.");
   });
 
-  it("persists demo guest passwords, deadline, templates, and invited status", async () => {
-    expect(await getGuestPasswords()).toEqual({ lunchPassword: "church", fullPassword: "dinner" });
-    await updateGuestPasswords({ lunchPassword: "lunch-local", fullPassword: "full-local" });
-    expect(await getGuestPasswords()).toEqual({ lunchPassword: "lunch-local", fullPassword: "full-local" });
+  it("only signs in with the admin password or an invite password", () => {
+    expect(createDemoSessionForPassword("dinner")).toBeNull();
+    expect(createDemoSessionForPassword("church")).toBeNull();
+    expect(createDemoSessionForPassword("demo-family-tan")).toMatchObject({
+      role: "full",
+      inviteGroupId: "demo-family-tan",
+    });
+  });
+
+  it("regenerates every invite password to a distinct strong password", async () => {
+    const before = await listAdminInvites();
+    const { updated } = await regenerateInvitePasswords();
+    const after = await listAdminInvites();
+
+    expect(updated).toBe(before.length);
+    const passwords = after.map((row) => row.invitePassword ?? "");
+    expect(new Set(passwords).size).toBe(passwords.length);
+    for (const password of passwords) {
+      const parts = password.split("-");
+      expect(parts).toHaveLength(4);
+      expect(parts.slice(0, 3).every((word) => (invitePasswordWords as readonly string[]).includes(word))).toBe(true);
+      expect(parts[3]).toMatch(/^[1-9]\d{3}$/);
+    }
+    expect(createDemoSessionForPassword(before[0].invitePassword ?? "")).toBeNull();
+    expect(createDemoSessionForPassword(passwords[0])).toMatchObject({ inviteGroupId: after[0].id });
+  });
+
+  it("persists demo deadline, templates, and invited status", async () => {
 
     expect(await getRsvpSettings()).toEqual({ rsvpDeadline: null });
     const deadline = new Date(Date.now() + 60_000).toISOString();

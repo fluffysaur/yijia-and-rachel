@@ -1,11 +1,6 @@
-import { jsonMethod, verifySessionToken } from "./admin/_lib/session.js";
+import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "./admin/_lib/rateLimit.js";
+import { jsonMethod, readBearerSession } from "./admin/_lib/session.js";
 import { getServiceClient, mapInviteGroup } from "./admin/_lib/supabase.js";
-
-function getSessionFromReq(req) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-  return verifySessionToken(token);
-}
 
 function getDisplayName(guest) {
   if (guest.isPlusOne && guest.customName?.trim()) {
@@ -19,7 +14,7 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
-    const session = getSessionFromReq(req);
+    const session = readBearerSession(req);
 
     if (req.method === "GET") {
       const invitePassword = typeof req.query?.invitePassword === "string" ? req.query.invitePassword.trim() : "";
@@ -29,12 +24,17 @@ export default async function handler(req, res) {
       let inviteGroupRow = null;
 
       if (invitePassword) {
+        if (await isRateLimited(supabase, clientIp(req))) {
+          sendRateLimited(res);
+          return;
+        }
         const { data, error } = await supabase
           .from("invite_groups")
           .select("*")
           .eq("invite_password", invitePassword)
           .maybeSingle();
         if (error) throw error;
+        if (!data) await recordFailedAttempt(supabase, clientIp(req));
         inviteGroupRow = data;
       } else if (targetGroupId && (session?.role === "admin" || session?.inviteGroupId === targetGroupId)) {
         const { data, error } = await supabase
@@ -119,13 +119,18 @@ export default async function handler(req, res) {
       let authorized = session?.role === "admin" || session?.inviteGroupId === inviteGroupId;
 
       if (!authorized && invitePassword) {
+        if (await isRateLimited(supabase, clientIp(req))) {
+          sendRateLimited(res);
+          return;
+        }
         const { data: group } = await supabase
           .from("invite_groups")
           .select("id")
           .eq("id", inviteGroupId)
-          .eq("invite_password", invitePassword.trim())
+          .eq("invite_password", String(invitePassword).trim())
           .maybeSingle();
         if (group) authorized = true;
+        else await recordFailedAttempt(supabase, clientIp(req));
       }
 
       if (!authorized) {

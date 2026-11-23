@@ -1,30 +1,51 @@
-import { createSessionToken, jsonMethod } from "../admin/_lib/session.js";
-import { getServiceClient, readGuestPasswords } from "../admin/_lib/supabase.js";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "../admin/_lib/rateLimit.js";
+import { createSessionToken, hasSessionSecret, jsonMethod } from "../admin/_lib/session.js";
+import { getServiceClient } from "../admin/_lib/supabase.js";
+
+function safeEqual(a, b) {
+  const digest = (value) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["POST"])) return;
 
-  const password = typeof req.body?.password === "string" ? req.body.password : "";
-  const adminPassword = process.env.ADMIN_PASSWORD || "admin";
-  const { lunchPassword, fullPassword } = await readGuestPasswords();
+  // Fail closed: never fall back to a default admin password or an unsigned session.
+  const adminPassword = process.env.ADMIN_PASSWORD || "";
+  if (!adminPassword || !hasSessionSecret()) {
+    console.error("ADMIN_PASSWORD and SESSION_SECRET must be configured.");
+    res.status(500).json({ error: "Sign-in is not configured." });
+    return;
+  }
 
-  if (password === adminPassword) {
+  const password = typeof req.body?.password === "string" ? req.body.password.trim() : "";
+  if (!password) {
+    res.status(401).json({ error: "Invalid password." });
+    return;
+  }
+
+  let supabase;
+  try {
+    supabase = getServiceClient();
+  } catch (error) {
+    console.error("Unable to reach Supabase.", error);
+    res.status(500).json({ error: "Sign-in is temporarily unavailable." });
+    return;
+  }
+
+  const ip = clientIp(req);
+  if (await isRateLimited(supabase, ip)) {
+    sendRateLimited(res);
+    return;
+  }
+
+  if (safeEqual(password, adminPassword)) {
     res.status(200).json(createSessionToken("admin"));
     return;
   }
 
-  if (password === fullPassword) {
-    res.status(200).json(createSessionToken("full"));
-    return;
-  }
-
-  if (password === lunchPassword) {
-    res.status(200).json(createSessionToken("lunch"));
-    return;
-  }
-
   try {
-    const supabase = getServiceClient();
     const { data, error } = await supabase
       .from("invite_groups")
       .select("id")
@@ -41,13 +62,17 @@ export default async function handler(req, res) {
         .limit(1);
       if (guestError) throw guestError;
 
+      // The role always comes from the invite: any dinner-invited guest unlocks full details.
       const role = (dinnerGuests ?? []).length > 0 ? "full" : "lunch";
       res.status(200).json(createSessionToken(role, String(data.id)));
       return;
     }
   } catch (error) {
     console.error("Unable to check invite password.", error);
+    res.status(500).json({ error: "Sign-in is temporarily unavailable." });
+    return;
   }
 
+  await recordFailedAttempt(supabase, ip);
   res.status(401).json({ error: "Invalid password." });
 }

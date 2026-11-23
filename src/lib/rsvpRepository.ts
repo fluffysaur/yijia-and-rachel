@@ -14,16 +14,15 @@ import {
   type RsvpSettings,
 } from "../types/rsvp";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
-import { normalizeName } from "./name";
 import { readAccessSession, sessionDurationForRole, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
+import { createInvitePassword } from "./invitePassword";
 import type { NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
 const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v2";
 const demoResponsesStorageKey = "wedding-demo-rsvp-responses-v2";
-const demoGuestPasswordsStorageKey = "wedding-demo-guest-passwords";
 const demoRsvpSettingsStorageKey = "wedding-demo-rsvp-settings";
 const demoInviteMessageTemplatesStorageKey = "wedding-demo-invite-message-templates";
 
@@ -97,13 +96,6 @@ function writeDemoResponses(responses: RsvpResponse[]) {
   localStorage.setItem(demoResponsesStorageKey, JSON.stringify(responses));
 }
 
-function readDemoGuestPasswords() {
-  return readJson(demoGuestPasswordsStorageKey, {
-    lunchPassword: "church",
-    fullPassword: "dinner",
-  });
-}
-
 function readDemoRsvpSettings(): RsvpSettings {
   return readJson<RsvpSettings>(demoRsvpSettingsStorageKey, { rsvpDeadline: null });
 }
@@ -123,7 +115,6 @@ function assertRsvpWritesOpen(settings = readDemoRsvpSettings()) {
 
 export function createDemoSessionForPassword(password: string): AccessSession | null {
   const normalizedPassword = password.trim();
-  const { lunchPassword, fullPassword } = readDemoGuestPasswords();
   const adminPassword = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || "admin";
   const now = Date.now();
   const guestExpiresAt = now + sessionDurationForRole("lunch");
@@ -131,14 +122,6 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
 
   if (normalizedPassword === adminPassword) {
     return { role: "admin" as const, expiresAt: adminExpiresAt, token: `demo-admin-${adminExpiresAt}`, inviteGroupId: null };
-  }
-
-  if (normalizedPassword === fullPassword) {
-    return { role: "full" as const, expiresAt: guestExpiresAt, token: `demo-full-${guestExpiresAt}`, inviteGroupId: null };
-  }
-
-  if (normalizedPassword === lunchPassword) {
-    return { role: "lunch" as const, expiresAt: guestExpiresAt, token: `demo-lunch-${guestExpiresAt}`, inviteGroupId: null };
   }
 
   const invite = readDemoInviteGroups().find((row) => row.invitePassword === normalizedPassword);
@@ -270,35 +253,6 @@ async function adminApiJson<T>(path: string, init: RequestInit = {}): Promise<T>
   return payload;
 }
 
-export async function searchInviteGroups(query: string): Promise<InviteGroup[]> {
-  const normalized = normalizeName(query);
-  if (normalized.length < 2) {
-    return [];
-  }
-
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) {
-    return readDemoInviteGroups()
-      .filter((invite) =>
-        normalizeName(
-          [
-            invite.groupName,
-            invite.invitePassword ?? "",
-            ...invite.guests.flatMap((guest) => [guest.name, guest.customName ?? ""]),
-          ].join(" "),
-        ).includes(normalized),
-      )
-      .map(withDemoInviteStatus);
-  }
-
-  const { data, error } = await supabase.rpc("search_invite_groups", { search_text: normalized });
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []).map(mapInviteGroup);
-}
-
 export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWithRsvp> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
@@ -313,18 +267,39 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
     };
   }
 
-  const { data, error } = await supabase.rpc("get_public_rsvp", { p_invite_group_id: inviteGroupId });
-  if (error) {
-    throw error;
+  return guestRsvpApi();
+}
+
+export class SessionExpiredError extends Error {}
+
+// The server picks the invite from the signed session, so a guest can only reach their own RSVP.
+async function guestRsvpApi(draft?: RsvpDraft): Promise<InviteWithRsvp> {
+  const session = readAccessSession();
+  if (!session?.token) {
+    throw new SessionExpiredError("Your session has expired. Please sign in again.");
   }
 
-  if (!data?.invite_group) {
-    throw new Error("Invite group not found.");
+  const response = await fetch("/api/rsvp", {
+    method: draft ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
+    body: draft
+      ? JSON.stringify({ responderName: draft.responderName, generalNotes: draft.generalNotes, guests: draft.guests })
+      : undefined,
+  });
+  const payload = (await response.json().catch(() => null)) as
+    | { inviteGroup?: Record<string, unknown>; rsvp?: Record<string, unknown> | null; error?: string }
+    | null;
+
+  if (response.status === 401) {
+    throw new SessionExpiredError(payload?.error || "Your session has expired. Please sign in again.");
+  }
+  if (!response.ok || !payload?.inviteGroup) {
+    throw new Error(payload?.error || "Unable to load your RSVP right now.");
   }
 
   return {
-    inviteGroup: mapInviteGroup(data.invite_group),
-    rsvp: data.rsvp_response ? mapRsvpResponse(data.rsvp_response) : null,
+    inviteGroup: mapInviteGroup(payload.inviteGroup),
+    rsvp: payload.rsvp ? mapRsvpResponse(payload.rsvp) : null,
   };
 }
 
@@ -390,33 +365,7 @@ export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp>
     return { inviteGroup: updatedGroup, rsvp: response };
   }
 
-  const { error } = await supabase.rpc("submit_guest_rsvp", {
-    payload: {
-      invite_group_id: draft.inviteGroupId,
-      responder_name: draft.responderName,
-      general_notes: draft.generalNotes,
-      guests: draft.guests,
-    },
-  });
-
-  if (error) {
-    throw error;
-  }
-
-  pushRsvpToNotion(draft.inviteGroupId);
-  return getInviteWithRsvp(draft.inviteGroupId);
-}
-
-// Fire-and-forget: the RSVP is already saved, and the server marks failed Notion writes for retry.
-function pushRsvpToNotion(inviteGroupId: string) {
-  const session = readAccessSession();
-  if (!session?.token) return;
-  void fetch("/api/rsvp/notion-writeback", {
-    method: "POST",
-    keepalive: true,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
-    body: JSON.stringify({ inviteGroupId }),
-  }).catch(() => undefined);
+  return guestRsvpApi(draft);
 }
 
 export async function getAdminSummary(): Promise<AdminSummary> {
@@ -655,28 +604,21 @@ export async function setAdminGuestTable(guestId: string, tableName: string | nu
   });
 }
 
-export async function getGuestPasswords() {
+export async function regenerateInvitePasswords(): Promise<{ updated: number }> {
   if (!getSupabaseBrowserClient()) {
-    return readDemoGuestPasswords();
+    const invites = readDemoInviteGroups();
+    const used = new Set<string>();
+    const next = invites.map((invite) => {
+      let password = createInvitePassword();
+      while (used.has(password)) password = createInvitePassword();
+      used.add(password);
+      return { ...invite, invitePassword: password };
+    });
+    writeDemoInviteGroups(next);
+    return { updated: next.length };
   }
 
-  return adminApiJson<{ lunchPassword: string; fullPassword: string }>("/api/admin/settings/passwords");
-}
-
-export async function updateGuestPasswords(input: { lunchPassword: string; fullPassword: string }) {
-  if (!getSupabaseBrowserClient()) {
-    const passwords = {
-      lunchPassword: input.lunchPassword.trim(),
-      fullPassword: input.fullPassword.trim(),
-    };
-    localStorage.setItem(demoGuestPasswordsStorageKey, JSON.stringify(passwords));
-    return passwords;
-  }
-
-  return adminApiJson<{ lunchPassword: string; fullPassword: string }>("/api/admin/settings/passwords", {
-    method: "PUT",
-    body: JSON.stringify(input),
-  });
+  return adminApiJson<{ updated: number }>("/api/admin/settings/invite-passwords", { method: "POST" });
 }
 
 export async function getRsvpSettings(): Promise<RsvpSettings> {

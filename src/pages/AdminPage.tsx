@@ -648,7 +648,7 @@ export function AdminPage() {
                         {activeTab === "settings" ? (
                             <div className="mt-8 space-y-8">
                                 <AdminRsvpDeadlineSettings />
-                                <AdminPasswordSettings />
+                                <AdminPasswordSettings onRegenerated={() => void loadAdminData()} />
                                 <AdminInviteMessageSettings />
                             </div>
                         ) : null}

@@ -6,10 +6,6 @@ import { defineConfig } from "vitest/config";
 function localApiPlugin(mode: string): Plugin {
   const env = loadEnv(mode, process.cwd(), "");
   const sessionDurationMs = 2 * 60 * 60 * 1000;
-  const guestPasswords = {
-    lunchPassword: env.LUNCH_PASSWORD || "church",
-    fullPassword: env.FULL_PASSWORD || "dinner"
-  };
   const summary = {
     totalInviteGroups: 0,
     ceremonyInvited: 0,
@@ -62,7 +58,7 @@ function localApiPlugin(mode: string): Plugin {
             const body = await readJsonBody(req);
             const password = String(body.password || "");
             const expiresAt = Date.now() + sessionDurationMs;
-            const tokenFor = (role: "lunch" | "full" | "admin") => `${role}:${expiresAt}:local-dev`;
+            const tokenFor = (role: "admin") => `${role}:${expiresAt}:local-dev`;
 
             const adminPassword = env.ADMIN_PASSWORD || "admin";
             if (password === adminPassword) {
@@ -70,35 +66,13 @@ function localApiPlugin(mode: string): Plugin {
               return;
             }
 
-            if (password === guestPasswords.fullPassword) {
-              sendJson(res, 200, { role: "full", expiresAt, token: tokenFor("full") });
-              return;
-            }
-
-            if (password === guestPasswords.lunchPassword) {
-              sendJson(res, 200, { role: "lunch", expiresAt, token: tokenFor("lunch") });
-              return;
-            }
-
+            // Guests sign in with demo invite passwords, which are checked client-side in demo mode.
             sendJson(res, 401, { error: "Invalid password." });
             return;
           }
 
           if (!adminAuthorized(req)) {
             sendJson(res, 401, { error: "Admin session required." });
-            return;
-          }
-
-          if (url === "/api/admin/settings/passwords" && req.method === "GET") {
-            sendJson(res, 200, guestPasswords);
-            return;
-          }
-
-          if (url === "/api/admin/settings/passwords" && req.method === "PUT") {
-            const body = await readJsonBody(req);
-            guestPasswords.lunchPassword = String(body.lunchPassword || "").trim();
-            guestPasswords.fullPassword = String(body.fullPassword || "").trim();
-            sendJson(res, 200, guestPasswords);
             return;
           }
 

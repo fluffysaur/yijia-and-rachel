@@ -19,10 +19,10 @@ test.describe("Entry Gate & Navigation Smoke", () => {
         await expect(page.getByText("Invalid password.")).toBeVisible();
     });
 
-    test("signs in as a full guest and displays the wedding site", async ({ page }) => {
+    test("signs in with an invite password and displays the wedding site", async ({ page }) => {
         await page.goto("/");
 
-        await page.getByPlaceholder("Password").fill("dinner");
+        await page.getByPlaceholder("Password").fill("demo-family-tan");
         await page.getByRole("button", { name: "Enter" }).click();
 
         await expect(page.getByRole("main")).toBeVisible();
@@ -34,7 +34,7 @@ test.describe("Entry Gate & Navigation Smoke", () => {
 
     test("keeps a guest signed in across a new tab and a reload", async ({ page, context }) => {
         await page.goto("/");
-        await page.getByPlaceholder("Password").fill("dinner");
+        await page.getByPlaceholder("Password").fill("demo-family-tan");
         await page.getByRole("button", { name: "Enter" }).click();
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 

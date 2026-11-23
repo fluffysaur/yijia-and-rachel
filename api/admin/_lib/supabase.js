@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createInvitePassword } from "./invitePassword.js";
 
 let client = null;
 
@@ -67,15 +68,6 @@ export function mapInviteGroup(row, guestRows = null) {
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
     notionGroupKey: row.notion_group_key ?? row.notionGroupKey ?? null,
   };
-}
-
-const passwordWords = ["rose", "gold", "sage", "ivory", "dove", "pearl", "bloom", "vow", "joy", "lace", "ring", "toast"];
-
-export function createInvitePassword() {
-  const first = passwordWords[Math.floor(Math.random() * passwordWords.length)];
-  const second = passwordWords[Math.floor(Math.random() * passwordWords.length)];
-  const number = Math.floor(1000 + Math.random() * 9000);
-  return `${first}-${second}-${number}`;
 }
 
 export async function createUniqueInvitePassword(supabase, requestedPassword = "") {
@@ -163,30 +155,6 @@ export async function listAdminInviteRows() {
       rsvp,
     };
   });
-}
-
-export async function readGuestPasswords() {
-  const fallback = {
-    lunchPassword: process.env.LUNCH_PASSWORD || "church",
-    fullPassword: process.env.FULL_PASSWORD || "dinner",
-  };
-
-  try {
-    const supabase = getServiceClient();
-    const { data, error } = await supabase
-      .from("site_settings")
-      .select("key,value")
-      .in("key", ["lunch_password", "full_password"]);
-    if (error) throw error;
-
-    const values = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
-    return {
-      lunchPassword: values.lunch_password || fallback.lunchPassword,
-      fullPassword: values.full_password || fallback.fullPassword,
-    };
-  } catch {
-    return fallback;
-  }
 }
 
 export async function readRsvpSettings() {
