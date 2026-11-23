@@ -2,6 +2,8 @@
 // Notion owns: who is invited, their invite group, church/dinner invites, +1/kid slots and table.
 // The website owns: passwords, messages, RSVP answers, and check-ins. +1 names (custom_name) are shared:
 // a non-blank Notion "Plus One Name" is pulled in, and website names are written back to Notion.
+// Shared fields edited on both sides since the last sync are reported as conflicts (issue #28).
+import { attendanceStatus, dietaryFromNotion, sameDietary } from "./notionWriteback.js";
 import { mapInviteGuest, normalizeName } from "./supabase.js";
 
 const slotLabels = { plus_one: "Plus One", child: "Child" };
@@ -50,7 +52,14 @@ export function parseNotionPage(page) {
     tableName: selectName(props.Table),
     rsvpStatus: props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null,
     plusOneName: plainText(props["Plus One Name"]) || null,
+    dietary: dietaryFromNotion(page),
+    lastEditedTime: page.last_edited_time ?? null,
   };
+}
+
+/** Whether timestamp `a` is later than `b` (false when either is missing). */
+function isLater(a, b) {
+  return Boolean(a && b) && Date.parse(a) > Date.parse(b);
 }
 
 // Notion RSVP statuses that record a reply, and which events they mean the guest attends.
@@ -150,6 +159,10 @@ export function buildPlannedGroups(rows) {
       dinnerInvited: row.dinner,
       tableName: row.tableName,
       rsvpStatus: row.rsvpStatus ?? null,
+      // Page-level Notion values, used to spot conflicts with website edits.
+      notionEditedAt: row.lastEditedTime ?? null,
+      notionDietary: row.dietary ?? "",
+      notionPlusOneName: row.plusOneName ?? null,
     });
     group.slots.push(
       ...buildSlots(row, "plus_one", row.churchPlusOnes, row.dinnerPlusOnes),
@@ -188,6 +201,7 @@ function describeGuestChanges(current, next) {
   if (next.rsvp && rsvpDiffers(current, next.rsvp)) {
     changes.push(next.rsvp.notionRsvpStatus ? `RSVP "${next.rsvp.notionRsvpStatus}" from Notion` : "Notion RSVP cleared");
   }
+  if (dietaryDiffers(current, next)) changes.push(`dietary "${next.dietaryPreference || "none"}" from Notion`);
   return changes;
 }
 
@@ -222,6 +236,62 @@ function customNameDiffers(current, fields) {
   return Boolean(fields.customName) && (current.customName ?? null) !== fields.customName;
 }
 
+function dietaryDiffers(current, fields) {
+  return fields.dietaryPreference !== undefined && !sameDietary(current.dietaryPreference, fields.dietaryPreference);
+}
+
+/**
+ * Shared fields (table, +1 name, and for website RSVPs the RSVP status and dietary) whose website
+ * and Notion values differ for one linked host guest. A blank +1 name on either side is not a value.
+ */
+function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned) {
+  const differences = [];
+  const notionTable = planned.tableName ?? null;
+  const websiteTable = current.tableName ?? null;
+  if (notionTable !== websiteTable) {
+    differences.push({ field: "table", label: "Table", notion: notionTable ?? "None", website: websiteTable ?? "None" });
+  }
+  const notionName = planned.notionPlusOneName?.trim() || null;
+  const websiteName = plusOneSlot?.customName?.trim() || null;
+  if (notionName && websiteName && notionName !== websiteName) {
+    differences.push({ field: "plusOneName", label: "+1 name", notion: notionName, website: websiteName });
+  }
+  if (siteOwned) {
+    const websiteStatus = attendanceStatus(current);
+    if (notionReply(planned.rsvpStatus) && planned.rsvpStatus !== websiteStatus) {
+      differences.push({ field: "rsvp", label: "RSVP", notion: planned.rsvpStatus, website: websiteStatus });
+    }
+    if (!sameDietary(planned.notionDietary, current.dietaryPreference)) {
+      differences.push({
+        field: "dietary",
+        label: "Dietary",
+        notion: planned.notionDietary || "None",
+        website: current.dietaryPreference || "None",
+      });
+    }
+  }
+  return differences;
+}
+
+/**
+ * A host guest is in conflict when the website changed it since the last sync (its write-back to
+ * Notion is still pending), Notion's page was edited after the edit time we last saw, and a shared
+ * field now differs. Notion only records edit time per row, and our own pushes save the time they
+ * produce, so a push never looks like a Notion edit. With no stored time yet there is no conflict.
+ */
+function findConflict(planned, current, plusOneSlot, siteOwned) {
+  if (!current?.notionSyncPending || !isLater(planned.notionEditedAt, current.notionLastEditedAt)) return null;
+  const fields = sharedFieldDifferences(planned, current, plusOneSlot, siteOwned);
+  if (!fields.length) return null;
+  return {
+    fields,
+    notionEditedAt: planned.notionEditedAt,
+    websiteEditedAt: current.updatedAt ?? null,
+    // The newer edit wins by default; the website side falls back to Notion when it has no time.
+    preferred: isLater(current.updatedAt, planned.notionEditedAt) ? "website" : "notion",
+  };
+}
+
 function guestFields(planned) {
   return {
     name: planned.name,
@@ -233,6 +303,7 @@ function guestFields(planned) {
     dinnerInvited: planned.dinnerInvited,
     sortOrder: planned.sortOrder,
     tableName: planned.tableName ?? null,
+    notionLastEditedAt: planned.isPlusOne ? null : (planned.notionEditedAt ?? null),
   };
 }
 
@@ -247,7 +318,9 @@ function fieldsDiffer(current, fields) {
     current.sortOrder !== fields.sortOrder ||
     (current.tableName ?? null) !== fields.tableName ||
     customNameDiffers(current, fields) ||
-    Boolean(fields.rsvp && rsvpDiffers(current, fields.rsvp))
+    Boolean(fields.rsvp && rsvpDiffers(current, fields.rsvp)) ||
+    dietaryDiffers(current, fields) ||
+    (fields.notionSyncPending !== undefined && fields.notionSyncPending !== Boolean(current.notionSyncPending))
   );
 }
 
@@ -255,14 +328,17 @@ function fieldsDiffer(current, fields) {
  * Compare the planned groups with what the website has.
  * `existing`: [{ id, groupName, notionGroupKey, invitedAt, hasRsvp, rsvpSource, guests: [{ id, name,
  *   customName, isPlusOne, slotType, notionPageId, churchInvited, dinnerInvited, churchAttending, dinnerAttending,
- *   notionRsvpStatus, sortOrder, tableName, notionSyncPending }] }]
+ *   notionRsvpStatus, sortOrder, tableName, notionSyncPending, dietaryPreference, notionLastEditedAt, updatedAt }] }]
  * `hasRsvp` means a website (guest form or admin) RSVP exists; `rsvpSource` is "site", "notion" or null.
  * A table edited on the website and not yet written to Notion (host row still pending) is kept,
  * so the pending retry after the sync pushes it instead of the pull undoing it.
  * RSVP replies recorded in Notion are pulled for groups without a website RSVP: they set each
  * guest's attendance, and once every main guest has replied the group gets a Notion-sourced RSVP.
+ * Guests changed on both sides are listed in `conflicts`; `conflictChoices` ({ guestId: "notion" |
+ * "website" }) picks the side to keep, defaulting to the newer edit. Keeping the website leaves the
+ * guest pending so the write-back after the sync pushes it; keeping Notion copies Notion's values in.
  */
-export function diffNotionSync(plannedResult, existing) {
+export function diffNotionSync(plannedResult, existing, { conflictChoices = {} } = {}) {
   const { groups: planned, warnings, stats } = plannedResult;
   const diff = {
     groupCreates: [],
@@ -279,6 +355,10 @@ export function diffNotionSync(plannedResult, existing) {
     flaggedCount: 0,
     // Host guest ids whose +1 has a website name that Notion's "Plus One Name" is missing.
     plusOneNameWritebacks: [],
+    // Guests edited on both Notion and the website since the last sync.
+    conflicts: [],
+    // Host guests with no other update whose Notion edit time should be saved as seen.
+    notionSeen: [],
     // planned group key → existing group id, or `new:<key>` for groups to create
     groupRefs: {},
   };
@@ -294,7 +374,35 @@ export function diffNotionSync(plannedResult, existing) {
       if (guest.notionPageId) guestByNotionKey.set(guest.notionPageId, guest);
     }
   }
-  const tableEditPending = (notionKey) => Boolean(guestByNotionKey.get(notionHostPageId(notionKey))?.notionSyncPending);
+  // Conflicts are found up front (by Notion key) so slots see their host's resolution.
+  const conflictByPage = new Map();
+  for (const plannedGroup of planned) {
+    for (const plannedGuest of plannedGroup.guests) {
+      if (plannedGuest.isPlusOne) continue;
+      const current = guestByNotionKey.get(plannedGuest.key);
+      if (!current) continue;
+      const siteOwned = groupOfGuest.get(current.id)?.rsvpSource === "site";
+      const conflict = findConflict(plannedGuest, current, guestByNotionKey.get(`${plannedGuest.key}:plus_one:1`), siteOwned);
+      if (!conflict) continue;
+      const requested = conflictChoices[current.id];
+      const choice = requested === "notion" || requested === "website" ? requested : conflict.preferred;
+      conflictByPage.set(plannedGuest.key, { ...conflict, choice });
+      diff.conflicts.push({
+        guestId: current.id,
+        name: plannedGuest.name,
+        groupName: plannedGroup.groupName,
+        ...conflict,
+        choice,
+      });
+    }
+  }
+  const conflictChoice = (notionKey) => conflictByPage.get(notionHostPageId(notionKey))?.choice ?? null;
+  const notionWinsField = (notionKey, field) => {
+    const conflict = conflictByPage.get(notionHostPageId(notionKey));
+    return conflict?.choice === "notion" && conflict.fields.some((entry) => entry.field === field);
+  };
+  const tableEditPending = (notionKey) =>
+    Boolean(guestByNotionKey.get(notionHostPageId(notionKey))?.notionSyncPending) && !notionWinsField(notionKey, "table");
 
   const findGroup = (plannedGroup) => {
     const free = existing.filter((group) => !claimedGroups.has(group.id));
@@ -364,7 +472,18 @@ export function diffNotionSync(plannedResult, existing) {
           : freeLocal((guest) => !guest.isPlusOne && normalizeName(guest.name) === normalizeName(plannedGuest.name));
       }
 
-      fields.rsvp = siteOwned ? null : notionRsvpFields(plannedGuest, current);
+      const hostConflict = plannedGuest.isPlusOne ? null : conflictByPage.get(plannedGuest.key);
+      const keepNotionRsvp = !plannedGuest.isPlusOne && notionWinsField(plannedGuest.key, "rsvp");
+      fields.rsvp = siteOwned && !keepNotionRsvp ? null : notionRsvpFields(plannedGuest, current);
+      if (hostConflict?.choice === "notion") {
+        // Notion's values are now the website's, so there is nothing left to write back.
+        fields.notionSyncPending = false;
+        if (notionWinsField(plannedGuest.key, "dietary")) fields.dietaryPreference = plannedGuest.notionDietary;
+      }
+      // Keeping the website's +1 name: don't pull Notion's; the write-back after the sync pushes it.
+      if (plannedGuest.key.endsWith(":plus_one:1") && conflictChoice(plannedGuest.key) === "website") {
+        fields.customName = null;
+      }
 
       if (!current) {
         diff.guestInserts.push({ groupRef, groupName: plannedGroup.groupName, ...fields });
@@ -382,7 +501,18 @@ export function diffNotionSync(plannedResult, existing) {
       const moved = sourceGroup.id !== groupRef;
       const changes = describeGuestChanges(current, fields);
       if (moved) changes.unshift(`moved from "${sourceGroup.groupName}"`);
-      if (moved || fieldsDiffer(current, fields)) {
+      if (hostConflict?.choice === "notion") {
+        changes.push(`kept Notion's ${hostConflict.fields.map((entry) => entry.label).join(", ")}`);
+      }
+      const changed = moved || fieldsDiffer(current, fields);
+      // Postgres and Notion format timestamps differently, so compare instants, not strings.
+      const seenChanged =
+        fields.notionLastEditedAt &&
+        (!current.notionLastEditedAt || Date.parse(fields.notionLastEditedAt) !== Date.parse(current.notionLastEditedAt));
+      if (!changed && seenChanged) {
+        diff.notionSeen.push({ id: current.id, notionLastEditedAt: fields.notionLastEditedAt });
+      }
+      if (changed) {
         const flagged = moved && sourceGroup.hasRsvp;
         diff.guestUpdates.push({
           id: current.id,

@@ -19,7 +19,7 @@ import { getSupabaseBrowserClient } from "./supabase";
 import { buildAdminSummary } from "./adminSummary";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import { createInvitePassword } from "./invitePassword";
-import type { NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
+import type { NotionConflictSide, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
 const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v2";
@@ -826,6 +826,20 @@ const demoNotionSyncPreview: NotionSyncPreview = {
   warnings: ['Invite groups "Demo Friends" and "Demo Frends" look alike. Check for a typo in Notion.'],
   stats: { notionRows: 6, notInvited: 1, missingName: 0 },
   flaggedCount: 1,
+  conflicts: [
+    {
+      guestId: "demo-guest-2",
+      name: "Demo Guest D",
+      groupName: "Demo Friends",
+      fields: [
+        { field: "table", label: "Table", notion: "Table 3", website: "Table 5" },
+        { field: "dietary", label: "Dietary", notion: "Vegetarian", website: "Vegan" },
+      ],
+      notionEditedAt: "2026-11-20T09:00:00.000Z",
+      websiteEditedAt: "2026-11-21T14:30:00.000Z",
+      preferred: "website",
+    },
+  ],
   pendingWritebacks: 0,
 };
 
@@ -838,14 +852,17 @@ export async function previewNotionSync(): Promise<NotionSyncPreview> {
   return payload.preview;
 }
 
-export async function applyNotionSync(confirmFlaggedCount: number): Promise<NotionSyncApplied> {
+export async function applyNotionSync(
+  confirmFlaggedCount: number,
+  conflictChoices: Record<string, NotionConflictSide> = {},
+): Promise<NotionSyncApplied> {
   if (!getSupabaseBrowserClient()) {
     throw new Error("Notion sync needs the live site. Demo mode only shows a sample preview.");
   }
 
   const payload = await adminApiJson<{ applied: NotionSyncApplied }>("/api/admin/notion-sync", {
     method: "POST",
-    body: JSON.stringify({ confirmFlaggedCount }),
+    body: JSON.stringify({ confirmFlaggedCount, conflictChoices }),
   });
   return payload.applied;
 }

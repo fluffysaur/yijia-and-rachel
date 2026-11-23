@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { applyNotionSync, previewNotionSync } from "../../../lib/rsvpRepository";
-import type { NotionSyncApplied, NotionSyncPreview } from "../../../types/notionSync";
+import type {
+    NotionConflictSide,
+    NotionSyncApplied,
+    NotionSyncConflict,
+    NotionSyncPreview,
+} from "../../../types/notionSync";
 
 type ChangeItem = { key: string; title: string; detail: string; flagged: boolean };
 
@@ -38,6 +43,98 @@ function ChangeList({ heading, items }: { heading: string; items: ChangeItem[] }
     );
 }
 
+function formatEditTime(value: string | null) {
+    if (!value) return "unknown time";
+    return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+const sideLabels: Record<NotionConflictSide, string> = { notion: "Keep Notion", website: "Keep website" };
+
+function ConflictList({
+    conflicts,
+    choices,
+    onChoose,
+    disabled,
+}: {
+    conflicts: NotionSyncConflict[];
+    choices: Record<string, NotionConflictSide>;
+    onChoose: (guestId: string, side: NotionConflictSide) => void;
+    disabled: boolean;
+}) {
+    if (!conflicts.length) return null;
+    return (
+        <div>
+            <h3 className="font-display text-xl text-ink">
+                Edited on both sides <span className="text-ink/60">({conflicts.length})</span>
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-ink/70">
+                These guests changed in Notion and on the website since the last sync. The newer edit is selected.
+            </p>
+            <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
+                {conflicts.map((conflict) => (
+                    <li key={conflict.guestId} className="space-y-2 py-3 text-sm text-ink">
+                        <p>
+                            <span className="font-medium">{conflict.name}</span>
+                            <span className="text-ink/70"> · {conflict.groupName}</span>
+                        </p>
+                        <table className="w-full text-left text-sm">
+                            <thead className="text-xs font-semibold uppercase tracking-[0.12em] text-taupe">
+                                <tr>
+                                    <th scope="col" className="py-1 pr-4 font-semibold">
+                                        <span className="sr-only">Field</span>
+                                    </th>
+                                    <th scope="col" className="py-1 pr-4 font-semibold">
+                                        Notion
+                                    </th>
+                                    <th scope="col" className="py-1 font-semibold">
+                                        Website
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {conflict.fields.map((entry) => (
+                                    <tr key={entry.field}>
+                                        <th scope="row" className="py-1 pr-4 font-normal text-ink/70">
+                                            {entry.label}
+                                        </th>
+                                        <td className="py-1 pr-4">{entry.notion}</td>
+                                        <td className="py-1">{entry.website}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={`Which edit to keep for ${conflict.name}`}>
+                            {(["notion", "website"] as const).map((side) => {
+                                const selected = choices[conflict.guestId] === side;
+                                const editedAt = side === "notion" ? conflict.notionEditedAt : conflict.websiteEditedAt;
+                                return (
+                                    <button
+                                        key={side}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        disabled={disabled}
+                                        onClick={() => onChoose(conflict.guestId, side)}
+                                        className={`min-h-11 rounded-xs border px-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
+                                            selected
+                                                ? "border-ink bg-ink text-ivory"
+                                                : "border-taupe/20 bg-white text-ink hover:border-taupe/40"
+                                        }`}
+                                    >
+                                        <span className="block font-medium">{sideLabels[side]}</span>
+                                        <span className={`block text-xs ${selected ? "text-ivory/80" : "text-ink/60"}`}>
+                                            Edited {formatEditTime(editedAt)}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 function describeApplied(applied: NotionSyncApplied) {
     const parts = [
         [applied.groupsCreated, "invites created"],
@@ -49,6 +146,7 @@ function describeApplied(applied: NotionSyncApplied) {
         [applied.rsvpsRecorded, "RSVPs recorded from Notion"],
         [applied.rsvpsCleared, "Notion RSVPs cleared"],
         [applied.invitesMarkedSent, "invites marked sent"],
+        [applied.conflictsResolved, "conflicts resolved"],
         [applied.writebacksRetried, "RSVPs written to Notion"],
     ] as const;
     const summary = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
@@ -73,6 +171,7 @@ export function NotionSyncModal({
     const [error, setError] = useState<string | null>(null);
     const [applied, setApplied] = useState<NotionSyncApplied | null>(null);
     const [confirmed, setConfirmed] = useState(false);
+    const [choices, setChoices] = useState<Record<string, NotionConflictSide>>({});
 
     useEffect(() => {
         if (!open) return;
@@ -81,10 +180,17 @@ export function NotionSyncModal({
         setApplied(null);
         setError(null);
         setConfirmed(false);
+        setChoices({});
         setLoading(true);
         previewNotionSync()
             .then((result) => {
-                if (!cancelled) setPreview(result);
+                if (cancelled) return;
+                setPreview(result);
+                setChoices(
+                    Object.fromEntries(
+                        (result.conflicts ?? []).map((conflict) => [conflict.guestId, conflict.preferred]),
+                    ),
+                );
             })
             .catch((cause: unknown) => {
                 if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to read Notion.");
@@ -102,7 +208,7 @@ export function NotionSyncModal({
         setApplying(true);
         setError(null);
         try {
-            setApplied(await applyNotionSync(preview.flaggedCount));
+            setApplied(await applyNotionSync(preview.flaggedCount, choices));
             onApplied();
         } catch (cause) {
             const message = cause instanceof Error ? cause.message : "Notion sync failed.";
@@ -188,8 +294,9 @@ export function NotionSyncModal({
               })),
           ]
         : [];
+    const conflicts = preview?.conflicts ?? [];
     const hasChanges =
-        groupItems.length + guestItems.length + removalItems.length + rsvpItems.length > 0 ||
+        groupItems.length + guestItems.length + removalItems.length + rsvpItems.length + conflicts.length > 0 ||
         Boolean(preview?.pendingWritebacks);
     const needsConfirm = Boolean(preview && preview.flaggedCount > 0);
     const busy = loading || applying;
@@ -227,6 +334,14 @@ export function NotionSyncModal({
 
                         {hasChanges ? (
                             <div className="max-h-96 space-y-6 overflow-y-auto pr-1">
+                                <ConflictList
+                                    conflicts={conflicts}
+                                    choices={choices}
+                                    onChoose={(guestId, side) =>
+                                        setChoices((current) => ({ ...current, [guestId]: side }))
+                                    }
+                                    disabled={busy}
+                                />
                                 <ChangeList heading="Invites" items={groupItems} />
                                 <ChangeList heading="Guests" items={guestItems} />
                                 <ChangeList heading="RSVPs" items={rsvpItems} />

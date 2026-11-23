@@ -15,7 +15,7 @@ export async function loadExisting(supabase) {
     selectAll(
       supabase,
       "invite_guests",
-      "id,invite_group_id,name,custom_name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,church_attending,dinner_attending,notion_rsvp_status,sort_order,table_name,notion_sync_pending",
+      "id,invite_group_id,name,custom_name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,church_attending,dinner_attending,notion_rsvp_status,sort_order,table_name,notion_sync_pending,dietary_preference,notion_last_edited_at,updated_at",
     ),
     selectAll(supabase, "rsvp_responses", "id,invite_group_id,source"),
   ]);
@@ -51,15 +51,34 @@ export async function loadExisting(supabase) {
         sortOrder: Number(guest.sort_order ?? 0),
         tableName: guest.table_name ?? null,
         notionSyncPending: Boolean(guest.notion_sync_pending),
+        dietaryPreference: guest.dietary_preference ?? "",
+        notionLastEditedAt: guest.notion_last_edited_at ?? null,
+        updatedAt: guest.updated_at ?? null,
       })),
   }));
 }
 
-async function computeDiff(supabase, config) {
+async function computeDiff(supabase, config, conflictChoices) {
   const pages = await fetchNotionGuestPages(config);
   const planned = buildPlannedGroups(pages.map(parseNotionPage));
-  const diff = diffNotionSync(planned, await loadExisting(supabase));
+  const diff = diffNotionSync(planned, await loadExisting(supabase), { conflictChoices });
   return { diff, planned, pages };
+}
+
+/** Admin conflict choices from the apply body: { guestId: "notion" | "website" }. */
+function readConflictChoices(body) {
+  const raw = body?.conflictChoices;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter(([, choice]) => choice === "notion" || choice === "website"),
+  );
+}
+
+/** The apply must answer exactly the conflicts found now; otherwise something changed since the review. */
+function choicesMatchConflicts(conflicts, choices) {
+  const ids = conflicts.map((conflict) => conflict.guestId).sort();
+  const chosen = Object.keys(choices).sort();
+  return ids.length === chosen.length && ids.every((id, index) => id === chosen[index]);
 }
 
 async function countPendingWritebacks(supabase) {
@@ -90,6 +109,15 @@ function guestRow(fields, groupId, now, { isInsert = false } = {}) {
   if (isInsert || !fields.churchInvited) row.church_attending = false;
   if (isInsert || !fields.dinnerInvited) row.dinner_attending = false;
   if (isInsert) row.notion_rsvp_status = null;
+  // The Notion edit time this sync saw for the host row, so later edits there can be told apart.
+  // Inserts always send both keys (see above); slots have no Notion page of their own.
+  if (isInsert || fields.notionLastEditedAt) {
+    row.notion_last_edited_at = fields.notionLastEditedAt ?? null;
+    row.notion_last_synced_at = fields.notionLastEditedAt ? now : null;
+  }
+  // Set only when an admin kept Notion's side of a conflict.
+  if (fields.dietaryPreference !== undefined) row.dietary_preference = fields.dietaryPreference;
+  if (fields.notionSyncPending !== undefined) row.notion_sync_pending = fields.notionSyncPending;
   // A Notion +1 name fills custom_name; a blank one leaves the website's name alone.
   if (isInsert || fields.customName) row.custom_name = fields.customName ?? null;
   // A reply pulled from Notion (or the clearing of one) sets attendance explicitly.
@@ -139,6 +167,14 @@ export async function applyDiff(supabase, { diff, planned }) {
       .from("invite_guests")
       .update(guestRow(update.fields, resolve(update.groupRef), now))
       .eq("id", update.id);
+    if (error) throw error;
+  });
+
+  await forEachConcurrent(diff.notionSeen, async (seen) => {
+    const { error } = await supabase
+      .from("invite_guests")
+      .update({ notion_last_edited_at: seen.notionLastEditedAt, notion_last_synced_at: now })
+      .eq("id", seen.id);
     if (error) throw error;
   });
 
@@ -224,6 +260,7 @@ export async function applyDiff(supabase, { diff, planned }) {
     rsvpsRecorded: diff.rsvpCreates.length,
     rsvpsCleared: diff.rsvpDeletes.length,
     invitesMarkedSent: diff.invitedUpdates.length,
+    conflictsResolved: diff.conflicts.length,
   };
 }
 
@@ -241,7 +278,8 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
-    const computed = await computeDiff(supabase, config);
+    const conflictChoices = req.method === "POST" ? readConflictChoices(req.body) : {};
+    const computed = await computeDiff(supabase, config, conflictChoices);
 
     if (req.method === "GET") {
       res.status(200).json({ preview: { ...computed.diff, pendingWritebacks: await countPendingWritebacks(supabase) } });
@@ -253,6 +291,13 @@ export default async function handler(req, res) {
     if (computed.diff.flaggedCount > 0 && req.body?.confirmFlaggedCount !== computed.diff.flaggedCount) {
       res.status(409).json({
         error: "This sync removes or moves guests who already RSVPed. Review and confirm to continue.",
+        preview: computed.diff,
+      });
+      return;
+    }
+    if (!choicesMatchConflicts(computed.diff.conflicts, conflictChoices)) {
+      res.status(409).json({
+        error: "Guests edited on both Notion and the website changed since the review. Review the conflicts again.",
         preview: computed.diff,
       });
       return;

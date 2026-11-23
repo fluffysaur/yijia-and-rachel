@@ -57,6 +57,33 @@ function plainText(property) {
 }
 
 /**
+ * The reverse of buildNotionUpdate's dietary write: Notion's Dietary Restrictions chips (minus "None")
+ * plus the website's line in Notes, as stored dietary text ("Vegan, Halal, no shellfish").
+ */
+export function dietaryFromNotion(page) {
+    const props = page?.properties ?? {};
+    const chips = (props["Dietary Restrictions"]?.multi_select ?? [])
+        .map((option) => option?.name?.trim())
+        .filter((name) => name && name !== "None");
+    const noted = plainText(props.Notes)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith(notesMarker))
+        .map((line) => line.slice(notesMarker.length).trim())
+        .filter(Boolean);
+    return [...chips, ...noted].join(", ");
+}
+
+/** Whether two stored dietary texts mean the same thing (chip order, case and spacing ignored). */
+export function sameDietary(a, b) {
+    const canonical = (text) => {
+        const { chips, other } = parseDietary(text);
+        return JSON.stringify([[...chips].sort(), other.toLowerCase().replace(/\s+/g, " ")]);
+    };
+    return canonical(a) === canonical(b);
+}
+
+/**
  * Notion properties to write for one synced guest, or null when Notion is already right.
  * guest: { churchAttending, dinnerAttending, dietaryPreference }
  * page: the raw Notion page (its current RSVP status and Notes are read from it).

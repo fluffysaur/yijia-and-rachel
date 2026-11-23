@@ -1,12 +1,21 @@
 // Push website RSVP / sent state (issue #4) and table edits (issue #5) for synced guests to Notion.
 // Rows are flagged notion_sync_pending before writing and cleared on success, so anything
 // left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
+// A page edited in Notion since we last saw it is not overwritten: the guest stays pending and
+// the next sync review shows it as a conflict for the admin to settle (issue #28).
 import { fetchNotionPage, readNotionConfig, updateNotionPage } from "./notionClient.js";
 import { buildNotionUpdate, buildPlusOneNameUpdate, buildTableUpdate } from "./notionWriteback.js";
-import { chunk, selectAll } from "./paged.js";
+import { chunk, forEachConcurrent, selectAll } from "./paged.js";
 
 const guestColumns =
-    "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending";
+    "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending,notion_last_edited_at";
+
+/** Whether the Notion page was edited after the edit time the website last saw for it. */
+function editedInNotionSince(page, guest) {
+    const edited = page?.last_edited_time;
+    const seen = guest.notion_last_edited_at;
+    return Boolean(edited && seen) && Date.parse(edited) > Date.parse(seen);
+}
 
 /** Paged select, split into `.in()` chunks when `ids` is given (null means no id filter). */
 async function selectIn(supabase, table, columns, column, ids, refine = (query) => query) {
@@ -87,7 +96,7 @@ export async function pushToNotion(
     if (!config) return null;
 
     const { guests, groups, answered } = await loadTargets(supabase, { groupIds, guestIds, pendingOnly });
-    const result = { updated: 0, unchanged: 0, failed: 0, errors: [] };
+    const result = { updated: 0, unchanged: 0, deferred: 0, failed: 0, errors: [] };
     if (!guests.length) return result;
     const plusOneNames = includePlusOneName ? await loadPlusOneNames(supabase, guests) : new Map();
 
@@ -98,6 +107,7 @@ export async function pushToNotion(
     );
 
     const done = [];
+    const seen = [];
     for (const guest of guests) {
         try {
             const page = pages?.get(guest.notion_page_id) ?? (await fetchNotionPage(config, guest.notion_page_id, fetchImpl));
@@ -117,8 +127,15 @@ export async function pushToNotion(
                 : null;
             const update =
                 rsvpUpdate || tableUpdate || nameUpdate ? { ...rsvpUpdate, ...tableUpdate, ...nameUpdate } : null;
+            if (update && editedInNotionSince(page, guest)) {
+                // Left pending: the next sync review decides which side to keep.
+                result.deferred += 1;
+                continue;
+            }
             if (update) {
-                await updateNotionPage(config, guest.notion_page_id, update, fetchImpl);
+                const saved = await updateNotionPage(config, guest.notion_page_id, update, fetchImpl);
+                // Our own write bumps Notion's edit time; save it so it never looks like an edit there.
+                if (saved?.last_edited_time) seen.push({ id: guest.id, at: saved.last_edited_time });
                 result.updated += 1;
             } else {
                 result.unchanged += 1;
@@ -131,6 +148,14 @@ export async function pushToNotion(
     }
 
     await setPending(supabase, done, false);
+    const now = new Date().toISOString();
+    await forEachConcurrent(seen, async ({ id, at }) => {
+        const { error } = await supabase
+            .from("invite_guests")
+            .update({ notion_last_edited_at: at, notion_last_synced_at: now })
+            .eq("id", id);
+        if (error) throw error;
+    });
     return result;
 }
 
@@ -140,6 +165,12 @@ export async function pushToNotionSafely(supabase, options) {
         return await pushToNotion(supabase, options);
     } catch (error) {
         console.error("Notion write-back failed", error);
-        return { updated: 0, unchanged: 0, failed: 0, errors:[error instanceof Error ? error.message : String(error)] };
+        return {
+            updated: 0,
+            unchanged: 0,
+            deferred: 0,
+            failed: 0,
+            errors: [error instanceof Error ? error.message : String(error)],
+        };
     }
 }
