@@ -1,4 +1,20 @@
 import type { DinnerMealOption, InviteGroup, InviteGuest, RsvpResponse } from "../types/rsvp";
+import type { EventDetails } from "../types/wedding";
+
+// Placeholder for demo mode only. Real dinner details come from /api/auth/login.
+export const demoDinnerEvent: EventDetails = {
+  id: "dinner",
+  title: "Dinner Banquet",
+  date: "2027-06-19",
+  startTime: "7:00 PM",
+  endTime: "11:00 PM",
+  venueName: "Demo Banquet Hall",
+  address: "1 Example Street, Singapore 000000",
+  attire: "Semi-formal",
+  description: "An evening banquet for dinner invitees. Demo details only.",
+  mapUrl: "https://maps.google.com/?q=Singapore",
+  mapEmbedUrl: "https://maps.google.com/maps?q=Singapore&output=embed",
+};
 
 const submittedAt = new Date("2026-01-01T10:00:00.000Z").toISOString();
 

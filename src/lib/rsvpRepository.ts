@@ -1,4 +1,4 @@
-import { demoInviteGroups, demoResponses } from "../data/demo";
+import { demoDinnerEvent, demoInviteGroups, demoResponses } from "../data/demo";
 import {
   getGuestDisplayName,
   type AdminSummary,
@@ -121,13 +121,25 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
   const adminExpiresAt = now + sessionDurationForRole("admin");
 
   if (normalizedPassword === adminPassword) {
-    return { role: "admin" as const, expiresAt: adminExpiresAt, token: `demo-admin-${adminExpiresAt}`, inviteGroupId: null };
+    return {
+      role: "admin" as const,
+      expiresAt: adminExpiresAt,
+      token: `demo-admin-${adminExpiresAt}`,
+      inviteGroupId: null,
+      dinnerEvent: demoDinnerEvent,
+    };
   }
 
   const invite = readDemoInviteGroups().find((row) => row.invitePassword === normalizedPassword);
   if (invite) {
     const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited) ? "full" : "lunch";
-    return { role, expiresAt: guestExpiresAt, token: `demo-${role}-${invite.id}-${guestExpiresAt}`, inviteGroupId: invite.id };
+    return {
+      role,
+      expiresAt: guestExpiresAt,
+      token: `demo-${role}-${invite.id}-${guestExpiresAt}`,
+      inviteGroupId: invite.id,
+      dinnerEvent: role === "full" ? demoDinnerEvent : null,
+    };
   }
 
   return null;

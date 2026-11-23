@@ -118,6 +118,20 @@ describe("POST /api/auth/login", () => {
     expect(verifySessionToken(lunch.body.token)).toMatchObject({ role: "lunch", inviteGroupId: "invite-1" });
   });
 
+  it("sends dinner details only to dinner invitees and admins", async () => {
+    const admin = await call("correct-admin-password");
+    expect(admin.body.dinnerEvent).toMatchObject({ id: "dinner" });
+
+    state.invite = { id: "invite-1" };
+    state.dinnerGuests = [{ id: "guest-1" }];
+    const full = await call("rose-sage-lake-1234");
+    expect(full.body.dinnerEvent).toMatchObject({ id: "dinner" });
+
+    state.dinnerGuests = [];
+    const lunch = await call("rose-sage-lake-1234");
+    expect(lunch.body).not.toHaveProperty("dinnerEvent");
+  });
+
   it("locks out an IP after too many failures, even for the right password", async () => {
     state.failures = maxFailuresPerWindow;
     const res = await call("correct-admin-password");

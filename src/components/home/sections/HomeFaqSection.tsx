@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { siteContent } from "../../../content/wedding";
+import { canSeeDinner } from "../../../lib/access";
+import { useAuth } from "../../auth/AuthContext";
 
 export function HomeFaqSection({
     openFaqItems,
@@ -8,6 +10,9 @@ export function HomeFaqSection({
     openFaqItems: Set<string>;
     onToggleFaq: (question: string) => void;
 }) {
+    const { role } = useAuth();
+    const showDinner = canSeeDinner(role);
+
     return (
         <section
             id="faq"
@@ -46,7 +51,7 @@ export function HomeFaqSection({
                                     }`}
                                 >
                                     <div className="overflow-hidden">
-                                        <p className="pt-4 text-base text-ink/80 leading-relaxed">{item.answer}</p>
+                                        <p className="pt-4 text-base text-ink/80 leading-relaxed">{showDinner && item.dinnerAnswer ? item.dinnerAnswer : item.answer}</p>
                                     </div>
                                 </div>
                             </div>

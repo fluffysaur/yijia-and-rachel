@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accessSessionStorageKey,
   clearAccessSession,
-  filterEventsForRole,
+  eventsForSession,
   filterInviteForRole,
   filterRsvpForRole,
   isSessionActive,
@@ -13,6 +13,7 @@ import {
 } from "./access";
 import type { InviteGroup, RsvpResponse } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
+import { demoDinnerEvent } from "../data/demo";
 
 describe("access helpers", () => {
   it("expires sessions after their expiry time", () => {
@@ -55,8 +56,33 @@ describe("access helpers", () => {
     saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "shared-token" });
     expect(readAccessSession()).toBeNull();
 
-    saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token" });
-    expect(readAccessSession()).toMatchObject({ role: "admin" });
+    saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token", dinnerEvent: demoDinnerEvent });
+    expect(readAccessSession()).toMatchObject({ role: "admin", dinnerEvent: { id: "dinner" } });
+    clearAccessSession();
+  });
+
+  it("drops dinner-level sessions saved without dinner details so they sign in again", () => {
+    localStorage.clear();
+    saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "token", inviteGroupId: "invite-1" });
+    expect(readAccessSession()).toBeNull();
+
+    saveAccessSession({
+      role: "full",
+      expiresAt: Date.now() + 60_000,
+      token: "token",
+      inviteGroupId: "invite-1",
+      dinnerEvent: { ...demoDinnerEvent, venueName: undefined } as unknown as EventDetails,
+    });
+    expect(readAccessSession()).toBeNull();
+
+    saveAccessSession({
+      role: "full",
+      expiresAt: Date.now() + 60_000,
+      token: "token",
+      inviteGroupId: "invite-1",
+      dinnerEvent: demoDinnerEvent,
+    });
+    expect(readAccessSession()?.dinnerEvent).toEqual(demoDinnerEvent);
     clearAccessSession();
   });
 
@@ -77,14 +103,19 @@ describe("access helpers", () => {
     expect(readAccessSession()).toBeNull();
   });
 
-  it("hides dinner events for lunch access", () => {
-    const events = [
-      { id: "ceremony", title: "Church" },
-      { id: "dinner", title: "Dinner" },
-    ] as EventDetails[];
+  it("shows the dinner event only to sessions that carry it", () => {
+    const ceremony = { id: "ceremony", title: "Church" } as EventDetails;
+    const dinnerEvent = { id: "dinner", title: "Dinner" } as EventDetails;
+    const base = { expiresAt: 2000, token: "token", inviteGroupId: "invite-1" };
 
-    expect(filterEventsForRole(events, "lunch").map((event) => event.id)).toEqual(["ceremony"]);
-    expect(filterEventsForRole(events, "full").map((event) => event.id)).toEqual(["ceremony", "dinner"]);
+    expect(eventsForSession(ceremony, null).map((event) => event.id)).toEqual(["ceremony"]);
+    expect(eventsForSession(ceremony, { ...base, role: "lunch", dinnerEvent }).map((event) => event.id)).toEqual([
+      "ceremony",
+    ]);
+    expect(eventsForSession(ceremony, { ...base, role: "full", dinnerEvent }).map((event) => event.id)).toEqual([
+      "ceremony",
+      "dinner",
+    ]);
   });
 
   it("removes dinner invitation and attendance flags for lunch access", () => {

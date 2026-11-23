@@ -111,9 +111,13 @@ textarea {
     padding-inline: 1rem;
 }
 
-.reveal {
+/* Content starts hidden only once HomePage's reveal observer is running, so it stays visible if the script never runs. */
+.reveal-enabled .reveal:not(.reveal-visible) {
     opacity: 0;
     transform: translateY(24px);
+}
+
+.reveal {
     transition:
         opacity 1500ms cubic-bezier(0.22, 1, 0.36, 1),
         transform 1500ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -133,20 +137,16 @@ textarea {
 }
 
 .reveal-visible {
-    opacity: 1;
-    transform: translateY(0);
     will-change: auto;
 }
 
 .hero-background-fade {
-    opacity: 0;
     transition: opacity 2200ms ease-out;
     will-change: opacity;
 }
 
-.hero-background-fade.reveal-visible {
-    opacity: 1;
-    will-change: auto;
+.reveal-enabled .hero-background-fade:not(.reveal-visible) {
+    opacity: 0;
 }
 
 .float-slow {
@@ -324,7 +324,9 @@ textarea {
     }
 
     .reveal,
-    .hero-background-fade {
+    .hero-background-fade,
+    .reveal-enabled .reveal:not(.reveal-visible),
+    .reveal-enabled .hero-background-fade:not(.reveal-visible) {
         opacity: 1;
         transform: none;
         transition: none;

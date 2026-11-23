@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { GalleryModal } from "../components/GalleryModal";
 import { BotanicalDivider } from "../components/decorations/BotanicalDivider";
 import {
@@ -33,20 +33,16 @@ export function HomePage() {
         });
     };
 
-    useEffect(() => {
-        const revealElements = Array.from(document.querySelectorAll<HTMLElement>(".reveal, .hero-background-fade"));
-
-        if (!revealElements.length) {
-            return;
-        }
-
+    // Layout effect so content is hidden before first paint, not flashed then hidden.
+    useLayoutEffect(() => {
+        const selector = ".reveal, .hero-background-fade";
         const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
         if (prefersReducedMotion || !("IntersectionObserver" in window)) {
-            revealElements.forEach((element) => element.classList.add("reveal-visible"));
             return;
         }
 
+        const root = document.documentElement;
         const observer = new IntersectionObserver(
             (entries) => {
                 entries.forEach((entry) => {
@@ -63,10 +59,32 @@ export function HomePage() {
                 threshold: 0.1,
             },
         );
+        const observeAll = (scope: ParentNode) => {
+            scope.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+                if (!element.classList.contains("reveal-visible")) observer.observe(element);
+            });
+        };
 
-        revealElements.forEach((element) => observer.observe(element));
+        // Sections that render later (e.g. the dinner card after signing in from another tab) are observed too.
+        const mutationObserver = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                mutation.addedNodes.forEach((node) => {
+                    if (!(node instanceof HTMLElement)) return;
+                    if (node.matches(selector)) observer.observe(node);
+                    observeAll(node);
+                });
+            });
+        });
 
-        return () => observer.disconnect();
+        observeAll(document);
+        mutationObserver.observe(document.body, { childList: true, subtree: true });
+        root.classList.add("reveal-enabled");
+
+        return () => {
+            root.classList.remove("reveal-enabled");
+            mutationObserver.disconnect();
+            observer.disconnect();
+        };
     }, []);
 
     return (
