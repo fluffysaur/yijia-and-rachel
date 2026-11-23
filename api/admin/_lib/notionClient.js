@@ -59,3 +59,16 @@ export function fetchNotionPage(config, pageId, fetchImpl = fetch) {
 export function updateNotionPage(config, pageId, properties, fetchImpl = fetch) {
   return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ properties }) }, fetchImpl);
 }
+
+export function fetchNotionDataSource(config, fetchImpl = fetch) {
+  return notionRequest(config, `data_sources/${config.dataSourceId}`, { method: "GET" }, fetchImpl);
+}
+
+export function updateNotionDataSource(config, properties, fetchImpl = fetch) {
+  return notionRequest(
+    config,
+    `data_sources/${config.dataSourceId}`,
+    { method: "PATCH", body: JSON.stringify({ properties }) },
+    fetchImpl,
+  );
+}

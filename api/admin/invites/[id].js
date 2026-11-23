@@ -198,7 +198,7 @@ export default async function handler(req, res) {
     if (finalGuestsError) throw finalGuestsError;
 
     // Admin RSVP edits (attendance, dietary) flow back to Notion; failures stay pending for the next Sync.
-    await pushToNotionSafely(supabase, { groupIds: [req.query.id] });
+    await pushToNotionSafely(supabase, { groupIds: [req.query.id], includePlusOneName: true });
 
     res.status(200).json({ invite: mapInviteGroup(groupData, finalGuests ?? []) });
   } catch (error) {

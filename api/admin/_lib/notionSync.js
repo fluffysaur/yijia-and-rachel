@@ -1,6 +1,7 @@
 // Pure helpers for syncing the Notion Guest List into invite_groups / invite_guests.
 // Notion owns: who is invited, their invite group, church/dinner invites, +1/kid slots and table.
-// The website owns: passwords, messages, RSVP answers, and check-ins.
+// The website owns: passwords, messages, RSVP answers, and check-ins. +1 names (custom_name) are shared:
+// a non-blank Notion "Plus One Name" is pulled in, and website names are written back to Notion.
 import { mapInviteGuest, normalizeName } from "./supabase.js";
 
 const slotLabels = { plus_one: "Plus One", child: "Child" };
@@ -17,6 +18,12 @@ function plainText(property) {
 function count(property) {
   const value = Number(property?.number ?? 0);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+// During the switch to "+1" checkboxes (issue #27) both shapes are read. A row the migration
+// skipped (old count 2+, checkbox unticked) keeps its old count, so no +1 is silently dropped.
+function plusOnes(checkbox, legacyCount) {
+  return Math.max(checkbox?.checkbox ? 1 : 0, count(legacyCount));
 }
 
 function selectName(property) {
@@ -36,12 +43,13 @@ export function parseNotionPage(page) {
     inviteGroup: plainText(props["Invite Group"]),
     church: Boolean(props.Church?.checkbox),
     dinner: Boolean(props.Dinner?.checkbox),
-    churchPlusOnes: count(props["Church +1s"]),
-    dinnerPlusOnes: count(props["Dinner +1s"]),
+    churchPlusOnes: plusOnes(props["Church +1"], props["Church +1s"]),
+    dinnerPlusOnes: plusOnes(props["Dinner +1"], props["Dinner +1s"]),
     churchKids: count(props["Church Kids"]),
     dinnerKids: count(props["Dinner Kids"]),
     tableName: selectName(props.Table),
     rsvpStatus: props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null,
+    plusOneName: plainText(props["Plus One Name"]) || null,
   };
 }
 
@@ -69,6 +77,8 @@ function buildSlots(row, slotType, churchCount, dinnerCount) {
   return Array.from({ length: total }, (_, index) => ({
     key: `${row.pageId}:${slotType}:${index + 1}`,
     name: slotLabels[slotType],
+    // Notion has one "Plus One Name" per row; it labels the first +1 (blank = unnamed).
+    customName: slotType === "plus_one" && index === 0 ? (row.plusOneName ?? null) : null,
     slotType,
     isPlusOne: true,
     churchInvited: row.church && index < churchCount,
@@ -174,6 +184,7 @@ function describeGuestChanges(current, next) {
   if ((current.tableName ?? null) !== next.tableName) {
     changes.push(next.tableName ? `table "${current.tableName ?? "none"}" → "${next.tableName}"` : "table cleared");
   }
+  if (customNameDiffers(current, next)) changes.push(`+1 name "${next.customName}" from Notion`);
   if (next.rsvp && rsvpDiffers(current, next.rsvp)) {
     changes.push(next.rsvp.notionRsvpStatus ? `RSVP "${next.rsvp.notionRsvpStatus}" from Notion` : "Notion RSVP cleared");
   }
@@ -206,9 +217,15 @@ function rsvpDiffers(current, rsvp) {
   );
 }
 
+/** A non-blank Notion +1 name replaces custom_name; a blank one never clears it. */
+function customNameDiffers(current, fields) {
+  return Boolean(fields.customName) && (current.customName ?? null) !== fields.customName;
+}
+
 function guestFields(planned) {
   return {
     name: planned.name,
+    customName: planned.customName ?? null,
     isPlusOne: planned.isPlusOne,
     slotType: planned.slotType,
     notionPageId: planned.key,
@@ -229,6 +246,7 @@ function fieldsDiffer(current, fields) {
     current.dinnerInvited !== fields.dinnerInvited ||
     current.sortOrder !== fields.sortOrder ||
     (current.tableName ?? null) !== fields.tableName ||
+    customNameDiffers(current, fields) ||
     Boolean(fields.rsvp && rsvpDiffers(current, fields.rsvp))
   );
 }
@@ -236,7 +254,7 @@ function fieldsDiffer(current, fields) {
 /**
  * Compare the planned groups with what the website has.
  * `existing`: [{ id, groupName, notionGroupKey, invitedAt, hasRsvp, rsvpSource, guests: [{ id, name,
- *   isPlusOne, slotType, notionPageId, churchInvited, dinnerInvited, churchAttending, dinnerAttending,
+ *   customName, isPlusOne, slotType, notionPageId, churchInvited, dinnerInvited, churchAttending, dinnerAttending,
  *   notionRsvpStatus, sortOrder, tableName, notionSyncPending }] }]
  * `hasRsvp` means a website (guest form or admin) RSVP exists; `rsvpSource` is "site", "notion" or null.
  * A table edited on the website and not yet written to Notion (host row still pending) is kept,
@@ -259,6 +277,8 @@ export function diffNotionSync(plannedResult, existing) {
     warnings: [...warnings],
     stats,
     flaggedCount: 0,
+    // Host guest ids whose +1 has a website name that Notion's "Plus One Name" is missing.
+    plusOneNameWritebacks: [],
     // planned group key → existing group id, or `new:<key>` for groups to create
     groupRefs: {},
   };
@@ -267,6 +287,7 @@ export function diffNotionSync(plannedResult, existing) {
   const claimedGuests = new Set();
   const guestByNotionKey = new Map();
   const groupOfGuest = new Map();
+  const hostIdByPage = new Map();
   for (const group of existing) {
     for (const guest of group.guests) {
       groupOfGuest.set(guest.id, group);
@@ -351,6 +372,11 @@ export function diffNotionSync(plannedResult, existing) {
       }
 
       claimedGuests.add(current.id);
+      if (!plannedGuest.isPlusOne) hostIdByPage.set(plannedGuest.key, current.id);
+      if (plannedGuest.key.endsWith(":plus_one:1") && !plannedGuest.customName && current.customName?.trim()) {
+        const hostId = hostIdByPage.get(notionHostPageId(plannedGuest.key));
+        if (hostId) diff.plusOneNameWritebacks.push(hostId);
+      }
       if (tableEditPending(plannedGuest.key)) fields.tableName = current.tableName ?? null;
       const sourceGroup = groupOfGuest.get(current.id);
       const moved = sourceGroup.id !== groupRef;

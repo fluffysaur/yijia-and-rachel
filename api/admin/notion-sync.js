@@ -15,7 +15,7 @@ export async function loadExisting(supabase) {
     selectAll(
       supabase,
       "invite_guests",
-      "id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,church_attending,dinner_attending,notion_rsvp_status,sort_order,table_name,notion_sync_pending",
+      "id,invite_group_id,name,custom_name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,church_attending,dinner_attending,notion_rsvp_status,sort_order,table_name,notion_sync_pending",
     ),
     selectAll(supabase, "rsvp_responses", "id,invite_group_id,source"),
   ]);
@@ -39,6 +39,7 @@ export async function loadExisting(supabase) {
       .map((guest) => ({
         id: guest.id,
         name: guest.name,
+        customName: guest.custom_name ?? null,
         isPlusOne: Boolean(guest.is_plus_one),
         slotType: guest.slot_type ?? (guest.is_plus_one ? "plus_one" : "guest"),
         notionPageId: guest.notion_page_id,
@@ -89,6 +90,8 @@ function guestRow(fields, groupId, now, { isInsert = false } = {}) {
   if (isInsert || !fields.churchInvited) row.church_attending = false;
   if (isInsert || !fields.dinnerInvited) row.dinner_attending = false;
   if (isInsert) row.notion_rsvp_status = null;
+  // A Notion +1 name fills custom_name; a blank one leaves the website's name alone.
+  if (isInsert || fields.customName) row.custom_name = fields.customName ?? null;
   // A reply pulled from Notion (or the clearing of one) sets attendance explicitly.
   if (fields.rsvp) {
     row.church_attending = fields.rsvp.churchAttending;
@@ -266,14 +269,19 @@ export default async function handler(req, res) {
       });
       return;
     }
-    // Retry RSVP / sent / table write-backs that failed earlier, reusing the pages just read.
-    const retry = await pushToNotionSafely(supabase, {
-      pendingOnly: true,
-      includeTable: true,
-      pages: new Map(computed.pages.map((page) => [String(page.id), page])),
-    });
+    // Retry RSVP / sent / table / +1 name write-backs that failed earlier, reusing the pages just read.
+    // The pull above already copied non-blank Notion +1 names in, so a name push here only fills a blank.
+    const pages = new Map(computed.pages.map((page) => [String(page.id), page]));
+    const retry = await pushToNotionSafely(supabase, { pendingOnly: true, includeTable: true, includePlusOneName: true, pages });
+    const names = computed.diff.plusOneNameWritebacks.length
+      ? await pushToNotionSafely(supabase, { guestIds: computed.diff.plusOneNameWritebacks, includePlusOneName: true, pages })
+      : null;
     res.status(200).json({
-      applied: { ...applied, writebacksRetried: retry?.updated ?? 0, writebacksFailed: retry?.failed ?? 0 },
+      applied: {
+        ...applied,
+        writebacksRetried: (retry?.updated ?? 0) + (names?.updated ?? 0),
+        writebacksFailed: (retry?.failed ?? 0) + (names?.failed ?? 0),
+      },
     });
   } catch (error) {
     console.error("Notion sync failed", error);

@@ -162,4 +162,27 @@ describe("pushToNotion", () => {
         expect(ok).toHaveBeenCalledTimes(1);
         expect(pending()).toEqual([]);
     });
+
+    it("writes the +1 slot's custom_name to Plus One Name only when asked", async () => {
+        const supabase = seed();
+        supabase.tables.invite_guests.find((guest) => guest.id === "slot").custom_name = "Sam Tan";
+        const writes = {};
+        const fetchImpl = vi.fn(async (url, init) => {
+            if (init.method === "PATCH") writes[url.split("/").pop()] = JSON.parse(init.body).properties;
+            return {
+                ok: true,
+                json: async () => ({
+                    properties: { ...notionPage("Attending Both").properties, "Plus One Name": { rich_text: [] } },
+                }),
+            };
+        });
+
+        await pushToNotion(supabase, { guestIds: ["g1"], fetchImpl });
+        expect(writes["page-1"]?.["Plus One Name"]).toBeUndefined();
+
+        await pushToNotion(supabase, { guestIds: ["g1"], includePlusOneName: true, fetchImpl });
+        expect(writes["page-1"]["Plus One Name"]).toEqual({
+            rich_text: [{ type: "text", text: { content: "Sam Tan" } }],
+        });
+    });
 });
