@@ -1,7 +1,13 @@
 import { ArrowRight } from "lucide-react";
+import { siteContent } from "../../../content/wedding";
+import { canSeeDinner } from "../../../lib/access";
+import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../Button";
 
 export function HomeRsvpCtaSection({ onOpenRsvp }: { onOpenRsvp: () => void }) {
+    const { role } = useAuth();
+    const body = canSeeDinner(role) ? siteContent.rsvpCta.dinnerBody : siteContent.rsvpCta.body;
+
     return (
         <section className="bg-cream/35 py-20 border-t border-taupe/10">
             <div className="section-shell">
@@ -9,7 +15,7 @@ export function HomeRsvpCtaSection({ onOpenRsvp }: { onOpenRsvp: () => void }) {
                     <div>
                         <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">Kind Response</p>
                         <h2 className="mt-2 font-display text-4xl md:text-5xl text-ink">Ready to RSVP?</h2>
-                        <p className="mt-3 text-ink/80 leading-relaxed text-base">Search your invite group by name and submit your details to join our celebration.</p>
+                        <p className="mt-3 text-ink/80 leading-relaxed text-base">{body}</p>
                     </div>
                     <Button onClick={onOpenRsvp}>
                         Open RSVP

@@ -1,4 +1,4 @@
-import type { EventDetails, GalleryImage } from "../types/wedding";
+import type { EventDetails, FaqItem, GalleryImage } from "../types/wedding";
 import heroImage from "../assets/hero-image.jpg";
 import homeHeroImage from "../assets/home-hero.jpg";
 import homeHeroMobileImage from "../assets/home-hero-mobile.jpg";
@@ -43,38 +43,22 @@ export const siteContent = {
             "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
         ],
     },
-    events: [
-        {
-            id: "ceremony",
-            title: "Church Wedding Ceremony & Lunch Buffet",
-            date: weddingDate,
-            startTime: "11:00 AM",
-            endTime: "2:00 PM",
-            venueName: "Paya Lebar Methodist Church",
-            address: "5 Boundary Rd, Singapore 549954",
-            attire: "Smart casual, Sunday best",
-            description:
-                "A church wedding ceremony followed by a lunch buffet. All invited attendees are invited for this portion.",
-            mapUrl: "https://maps.app.goo.gl/ULs7t9s9KTgipg4f8",
-            mapEmbedUrl:
-                "https://maps.google.com/maps?q=Paya+Lebar+Methodist+Church,+5+Boundary+Rd,+Singapore+549954&output=embed",
-        },
-        {
-            id: "dinner",
-            title: "Dinner Banquet",
-            date: weddingDate,
-            startTime: "7:00 PM",
-            endTime: "11:00 PM",
-            venueName: "PARKROYAL on Beach Road",
-            address: "7500 Beach Road, Singapore 199591",
-            attire: "Semi-formal",
-            description:
-                "An evening banquet for dinner invitees. Dinner time is tentative and will be updated closer to the date.",
-            mapUrl: "https://maps.google.com/?q=PARKROYAL+on+Beach+Road,+7500+Beach+Road,+Singapore+199591",
-            mapEmbedUrl:
-                "https://maps.google.com/maps?q=PARKROYAL+on+Beach+Road,+7500+Beach+Road,+Singapore+199591&output=embed",
-        },
-    ] satisfies EventDetails[],
+    // Dinner details are not bundled: they arrive in the login response for dinner invitees.
+    ceremony: {
+        id: "ceremony",
+        title: "Church Wedding Ceremony & Lunch Buffet",
+        date: weddingDate,
+        startTime: "11:00 AM",
+        endTime: "2:00 PM",
+        venueName: "Paya Lebar Methodist Church",
+        address: "5 Boundary Rd, Singapore 549954",
+        attire: "Smart casual, Sunday best",
+        description:
+            "A church wedding ceremony followed by a lunch buffet. All invited attendees are invited for this portion.",
+        mapUrl: "https://maps.app.goo.gl/ULs7t9s9KTgipg4f8",
+        mapEmbedUrl:
+            "https://maps.google.com/maps?q=Paya+Lebar+Methodist+Church,+5+Boundary+Rd,+Singapore+549954&output=embed",
+    } satisfies EventDetails,
     gallery: [
         { src: "/gallery/DSC05844.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
         { src: "/gallery/DSC05854.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
@@ -135,9 +119,15 @@ export const siteContent = {
         },
         {
             question: "How do I share dietary preferences?",
-            answer: "The RSVP form includes dietary fields for church lunch attendees and dinner meal selections for dinner attendees.",
+            answer: "The RSVP form has a dietary field for each guest attending the church lunch.",
+            dinnerAnswer:
+                "The RSVP form has a dietary field for each guest attending the church lunch, and a meal choice (standard, Halal or vegetarian) for each guest attending the dinner banquet.",
         },
-    ],
+    ] satisfies FaqItem[],
+    rsvpCta: {
+        body: "Let us know who from your invite will join us for the church ceremony and lunch.",
+        dinnerBody: "Let us know who from your invite will join us for the church ceremony, lunch and dinner banquet.",
+    },
     contact: {
         title: "Contact Us",
         body: "Questions or RSVP changes? Reach out to either one of us directly.",

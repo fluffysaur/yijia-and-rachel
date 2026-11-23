@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import {
   accessSessionStorageKey,
   clearAccessSession,
+  isDinnerEvent,
   readAccessSession,
   saveAccessSession,
   type AccessRole,
@@ -27,7 +28,14 @@ async function requestSession(password: string): Promise<AccessSession> {
     body: JSON.stringify({ password }),
   });
   const payload = (await response.json().catch(() => null)) as
-    | { role: AccessRole; expiresAt: number; token: string; inviteGroupId?: string | null; error?: string }
+    | {
+          role: AccessRole;
+          expiresAt: number;
+          token: string;
+          inviteGroupId?: string | null;
+          dinnerEvent?: unknown;
+          error?: string;
+      }
     | null;
 
   if (!response.ok || !payload?.token) {
@@ -39,6 +47,7 @@ async function requestSession(password: string): Promise<AccessSession> {
     expiresAt: payload.expiresAt,
     token: payload.token,
     inviteGroupId: payload.inviteGroupId ?? null,
+    dinnerEvent: isDinnerEvent(payload.dinnerEvent) ? payload.dinnerEvent : null,
   };
 }
 

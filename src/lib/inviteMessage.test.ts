@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildInviteMessage, defaultInviteMessageTemplates } from "./inviteMessage";
 import type { InviteGroup } from "../types/rsvp";
+import { demoDinnerEvent } from "../data/demo";
 
 const baseInvite: InviteGroup = {
   id: "invite-1",
@@ -66,10 +67,12 @@ describe("invite message generator", () => {
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
       rsvpDeadline: "2027-05-01T10:00:00.000Z",
+      dinnerEvent: demoDinnerEvent,
     });
 
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
     expect(message).toContain("Dinner Banquet");
+    expect(message).toContain(demoDinnerEvent.venueName);
   });
 
   it("replaces placeholders and uses TBC for missing deadline", () => {
