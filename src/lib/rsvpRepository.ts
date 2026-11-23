@@ -15,7 +15,7 @@ import {
 } from "../types/rsvp";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { normalizeName } from "./name";
-import { readAccessSession, type AccessRole, type AccessSession } from "./access";
+import { readAccessSession, sessionDurationForRole, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import type { NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
@@ -125,24 +125,26 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
   const normalizedPassword = password.trim();
   const { lunchPassword, fullPassword } = readDemoGuestPasswords();
   const adminPassword = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || "admin";
-  const expiresAt = Date.now() + 2 * 60 * 60 * 1000;
+  const now = Date.now();
+  const guestExpiresAt = now + sessionDurationForRole("lunch");
+  const adminExpiresAt = now + sessionDurationForRole("admin");
 
   if (normalizedPassword === adminPassword) {
-    return { role: "admin" as const, expiresAt, token: `demo-admin-${expiresAt}`, inviteGroupId: null };
+    return { role: "admin" as const, expiresAt: adminExpiresAt, token: `demo-admin-${adminExpiresAt}`, inviteGroupId: null };
   }
 
   if (normalizedPassword === fullPassword) {
-    return { role: "full" as const, expiresAt, token: `demo-full-${expiresAt}`, inviteGroupId: null };
+    return { role: "full" as const, expiresAt: guestExpiresAt, token: `demo-full-${guestExpiresAt}`, inviteGroupId: null };
   }
 
   if (normalizedPassword === lunchPassword) {
-    return { role: "lunch" as const, expiresAt, token: `demo-lunch-${expiresAt}`, inviteGroupId: null };
+    return { role: "lunch" as const, expiresAt: guestExpiresAt, token: `demo-lunch-${guestExpiresAt}`, inviteGroupId: null };
   }
 
   const invite = readDemoInviteGroups().find((row) => row.invitePassword === normalizedPassword);
   if (invite) {
     const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited) ? "full" : "lunch";
-    return { role, expiresAt, token: `demo-${role}-${invite.id}-${expiresAt}`, inviteGroupId: invite.id };
+    return { role, expiresAt: guestExpiresAt, token: `demo-${role}-${invite.id}-${guestExpiresAt}`, inviteGroupId: invite.id };
   }
 
   return null;

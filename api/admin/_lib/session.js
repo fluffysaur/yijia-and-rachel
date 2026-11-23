@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const sessionDurationMs = 2 * 60 * 60 * 1000;
+const guestSessionDurationMs = 7 * 24 * 60 * 60 * 1000;
+const adminSessionDurationMs = 8 * 60 * 60 * 1000;
 
 function secret() {
   return [
@@ -25,7 +26,7 @@ function sign(payload) {
 }
 
 export function createSessionToken(role, inviteGroupId = null) {
-  const expiresAt = Date.now() + sessionDurationMs;
+  const expiresAt = Date.now() + (role === "admin" ? adminSessionDurationMs : guestSessionDurationMs);
   const payload = base64UrlEncode(JSON.stringify({ role, expiresAt, inviteGroupId }));
   return {
     role,

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  accessSessionStorageKey,
   clearAccessSession,
   readAccessSession,
   saveAccessSession,
@@ -54,6 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => window.clearTimeout(timeoutId);
   }, [session]);
+
+  // Keep tabs in sync: sign-in or sign-out in one tab is reflected in the others.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== accessSessionStorageKey) return;
+      setSession(readAccessSession());
+    };
+
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const signIn = useCallback(async (password: string) => {
     let nextSession: AccessSession;

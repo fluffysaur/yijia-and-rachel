@@ -12,6 +12,18 @@ export type AccessSession = {
 
 export const accessSessionStorageKey = "wedding-access-session";
 
+// Keep in sync with api/admin/_lib/session.js (fixed expiry from login, no sliding renewal).
+export const guestSessionDurationMs = 7 * 24 * 60 * 60 * 1000;
+export const adminSessionDurationMs = 8 * 60 * 60 * 1000;
+
+export function sessionDurationForRole(role: AccessRole) {
+  return role === "admin" ? adminSessionDurationMs : guestSessionDurationMs;
+}
+
+function defaultStorage(): Storage {
+  return localStorage;
+}
+
 export function isAccessRole(value: unknown): value is AccessRole {
   return value === "lunch" || value === "full" || value === "admin";
 }
@@ -20,7 +32,7 @@ export function isSessionActive(session: AccessSession | null, now = Date.now())
   return Boolean(session && session.expiresAt > now);
 }
 
-export function readAccessSession(storage: Storage = sessionStorage): AccessSession | null {
+export function readAccessSession(storage: Storage = defaultStorage()): AccessSession | null {
   const stored = storage.getItem(accessSessionStorageKey);
   if (!stored) return null;
 
@@ -42,11 +54,11 @@ export function readAccessSession(storage: Storage = sessionStorage): AccessSess
   }
 }
 
-export function saveAccessSession(session: AccessSession, storage: Storage = sessionStorage) {
+export function saveAccessSession(session: AccessSession, storage: Storage = defaultStorage()) {
   storage.setItem(accessSessionStorageKey, JSON.stringify(session));
 }
 
-export function clearAccessSession(storage: Storage = sessionStorage) {
+export function clearAccessSession(storage: Storage = defaultStorage()) {
   storage.removeItem(accessSessionStorageKey);
 }
 
