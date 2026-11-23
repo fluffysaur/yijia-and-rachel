@@ -1,5 +1,5 @@
 // Pure helpers for syncing the Notion Guest List into invite_groups / invite_guests.
-// Notion owns: who is invited, their invite group, church/dinner invites, and +1/kid slots.
+// Notion owns: who is invited, their invite group, church/dinner invites, +1/kid slots and table.
 // The website owns: passwords, messages, RSVP answers, and check-ins.
 import { mapInviteGuest, normalizeName } from "./supabase.js";
 
@@ -19,6 +19,15 @@ function count(property) {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
+function selectName(property) {
+  return property?.select?.name?.trim() || null;
+}
+
+/** The Notion page id behind a guest's notion_page_id (slots are stored as `<page>:<slot>:<n>`). */
+export function notionHostPageId(notionPageId) {
+  return notionPageId ? String(notionPageId).split(":")[0] : null;
+}
+
 export function parseNotionPage(page) {
   const props = page.properties ?? {};
   return {
@@ -31,6 +40,7 @@ export function parseNotionPage(page) {
     dinnerPlusOnes: count(props["Dinner +1s"]),
     churchKids: count(props["Church Kids"]),
     dinnerKids: count(props["Dinner Kids"]),
+    tableName: selectName(props.Table),
   };
 }
 
@@ -43,6 +53,7 @@ function buildSlots(row, slotType, churchCount, dinnerCount) {
     isPlusOne: true,
     churchInvited: row.church && index < churchCount,
     dinnerInvited: row.dinner && index < dinnerCount,
+    tableName: row.tableName,
   }));
 }
 
@@ -105,6 +116,7 @@ export function buildPlannedGroups(rows) {
       isPlusOne: false,
       churchInvited: row.church,
       dinnerInvited: row.dinner,
+      tableName: row.tableName,
     });
     group.slots.push(
       ...buildSlots(row, "plus_one", row.churchPlusOnes, row.dinnerPlusOnes),
@@ -136,6 +148,9 @@ function describeGuestChanges(current, next) {
     changes.push(next.dinnerInvited ? "dinner invited" : "dinner uninvited");
   }
   if (current.slotType !== next.slotType) changes.push(`now a ${next.slotType.replace("_", " ")} slot`);
+  if ((current.tableName ?? null) !== next.tableName) {
+    changes.push(next.tableName ? `table "${current.tableName ?? "none"}" → "${next.tableName}"` : "table cleared");
+  }
   return changes;
 }
 
@@ -148,6 +163,7 @@ function guestFields(planned) {
     churchInvited: planned.churchInvited,
     dinnerInvited: planned.dinnerInvited,
     sortOrder: planned.sortOrder,
+    tableName: planned.tableName ?? null,
   };
 }
 
@@ -159,14 +175,17 @@ function fieldsDiffer(current, fields) {
     current.notionPageId !== fields.notionPageId ||
     current.churchInvited !== fields.churchInvited ||
     current.dinnerInvited !== fields.dinnerInvited ||
-    current.sortOrder !== fields.sortOrder
+    current.sortOrder !== fields.sortOrder ||
+    (current.tableName ?? null) !== fields.tableName
   );
 }
 
 /**
  * Compare the planned groups with what the website has.
  * `existing`: [{ id, groupName, notionGroupKey, hasRsvp, guests: [{ id, name, isPlusOne, slotType,
- *   notionPageId, churchInvited, dinnerInvited, sortOrder }] }]
+ *   notionPageId, churchInvited, dinnerInvited, sortOrder, tableName, notionSyncPending }] }]
+ * A table edited on the website and not yet written to Notion (host row still pending) is kept,
+ * so the pending retry after the sync pushes it instead of the pull undoing it.
  */
 export function diffNotionSync(plannedResult, existing) {
   const { groups: planned, warnings, stats } = plannedResult;
@@ -194,6 +213,7 @@ export function diffNotionSync(plannedResult, existing) {
       if (guest.notionPageId) guestByNotionKey.set(guest.notionPageId, guest);
     }
   }
+  const tableEditPending = (notionKey) => Boolean(guestByNotionKey.get(notionHostPageId(notionKey))?.notionSyncPending);
 
   const findGroup = (plannedGroup) => {
     const free = existing.filter((group) => !claimedGroups.has(group.id));
@@ -267,6 +287,7 @@ export function diffNotionSync(plannedResult, existing) {
       }
 
       claimedGuests.add(current.id);
+      if (tableEditPending(plannedGuest.key)) fields.tableName = current.tableName ?? null;
       const sourceGroup = groupOfGuest.get(current.id);
       const moved = sourceGroup.id !== groupRef;
       const changes = describeGuestChanges(current, fields);

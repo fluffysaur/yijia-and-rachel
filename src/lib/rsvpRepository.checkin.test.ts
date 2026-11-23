@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createAdminInviteGroup,
   getActiveCheckInEvent,
+  listAdminInvites,
   getGuestCheckInState,
   setActiveCheckInEvent,
+  setAdminGuestTable,
   submitGuestCheckIn,
   submitGuestRsvp,
 } from "./rsvpRepository";
@@ -139,5 +141,31 @@ describe("Check-in repository functions", () => {
 
     state = await getGuestCheckInState({ inviteGroupId: group.id });
     expect(state.checkedInGuestIds).toEqual([eve.id]);
+  });
+
+  it("reassigns a demo guest's dinner table, normalizing blanks and commas", async () => {
+    const group = await createAdminInviteGroup({
+      groupName: "Wong Family",
+      invitePassword: "wong-pass-321",
+      guests: [
+        { name: "Gary Wong", churchInvited: true, dinnerInvited: true },
+        { name: "Hana Wong", churchInvited: true, dinnerInvited: true },
+      ],
+      notes: "",
+    });
+    const [gary, hana] = group.guests;
+    const tableOf = async (guestId: string) =>
+      (await listAdminInvites()).flatMap((row) => row.guests).find((guest) => guest.id === guestId)?.tableName;
+
+    expect(await setAdminGuestTable(gary.id, " Table 6, near stage ")).toEqual({
+      tableName: "Table 6 near stage",
+      guestIds: [gary.id],
+      notionPending: false,
+    });
+    expect(await tableOf(gary.id)).toBe("Table 6 near stage");
+    expect(await tableOf(hana.id)).toBeNull();
+
+    await setAdminGuestTable(gary.id, "   ");
+    expect(await tableOf(gary.id)).toBeNull();
   });
 });

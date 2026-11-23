@@ -48,6 +48,7 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     churchCheckedIn: Boolean(guest.churchCheckedIn),
     dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
     notionPageId: guest.notionPageId ?? null,
+    tableName: guest.tableName ?? null,
   };
 }
 
@@ -163,6 +164,7 @@ const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGues
   remarks: row.remarks ? String(row.remarks) : "",
   churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
   dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
+  tableName: row.table_name ?? row.tableName ? String(row.table_name ?? row.tableName) : null,
 });
 
 const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
@@ -606,6 +608,48 @@ export async function setAdminCheckIn(
   await adminApiJson<{ ok: boolean }>("/api/admin/check-ins", {
     method: "PUT",
     body: JSON.stringify({ inviteGroupId, eventType, checkedInGuestIds }),
+  });
+}
+
+export type AdminGuestTableResult = { tableName: string | null; guestIds: string[]; notionPending: boolean };
+
+/** Same rules as the server: Notion select names can't contain commas, and blank clears the table. */
+function normalizeTableName(value: string | null) {
+  const name = String(value ?? "").replace(/,/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+  return name || null;
+}
+
+/** Hosts of a Notion row share a page id with their +1/kid slots (`<page>:plus_one:1`). */
+function sameNotionRow(guest: Pick<InviteGuest, "id" | "notionPageId">, target: Pick<InviteGuest, "id" | "notionPageId">) {
+  if (guest.id === target.id) return true;
+  const host = (id?: string | null) => (id ? id.split(":")[0] : null);
+  return Boolean(host(target.notionPageId)) && host(guest.notionPageId) === host(target.notionPageId);
+}
+
+/** Reassign a dinner table on the day; synced guests move with their whole Notion row. */
+export async function setAdminGuestTable(guestId: string, tableName: string | null): Promise<AdminGuestTableResult> {
+  if (!getSupabaseBrowserClient()) {
+    const next = normalizeTableName(tableName);
+    const invites = readDemoInviteGroups();
+    const target = invites.flatMap((invite) => invite.guests).find((guest) => guest.id === guestId);
+    if (!target) throw new Error("Guest not found.");
+    const guestIds: string[] = [];
+    writeDemoInviteGroups(
+      invites.map((invite) => ({
+        ...invite,
+        guests: invite.guests.map((guest) => {
+          if (!sameNotionRow(guest, target)) return guest;
+          guestIds.push(guest.id);
+          return { ...guest, tableName: next };
+        }),
+      })),
+    );
+    return { tableName: next, guestIds, notionPending: false };
+  }
+
+  return adminApiJson<AdminGuestTableResult>("/api/admin/check-ins", {
+    method: "PATCH",
+    body: JSON.stringify({ guestId, tableName }),
   });
 }
 

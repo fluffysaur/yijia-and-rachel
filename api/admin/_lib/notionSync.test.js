@@ -16,6 +16,7 @@ function notionPage(id, props) {
     dinnerPlusOnes = null,
     churchKids = null,
     dinnerKids = null,
+    table = null,
   } = props;
   return {
     object: "page",
@@ -29,6 +30,7 @@ function notionPage(id, props) {
       "Dinner +1s": { type: "number", number: dinnerPlusOnes },
       "Church Kids": { type: "number", number: churchKids },
       "Dinner Kids": { type: "number", number: dinnerKids },
+      Table: { type: "select", select: table ? { name: table } : null },
     },
   };
 }
@@ -52,7 +54,13 @@ describe("parseNotionPage", () => {
       dinnerPlusOnes: 0,
       churchKids: 0,
       dinnerKids: 2,
+      tableName: null,
     });
+  });
+
+  it("reads the Table select, trimming blanks to null", () => {
+    expect(parseNotionPage(notionPage("p1", { name: "A", table: " Table 3 " })).tableName).toBe("Table 3");
+    expect(parseNotionPage(notionPage("p1", { name: "A", table: "  " })).tableName).toBeNull();
   });
 });
 
@@ -110,6 +118,13 @@ describe("buildPlannedGroups", () => {
     expect(guests.map((guest) => guest.sortOrder)).toEqual([0, 1, 2, 3, 4]);
     expect(guests[2]).toMatchObject({ name: "Plus One", isPlusOne: true });
     expect(guests[3]).toMatchObject({ name: "Child", isPlusOne: true });
+  });
+
+  it("seats +1 and kid slots at their host row's table", () => {
+    const { groups } = plan([
+      notionPage("p1", { name: "Guest A", dinner: true, dinnerPlusOnes: 1, dinnerKids: 1, table: "Table 2" }),
+    ]);
+    expect(groups[0].guests.map((guest) => guest.tableName)).toEqual(["Table 2", "Table 2", "Table 2"]);
   });
 
   it("does not invite slots to an event the host row is not invited to", () => {
@@ -222,6 +237,60 @@ describe("diffNotionSync", () => {
     expect(diff.guestUpdates).toHaveLength(1);
     expect(diff.guestUpdates[0].changes).toEqual(['name "Guest A" → "Guest A2"', "dinner invited"]);
     expect(diff.guestUpdates[0].flagged).toBe(false);
+  });
+
+  it("reports table changes and leaves matching tables alone", () => {
+    const planned = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A", table: "Table 5" }),
+      notionPage("p2", { name: "Guest B", group: "Family A", table: "Table 1" }),
+    ]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        guests: [
+          existingGuest("x1", { name: "Guest A", notionPageId: "p1", tableName: "Table 4" }),
+          existingGuest("x2", { name: "Guest B", notionPageId: "p2", tableName: "Table 1", sortOrder: 1 }),
+        ],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.guestUpdates.map((update) => [update.id, update.changes, update.fields.tableName])).toEqual([
+      ["x1", ['table "Table 4" → "Table 5"'], "Table 5"],
+    ]);
+  });
+
+  it("keeps a pending website table edit for the host row and its slots", () => {
+    const planned = plan([
+      notionPage("p1", { name: "Guest A", group: "Family A", dinner: true, dinnerPlusOnes: 1, table: "Table 1" }),
+    ]);
+    const existing = [
+      existingGroup("g1", {
+        groupName: "Family A",
+        notionGroupKey: "group:family a",
+        guests: [
+          existingGuest("x1", {
+            name: "Guest A",
+            notionPageId: "p1",
+            dinnerInvited: true,
+            tableName: "Table 9",
+            notionSyncPending: true,
+          }),
+          existingGuest("x2", {
+            name: "Plus One",
+            isPlusOne: true,
+            slotType: "plus_one",
+            notionPageId: "p1:plus_one:1",
+            churchInvited: false,
+            dinnerInvited: true,
+            sortOrder: 1,
+            tableName: "Table 9",
+          }),
+        ],
+      }),
+    ];
+    const diff = diffNotionSync(planned, existing);
+    expect(diff.guestUpdates).toEqual([]);
   });
 
   it("flags removals from groups that have an RSVP", () => {

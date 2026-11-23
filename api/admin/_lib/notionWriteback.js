@@ -86,3 +86,21 @@ export function buildNotionUpdate({ guest, hasRsvp, invited, page }) {
     }
     return update;
 }
+
+/** Notion select names can't contain commas; an empty name clears the select. */
+export function normalizeTableName(value) {
+    const name = String(value ?? "")
+        .replace(/,/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 100);
+    return name || null;
+}
+
+/** The Notion Table property to write for a website table edit, or null when Notion already matches. */
+export function buildTableUpdate(tableName, page) {
+    const next = normalizeTableName(tableName);
+    const current = page?.properties?.Table?.select?.name ?? null;
+    if (next === current) return null;
+    return { Table: { select: next ? { name: next } : null } };
+}

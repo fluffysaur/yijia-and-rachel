@@ -23,6 +23,7 @@ function makeGuest(
     remarks: "",
     churchCheckedIn: false,
     dinnerCheckedIn: false,
+    tableName: null,
     ...options,
   };
 }
@@ -33,8 +34,8 @@ export const demoInviteGroups: InviteGroup[] = [
     groupName: "Tan Family",
     notes: "Partial dinner invite, pending RSVP",
     guests: [
-      makeGuest("demo-guest-tan-1", 0, "Daniel Tan", { dinnerInvited: true }),
-      makeGuest("demo-guest-tan-2", 1, "Grace Tan", { dinnerInvited: true }),
+      makeGuest("demo-guest-tan-1", 0, "Daniel Tan", { dinnerInvited: true, tableName: "Table 2" }),
+      makeGuest("demo-guest-tan-2", 1, "Grace Tan", { dinnerInvited: true, tableName: "Table 2" }),
       makeGuest("demo-guest-tan-3", 2, "Ethan Tan"),
       makeGuest("demo-guest-tan-4", 3, "Emma Tan"),
     ],
@@ -55,17 +56,20 @@ export const demoInviteGroups: InviteGroup[] = [
     guests: [
       makeGuest("demo-guest-ong-1", 0, "Andrew Ong", {
         dinnerInvited: true,
+        tableName: "Table 3",
         churchAttending: true,
         dinnerAttending: true,
         dietaryPreference: "No beef",
       }),
       makeGuest("demo-guest-ong-2", 1, "Melissa Ong", {
         dinnerInvited: true,
+        tableName: "Table 3",
         churchAttending: true,
         dinnerAttending: true,
       }),
       makeGuest("demo-guest-ong-3", 2, "Noah Ong", {
         dinnerInvited: true,
+        tableName: "Table 3",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
@@ -73,12 +77,14 @@ export const demoInviteGroups: InviteGroup[] = [
       }),
       makeGuest("demo-guest-ong-4", 3, "Chloe Ong", {
         dinnerInvited: true,
+        tableName: "Table 3",
         churchAttending: false,
         dinnerAttending: true,
         dietaryPreference: "No shellfish",
       }),
       makeGuest("demo-guest-ong-5", 4, "Sarah Ong", {
         dinnerInvited: true,
+        tableName: "Table 3",
         churchAttending: false,
         dinnerAttending: false,
       }),
@@ -91,12 +97,14 @@ export const demoInviteGroups: InviteGroup[] = [
     guests: [
       makeGuest("demo-guest-chen-1", 0, "Robert Chen", {
         dinnerInvited: true,
+        tableName: "Table 1",
         churchAttending: true,
         dinnerAttending: true,
         dietaryPreference: "Less spicy",
       }),
       makeGuest("demo-guest-chen-2", 1, "Lily Chen", {
         dinnerInvited: true,
+        tableName: "Table 1",
         churchAttending: true,
         dinnerAttending: true,
       }),
@@ -107,8 +115,8 @@ export const demoInviteGroups: InviteGroup[] = [
     groupName: "Jasmine Teo",
     notes: "Single guest with +1 invited to both Church & Dinner, pending RSVP",
     guests: [
-      makeGuest("demo-guest-jasmine-1", 0, "Jasmine Teo", { dinnerInvited: true }),
-      makeGuest("demo-guest-jasmine-2", 1, "Plus One", { isPlusOne: true, dinnerInvited: true }),
+      makeGuest("demo-guest-jasmine-1", 0, "Jasmine Teo", { dinnerInvited: true, tableName: "Table 2" }),
+      makeGuest("demo-guest-jasmine-2", 1, "Plus One", { isPlusOne: true, dinnerInvited: true, tableName: "Table 2" }),
     ],
   },
   {
@@ -118,6 +126,7 @@ export const demoInviteGroups: InviteGroup[] = [
     guests: [
       makeGuest("demo-guest-nur-1", 0, "Nur Aisyah", {
         dinnerInvited: true,
+        tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Halal",
@@ -127,6 +136,7 @@ export const demoInviteGroups: InviteGroup[] = [
         isPlusOne: true,
         customName: "Aziz Rahman",
         dinnerInvited: true,
+        tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Halal",
@@ -141,18 +151,21 @@ export const demoInviteGroups: InviteGroup[] = [
     guests: [
       makeGuest("demo-guest-priya-1", 0, "Priya Nair", {
         dinnerInvited: true,
+        tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
       }),
       makeGuest("demo-guest-priya-2", 1, "Arjun Nair", {
         dinnerInvited: true,
+        tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
       }),
       makeGuest("demo-guest-priya-3", 2, "Meera Nair", {
         dinnerInvited: true,
+        tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
@@ -178,11 +191,13 @@ export const demoInviteGroups: InviteGroup[] = [
     guests: [
       makeGuest("demo-guest-lim-1", 0, "Ah Gong Lim", {
         dinnerInvited: true,
+        tableName: "Table 1",
         churchAttending: true,
         dietaryPreference: "Soft food preferred",
       }),
       makeGuest("demo-guest-lim-2", 1, "Ah Ma Lim", {
         dinnerInvited: true,
+        tableName: "Table 1",
         churchAttending: true,
         dietaryPreference: "No prawns",
       }),

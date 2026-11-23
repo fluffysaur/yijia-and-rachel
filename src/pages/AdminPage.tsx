@@ -32,6 +32,7 @@ import {
     listAdminInvites,
     setActiveCheckInEvent,
     setAdminCheckIn,
+    setAdminGuestTable,
     updateAdminInviteGroup,
     updateAdminInviteStatus,
     updateAdminRsvp,
@@ -338,6 +339,26 @@ export function AdminPage() {
         }
     };
 
+    const changeGuestTable = async (guestId: string, tableName: string | null) => {
+        try {
+            const result = await setAdminGuestTable(guestId, tableName);
+            const moved = new Set(result.guestIds);
+            setRows((currentRows) =>
+                currentRows.map((item) => ({
+                    ...item,
+                    guests: item.guests.map((guest) =>
+                        moved.has(guest.id) ? { ...guest, tableName: result.tableName } : guest,
+                    ),
+                })),
+            );
+            if (result.notionPending) {
+                setMessage("Table saved. Notion couldn't be updated; the next Sync from Notion will retry it.");
+            }
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to update table.");
+        }
+    };
+
     const checkInSummary = useMemo(
         () =>
             rows.reduce(
@@ -618,6 +639,7 @@ export function AdminPage() {
                                     onToggleCheckIn={(row, eventType, guestId) =>
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
+                                    onTableChange={changeGuestTable}
                                 />
                                 <AdminCheckInQrCard activeEvent={activeCheckInEvent} />
                             </div>

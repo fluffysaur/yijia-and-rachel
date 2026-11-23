@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { dietaryOptions } from "../../../src/lib/dietary";
-import { attendanceStatus, buildNotionUpdate, mergeNotes, notionDietaryOptions, parseDietary } from "./notionWriteback.js";
+import {
+    attendanceStatus,
+    buildNotionUpdate,
+    buildTableUpdate,
+    mergeNotes,
+    notionDietaryOptions,
+    parseDietary,
+} from "./notionWriteback.js";
 
 function page({ status = null, notes = "" } = {}) {
     return {
@@ -93,5 +100,27 @@ describe("buildNotionUpdate", () => {
         expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Attending Both" }) })).toBeNull();
         expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Sent" }) })).toBeNull();
         expect(buildNotionUpdate({ guest, hasRsvp: false, invited: false, page: page({ status: "Not Sent" }) })).toBeNull();
+    });
+});
+
+describe("buildTableUpdate", () => {
+    const page = (name) => ({ properties: { Table: { select: name ? { name } : null } } });
+
+    it("sets the Table select when it differs from Notion", () => {
+        expect(buildTableUpdate("Table 4", page("Table 2"))).toEqual({ Table: { select: { name: "Table 4" } } });
+        expect(buildTableUpdate("Table 4", page(null))).toEqual({ Table: { select: { name: "Table 4" } } });
+    });
+
+    it("clears the Table select for a blank table", () => {
+        expect(buildTableUpdate("  ", page("Table 2"))).toEqual({ Table: { select: null } });
+    });
+
+    it("returns null when Notion already matches", () => {
+        expect(buildTableUpdate("Table 2", page("Table 2"))).toBeNull();
+        expect(buildTableUpdate(null, page(null))).toBeNull();
+    });
+
+    it("strips commas, which Notion select names cannot contain", () => {
+        expect(buildTableUpdate("Table 1, VIP", page(null))).toEqual({ Table: { select: { name: "Table 1 VIP" } } });
     });
 });
