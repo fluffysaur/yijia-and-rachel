@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { InviteGroupsSection } from "./InviteGroupsSection";
 import type { AdminInviteRow } from "../types";
@@ -165,5 +166,70 @@ describe("InviteGroupsSection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /sync from notion/i }));
     expect(handleSync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("InviteGroupsSection pagination", () => {
+  const manyRows: AdminInviteRow[] = Array.from({ length: 120 }, (_, index) => ({
+    ...mockRows[0],
+    id: `invite-${index}`,
+    groupName: `Family ${String(index).padStart(3, "0")}`,
+    guests: [
+      {
+        ...mockRows[0].guests[0],
+        id: `guest-${index}`,
+        name: `Guest ${String(index).padStart(3, "0")}`,
+        churchCheckedIn: index < 3,
+      },
+    ],
+    rsvp: mockRows[0].rsvp ? { ...mockRows[0].rsvp, id: `rsvp-${index}`, inviteGroupId: `invite-${index}` } : null,
+  }));
+
+  const baseProps = {
+    onAddInvite: vi.fn(),
+    onSyncNotion: vi.fn(),
+    onImportCsv: vi.fn(),
+    onRefresh: vi.fn(),
+    loading: false,
+    refreshing: false,
+    onExport: vi.fn(),
+    onToggleCheckIn: vi.fn(),
+    onInviteMessage: vi.fn(),
+    onEditRsvp: vi.fn(),
+    onDeleteInvite: vi.fn(),
+  };
+
+  function Harness() {
+    const [filter, setFilter] = useState("");
+    return <InviteGroupsSection rows={manyRows} filter={filter} onFilterChange={setFilter} {...baseProps} />;
+  }
+
+  it("renders 50 master rows per page and navigates with Next", () => {
+    render(<Harness />);
+    expect(screen.getAllByRole("row")).toHaveLength(51);
+    expect(screen.getByText("Showing 1–50 of 120")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Showing 51–100 of 120")).toBeDefined();
+    expect(screen.getByText("Family 050")).toBeDefined();
+    expect(screen.queryByText("Family 000")).toBeNull();
+  });
+
+  it("keeps summary counts over all rows and resets the page on search or view change", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /church/i }));
+    expect(screen.getByText("3 of 120 checked in")).toBeDefined();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(50);
+
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("3 of 120 checked in")).toBeDefined();
+    expect(screen.getByText("Showing 51–100 of 120")).toBeDefined();
+
+    fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "Guest 0" } });
+    expect(screen.getByText("Showing 1–50 of 100")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
+    expect(screen.getByText("Showing 1–50 of 100")).toBeDefined();
   });
 });

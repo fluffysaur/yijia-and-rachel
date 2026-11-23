@@ -59,3 +59,82 @@ describe("AdminCheckInRoster table column", () => {
         expect(screen.queryByText("Andrew Ong")).not.toBeInTheDocument();
     });
 });
+
+describe("AdminCheckInRoster pagination", () => {
+    const manyRows: AdminInviteRow[] = Array.from({ length: 120 }, (_, index) => ({
+        id: `group-${index}`,
+        groupName: `Group ${index}`,
+        notes: "",
+        invitedAt: "2026-09-01T00:00:00.000Z",
+        invitePassword: "x",
+        guests: [
+            {
+                id: `guest-${index}`,
+                sortOrder: 0,
+                name: `Guest ${String(index).padStart(3, "0")}`,
+                isPlusOne: false,
+                customName: null,
+                churchInvited: true,
+                dinnerInvited: true,
+                churchAttending: true,
+                dinnerAttending: true,
+                dinnerMeal: "Standard (Chinese Banquet)",
+                dietaryPreference: "",
+                remarks: "",
+                churchCheckedIn: index < 7,
+                dinnerCheckedIn: false,
+            },
+        ],
+        rsvp: {
+            id: `rsvp-${index}`,
+            inviteGroupId: `group-${index}`,
+            responderName: "x",
+            generalNotes: "",
+            lockedForGuestEdit: false,
+            submittedAt: "2026-09-01T10:00:00.000Z",
+            updatedAt: "2026-09-01T10:00:00.000Z",
+        },
+    })) as AdminInviteRow[];
+
+    const renderMany = () =>
+        render(
+            <AdminCheckInRoster
+                rows={manyRows}
+                activeEvent="ceremony"
+                refreshing={false}
+                onRefresh={() => {}}
+                onToggleCheckIn={() => {}}
+            />,
+        );
+
+    it("renders 50 rows per page and moves with Next", () => {
+        renderMany();
+        expect(screen.getAllByRole("checkbox")).toHaveLength(50);
+        expect(screen.getByText("Showing 1–50 of 120")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+
+        fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+        expect(screen.getByText("Showing 51–100 of 120")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+        expect(screen.getByRole("checkbox", { name: "Check in Guest 050" })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Page 3" }));
+        expect(screen.getAllByRole("checkbox")).toHaveLength(20);
+        expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    });
+
+    it("resets to page 1 when the search changes", () => {
+        renderMany();
+        fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+        fireEvent.change(screen.getByPlaceholderText("Search guest or group name..."), {
+            target: { value: "Guest 0" },
+        });
+        expect(screen.getByText("Showing 1–50 of 100")).toBeInTheDocument();
+    });
+
+    it("hides page buttons but shows the range for a single page", () => {
+        renderRoster("ceremony");
+        expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+        expect(screen.getByText(/^Showing 1–\d+ of \d+$/)).toBeInTheDocument();
+    });
+});

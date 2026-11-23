@@ -2,32 +2,37 @@ import { jsonMethod, requireAdmin } from "./_lib/session.js";
 import { fetchNotionGuestPages, readNotionConfig } from "./_lib/notionClient.js";
 import { buildPlannedGroups, diffNotionSync, parseNotionPage } from "./_lib/notionSync.js";
 import { pushToNotionSafely } from "./_lib/notionPush.js";
-import { buildGroupNormalizedName, createUniqueInvitePassword, getServiceClient } from "./_lib/supabase.js";
+import { chunk, errorMessage, forEachConcurrent, selectAll } from "./_lib/paged.js";
+import { buildGroupNormalizedName, createUniqueInvitePasswords, getServiceClient } from "./_lib/supabase.js";
 
-async function loadExisting(supabase) {
-  const [
-    { data: groups, error: groupError },
-    { data: guests, error: guestError },
-    { data: responses, error: responseError },
-  ] = await Promise.all([
-    supabase.from("invite_groups").select("id,group_name,notion_group_key"),
-    supabase
-      .from("invite_guests")
-      .select("id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,sort_order,table_name,notion_sync_pending"),
-    supabase.from("rsvp_responses").select("invite_group_id"),
+/** Rows per bulk insert. */
+const INSERT_CHUNK_SIZE = 500;
+
+export async function loadExisting(supabase) {
+  // Paged: a truncated read makes the diff re-insert guests that already exist (issue #17).
+  const [groups, guests, responses] = await Promise.all([
+    selectAll(supabase, "invite_groups", "id,group_name,notion_group_key"),
+    selectAll(
+      supabase,
+      "invite_guests",
+      "id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,sort_order,table_name,notion_sync_pending",
+    ),
+    selectAll(supabase, "rsvp_responses", "id,invite_group_id"),
   ]);
-  if (groupError) throw groupError;
-  if (guestError) throw guestError;
-  if (responseError) throw responseError;
 
-  const answered = new Set((responses ?? []).map((row) => row.invite_group_id));
-  return (groups ?? []).map((group) => ({
+  const answered = new Set(responses.map((row) => row.invite_group_id));
+  const guestsByGroup = new Map();
+  for (const guest of guests) {
+    const list = guestsByGroup.get(guest.invite_group_id) ?? [];
+    list.push(guest);
+    guestsByGroup.set(guest.invite_group_id, list);
+  }
+  return groups.map((group) => ({
     id: group.id,
     groupName: group.group_name,
     notionGroupKey: group.notion_group_key,
     hasRsvp: answered.has(group.id),
-    guests: (guests ?? [])
-      .filter((guest) => guest.invite_group_id === group.id)
+    guests: (guestsByGroup.get(group.id) ?? [])
       .map((guest) => ({
         id: guest.id,
         name: guest.name,
@@ -78,52 +83,55 @@ function guestRow(fields, groupId, now) {
 }
 
 // Order matters: create groups, move/update guests out of doomed groups, delete removed
-// guests, insert new guests, then rename and delete groups. Re-running converges, so a
-// partial failure is fixed by syncing again.
-async function applyDiff(supabase, { diff, planned }) {
+// guests, insert new guests, then rename and delete groups. Each phase is batched (bulk
+// inserts, chunked deletes, bounded-concurrency updates) so large syncs fit the function
+// time limit. Re-running converges, so a partial failure is fixed by syncing again.
+export async function applyDiff(supabase, { diff, planned }) {
   const now = new Date().toISOString();
   const groupIds = new Map();
+  const plannedByKey = new Map(planned.groups.map((group) => [group.key, group]));
 
-  for (const create of diff.groupCreates) {
-    const plannedGroup = planned.groups.find((group) => group.key === create.notionGroupKey);
+  const passwords = await createUniqueInvitePasswords(supabase, diff.groupCreates.length);
+  const refByKey = new Map(diff.groupCreates.map((create) => [create.notionGroupKey, create.ref]));
+  for (const creates of chunk(diff.groupCreates, INSERT_CHUNK_SIZE)) {
+    const offset = diff.groupCreates.indexOf(creates[0]);
     const { data, error } = await supabase
       .from("invite_groups")
-      .insert({
-        group_name: create.groupName,
-        notion_group_key: create.notionGroupKey,
-        invite_password: await createUniqueInvitePassword(supabase),
-        normalized_name: buildGroupNormalizedName(create.groupName, plannedGroup?.guests ?? []),
-      })
-      .select("id")
-      .single();
+      .insert(
+        creates.map((create, index) => ({
+          group_name: create.groupName,
+          notion_group_key: create.notionGroupKey,
+          invite_password: passwords[offset + index],
+          normalized_name: buildGroupNormalizedName(
+            create.groupName,
+            plannedByKey.get(create.notionGroupKey)?.guests ?? [],
+          ),
+        })),
+      )
+      .select("id,notion_group_key");
     if (error) throw error;
-    groupIds.set(create.ref, data.id);
+    // notion_group_key is unique, so it maps returned rows back to their create refs.
+    for (const row of data ?? []) groupIds.set(refByKey.get(row.notion_group_key), row.id);
   }
   const resolve = (ref) => groupIds.get(ref) ?? ref;
 
-  for (const update of diff.guestUpdates) {
+  await forEachConcurrent(diff.guestUpdates, async (update) => {
     const { error } = await supabase
       .from("invite_guests")
       .update(guestRow(update.fields, resolve(update.groupRef), now))
       .eq("id", update.id);
     if (error) throw error;
-  }
+  });
 
-  if (diff.guestDeletes.length) {
-    const { error } = await supabase
-      .from("invite_guests")
-      .delete()
-      .in(
-        "id",
-        diff.guestDeletes.map((guest) => guest.id),
-      );
+  for (const ids of chunk(diff.guestDeletes.map((guest) => guest.id))) {
+    const { error } = await supabase.from("invite_guests").delete().in("id", ids);
     if (error) throw error;
   }
 
-  if (diff.guestInserts.length) {
+  for (const inserts of chunk(diff.guestInserts, INSERT_CHUNK_SIZE)) {
     const { error } = await supabase
       .from("invite_guests")
-      .insert(diff.guestInserts.map((guest) => guestRow(guest, resolve(guest.groupRef), now)));
+      .insert(inserts.map((guest) => guestRow(guest, resolve(guest.groupRef), now)));
     if (error) throw error;
   }
 
@@ -134,10 +142,11 @@ async function applyDiff(supabase, { diff, planned }) {
     ...diff.guestInserts.map((guest) => guest.groupRef),
     ...diff.guestDeletes.map((guest) => guest.groupId),
   ]);
-  for (const plannedGroup of planned.groups) {
+  const groupRefreshes = planned.groups.filter((plannedGroup) => {
     const groupId = diff.groupRefs[plannedGroup.key];
-    if (!groupId || groupId.startsWith("new:") || !touchedGroups.has(groupId)) continue;
-
+    return groupId && !groupId.startsWith("new:") && touchedGroups.has(groupId);
+  });
+  await forEachConcurrent(groupRefreshes, async (plannedGroup) => {
     const { error } = await supabase
       .from("invite_groups")
       .update({
@@ -146,18 +155,12 @@ async function applyDiff(supabase, { diff, planned }) {
         normalized_name: buildGroupNormalizedName(plannedGroup.groupName, plannedGroup.guests),
         updated_at: now,
       })
-      .eq("id", groupId);
+      .eq("id", diff.groupRefs[plannedGroup.key]);
     if (error) throw error;
-  }
+  });
 
-  if (diff.groupDeletes.length) {
-    const { error } = await supabase
-      .from("invite_groups")
-      .delete()
-      .in(
-        "id",
-        diff.groupDeletes.map((group) => group.id),
-      );
+  for (const ids of chunk(diff.groupDeletes.map((group) => group.id))) {
+    const { error } = await supabase.from("invite_groups").delete().in("id", ids);
     if (error) throw error;
   }
 
@@ -202,7 +205,17 @@ export default async function handler(req, res) {
       return;
     }
 
-    const applied = await applyDiff(supabase, computed);
+    let applied;
+    try {
+      applied = await applyDiff(supabase, computed);
+    } catch (error) {
+      console.error("Notion sync apply failed", error);
+      res.status(500).json({
+        error: `${errorMessage(error, "Notion sync failed.")} Some changes may already be saved; run the sync again to finish.`,
+        partial: true,
+      });
+      return;
+    }
     // Retry RSVP / sent / table write-backs that failed earlier, reusing the pages just read.
     const retry = await pushToNotionSafely(supabase, {
       pendingOnly: true,
@@ -213,6 +226,7 @@ export default async function handler(req, res) {
       applied: { ...applied, writebacksRetried: retry?.updated ?? 0, writebacksFailed: retry?.failed ?? 0 },
     });
   } catch (error) {
-    res.status(500).json({ error: error instanceof Error ? error.message : "Notion sync failed." });
+    console.error("Notion sync failed", error);
+    res.status(500).json({ error: errorMessage(error, "Notion sync failed.") });
   }
 }

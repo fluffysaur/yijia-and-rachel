@@ -102,7 +102,14 @@ export function NotionSyncModal({
             setApplied(await applyNotionSync(preview.flaggedCount));
             onApplied();
         } catch (cause) {
-            setError(cause instanceof Error ? cause.message : "Notion sync failed.");
+            const message = cause instanceof Error ? cause.message : "Notion sync failed.";
+            // The server adds the re-run hint to errors mid-apply. A timeout or crash has no JSON
+            // body (the message carries the HTTP status), so the apply may have stopped partway.
+            setError(
+                /\(HTTP \d+\)/.test(message)
+                    ? `${message} Some changes may already be saved; run the sync again to finish.`
+                    : message,
+            );
         } finally {
             setApplying(false);
         }

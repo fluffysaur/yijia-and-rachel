@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createInvitePassword } from "./invitePassword.js";
+import { selectAll } from "./paged.js";
 
 let client = null;
 
@@ -88,6 +89,21 @@ export async function createUniqueInvitePassword(supabase, requestedPassword = "
   return `${createInvitePassword()}-${Date.now().toString(36)}`;
 }
 
+/** `count` fresh passwords, distinct from each other and from every existing invite password. */
+export async function createUniqueInvitePasswords(supabase, count, generate = createInvitePassword) {
+  if (count <= 0) return [];
+  const rows = await selectAll(supabase, "invite_groups", "invite_password");
+  const taken = new Set(rows.map((row) => row.invite_password).filter(Boolean));
+  const passwords = [];
+  while (passwords.length < count) {
+    const candidate = generate();
+    if (taken.has(candidate)) continue;
+    taken.add(candidate);
+    passwords.push(candidate);
+  }
+  return passwords;
+}
+
 export function mapResponse(row) {
   return {
     id: String(row.id),
@@ -116,19 +132,11 @@ export function buildGroupNormalizedName(groupName, guests = []) {
 
 export async function listAdminInviteRows() {
   const supabase = getServiceClient();
-  const [
-    { data: inviteRows, error: inviteError },
-    { data: guestRows, error: guestError },
-    { data: responseRows, error: responseError },
-  ] = await Promise.all([
-    supabase.from("invite_groups").select("*").order("group_name", { ascending: true }),
-    supabase.from("invite_guests").select("*").order("sort_order", { ascending: true }),
-    supabase.from("rsvp_responses").select("*"),
+  const [inviteRows, guestRows, responseRows] = await Promise.all([
+    selectAll(supabase, "invite_groups", "*", (query) => query.order("group_name", { ascending: true })),
+    selectAll(supabase, "invite_guests", "*", (query) => query.order("sort_order", { ascending: true })),
+    selectAll(supabase, "rsvp_responses", "*"),
   ]);
-
-  if (inviteError) throw inviteError;
-  if (guestError) throw guestError;
-  if (responseError) throw responseError;
 
   const guestsByGroup = new Map();
   (guestRows ?? []).forEach((guest) => {
