@@ -46,6 +46,9 @@ function describeApplied(applied: NotionSyncApplied) {
         [applied.guestsAdded, "guests added"],
         [applied.guestsUpdated, "guests updated"],
         [applied.guestsRemoved, "guests removed"],
+        [applied.rsvpsRecorded, "RSVPs recorded from Notion"],
+        [applied.rsvpsCleared, "Notion RSVPs cleared"],
+        [applied.invitesMarkedSent, "invites marked sent"],
         [applied.writebacksRetried, "RSVPs written to Notion"],
     ] as const;
     const summary = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
@@ -163,8 +166,31 @@ export function NotionSyncModal({
               })),
           ]
         : [];
+    const rsvpItems: ChangeItem[] = preview
+        ? [
+              ...preview.rsvpCreates.map((rsvp) => ({
+                  key: `rsvp-create-${rsvp.groupRef}`,
+                  title: rsvp.groupName,
+                  detail: "All guests replied in Notion. Recorded as RSVPed",
+                  flagged: false,
+              })),
+              ...preview.rsvpDeletes.map((rsvp) => ({
+                  key: `rsvp-delete-${rsvp.groupId}`,
+                  title: rsvp.groupName,
+                  detail: "Notion reply withdrawn. RSVP cleared",
+                  flagged: false,
+              })),
+              ...preview.invitedUpdates.map((group) => ({
+                  key: `invited-${group.groupRef}`,
+                  title: group.groupName,
+                  detail: "Marked sent in Notion. Shown as invited",
+                  flagged: false,
+              })),
+          ]
+        : [];
     const hasChanges =
-        groupItems.length + guestItems.length + removalItems.length > 0 || Boolean(preview?.pendingWritebacks);
+        groupItems.length + guestItems.length + removalItems.length + rsvpItems.length > 0 ||
+        Boolean(preview?.pendingWritebacks);
     const needsConfirm = Boolean(preview && preview.flaggedCount > 0);
     const busy = loading || applying;
 
@@ -203,6 +229,7 @@ export function NotionSyncModal({
                             <div className="max-h-96 space-y-6 overflow-y-auto pr-1">
                                 <ChangeList heading="Invites" items={groupItems} />
                                 <ChangeList heading="Guests" items={guestItems} />
+                                <ChangeList heading="RSVPs" items={rsvpItems} />
                                 <ChangeList heading="Removals" items={removalItems} />
                             </div>
                         ) : (

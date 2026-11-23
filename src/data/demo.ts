@@ -32,9 +32,14 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-family-tan",
     groupName: "Tan Family",
-    notes: "Partial dinner invite, pending RSVP",
+    notes: "Partial dinner invite. Daniel replied by text (marked in Notion), the rest are pending",
+    invitedAt: submittedAt,
     guests: [
-      makeGuest("demo-guest-tan-1", 0, "Daniel Tan", { dinnerInvited: true, tableName: "Table 2" }),
+      makeGuest("demo-guest-tan-1", 0, "Daniel Tan", {
+        dinnerInvited: true,
+        tableName: "Table 2",
+        notionRsvpStatus: "Not Attending",
+      }),
       makeGuest("demo-guest-tan-2", 1, "Grace Tan", { dinnerInvited: true, tableName: "Table 2" }),
       makeGuest("demo-guest-tan-3", 2, "Ethan Tan"),
       makeGuest("demo-guest-tan-4", 3, "Emma Tan"),
@@ -113,10 +118,20 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-single-jasmine",
     groupName: "Jasmine Teo",
-    notes: "Single guest with +1 invited to both Church & Dinner, pending RSVP",
+    notes: "Single guest with +1 invited to both Church & Dinner, declined by text (marked in Notion)",
+    invitedAt: submittedAt,
     guests: [
-      makeGuest("demo-guest-jasmine-1", 0, "Jasmine Teo", { dinnerInvited: true, tableName: "Table 2" }),
-      makeGuest("demo-guest-jasmine-2", 1, "Plus One", { isPlusOne: true, dinnerInvited: true, tableName: "Table 2" }),
+      makeGuest("demo-guest-jasmine-1", 0, "Jasmine Teo", {
+        dinnerInvited: true,
+        tableName: "Table 2",
+        notionRsvpStatus: "Not Attending",
+      }),
+      makeGuest("demo-guest-jasmine-2", 1, "Plus One", {
+        isPlusOne: true,
+        dinnerInvited: true,
+        tableName: "Table 2",
+        notionRsvpStatus: "Not Attending",
+      }),
     ],
   },
   {
@@ -206,6 +221,16 @@ export const demoInviteGroups: InviteGroup[] = [
 ];
 
 export const demoResponses: RsvpResponse[] = [
+  {
+    id: "demo-rsvp-jasmine",
+    inviteGroupId: "demo-single-jasmine",
+    responderName: "Jasmine Teo",
+    generalNotes: "",
+    lockedForGuestEdit: false,
+    submittedAt,
+    updatedAt: submittedAt,
+    source: "notion",
+  },
   {
     id: "demo-rsvp-ong",
     inviteGroupId: "demo-ong-family",

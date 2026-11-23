@@ -48,6 +48,7 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
     notionPageId: guest.notionPageId ?? null,
     tableName: guest.tableName ?? null,
+    notionRsvpStatus: guest.notionRsvpStatus ?? null,
   };
 }
 
@@ -150,6 +151,8 @@ const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGues
   churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
   dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
   tableName: row.table_name ?? row.tableName ? String(row.table_name ?? row.tableName) : null,
+  notionRsvpStatus:
+    row.notion_rsvp_status ?? row.notionRsvpStatus ? String(row.notion_rsvp_status ?? row.notionRsvpStatus) : null,
 });
 
 const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
@@ -174,6 +177,7 @@ const mapRsvpResponse = (row: Record<string, unknown>): RsvpResponse => ({
   lockedForGuestEdit: Boolean(row.locked_for_guest_edit ?? row.lockedForGuestEdit),
   submittedAt: String(row.submitted_at ?? row.submittedAt),
   updatedAt: String(row.updated_at ?? row.updatedAt),
+  source: (row.source ?? "site") === "notion" ? "notion" : "site",
 });
 
 function getDemoResponse(inviteGroupId: string) {
@@ -856,6 +860,9 @@ const demoNotionSyncPreview: NotionSyncPreview = {
     },
   ],
   guestDeletes: [],
+  rsvpCreates: [{ groupRef: "demo-3", groupName: "Demo Cousins", responderName: "Demo Guest C" }],
+  rsvpDeletes: [],
+  invitedUpdates: [{ groupRef: "demo-3", groupName: "Demo Cousins" }],
   warnings: ['Invite groups "Demo Friends" and "Demo Frends" look alike. Check for a typo in Notion.'],
   stats: { notionRows: 6, notInvited: 1, missingName: 0 },
   flaggedCount: 1,

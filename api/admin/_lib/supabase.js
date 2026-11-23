@@ -46,6 +46,7 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
     notionPageId: row.notion_page_id ?? row.notionPageId ?? null,
     tableName: row.table_name ?? row.tableName ?? null,
+    notionRsvpStatus: row.notion_rsvp_status ?? row.notionRsvpStatus ?? null,
   };
 }
 
@@ -113,6 +114,7 @@ export function mapResponse(row) {
     lockedForGuestEdit: Boolean(row.locked_for_guest_edit ?? row.lockedForGuestEdit),
     submittedAt: String(row.submitted_at ?? row.submittedAt),
     updatedAt: String(row.updated_at ?? row.updatedAt),
+    source: (row.source ?? "site") === "notion" ? "notion" : "site",
   };
 }
 

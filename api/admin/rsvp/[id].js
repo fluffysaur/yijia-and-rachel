@@ -24,6 +24,7 @@ export default async function handler(req, res) {
           .update({
             church_attending: false,
             dinner_attending: false,
+            notion_rsvp_status: null,
             updated_at: new Date().toISOString(),
           })
           .eq("invite_group_id", existing.invite_group_id);
