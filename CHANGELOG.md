@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.3.1...v0.3.2) (2026-11-23)
+
+
+### Bug Fixes
+
+* **admin:** pull Notion RSVP replies into the site on sync ([#21](https://github.com/fluffysaur/yijia-and-rachel/issues/21)) ([862212f](https://github.com/fluffysaur/yijia-and-rachel/commit/862212f164592ec9d6bc6bef189c6223a82ca630))
+
 ## [0.3.1](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.3.0...v0.3.1) (2026-11-23)
 
 
