@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { dietaryOptions } from "../../../src/lib/dietary";
+import { attendanceStatus, buildNotionUpdate, mergeNotes, notionDietaryOptions, parseDietary } from "./notionWriteback.js";
+
+function page({ status = null, notes = "" } = {}) {
+    return {
+        properties: {
+            RSVP: { status: status ? { name: status } : null },
+            Notes: { rich_text: notes ? [{ plain_text: notes }] : [] },
+        },
+    };
+}
+
+describe("attendanceStatus", () => {
+    it.each([
+        [true, true, "Attending Both"],
+        [true, false, "Church Only"],
+        [false, true, "Dinner Only"],
+        [false, false, "Not Attending"],
+    ])("church=%s dinner=%s -> %s", (churchAttending, dinnerAttending, expected) => {
+        expect(attendanceStatus({ churchAttending, dinnerAttending })).toBe(expected);
+    });
+});
+
+describe("parseDietary", () => {
+    it("splits known options from free text, case-insensitively", () => {
+        expect(parseDietary("vegan, Halal; no shellfish")).toEqual({ chips: ["Vegan", "Halal"], other: "no shellfish" });
+    });
+
+    it("treats legacy free text as other", () => {
+        expect(parseDietary("no pork please")).toEqual({ chips: [], other: "no pork please" });
+    });
+
+    it("handles empty input and duplicates", () => {
+        expect(parseDietary("")).toEqual({ chips: [], other: "" });
+        expect(parseDietary("Vegan, vegan")).toEqual({ chips: ["Vegan"], other: "" });
+    });
+
+    it("matches the client-side option list", () => {
+        expect(notionDietaryOptions).toEqual([...dietaryOptions]);
+    });
+});
+
+describe("mergeNotes", () => {
+    it("appends the website line to existing notes", () => {
+        expect(mergeNotes("Seat near exit", "no shellfish")).toBe("Seat near exit\nWebsite dietary: no shellfish");
+    });
+
+    it("replaces a previous website line instead of stacking", () => {
+        const first = mergeNotes("Seat near exit", "no shellfish");
+        expect(mergeNotes(first, "no prawns")).toBe("Seat near exit\nWebsite dietary: no prawns");
+    });
+
+    it("removes the website line when other text is cleared", () => {
+        expect(mergeNotes("Seat near exit\nWebsite dietary: no shellfish", "")).toBe("Seat near exit");
+    });
+});
+
+describe("buildNotionUpdate", () => {
+    const guest = { churchAttending: true, dinnerAttending: false, dietaryPreference: "Vegan; no shellfish" };
+
+    it("writes status, dietary chips and notes for an RSVP", () => {
+        expect(buildNotionUpdate({ guest, hasRsvp: true, invited: true, page: page({ status: "Sent" }) })).toEqual({
+            RSVP: { status: { name: "Church Only" } },
+            "Dietary Restrictions": { multi_select: [{ name: "Vegan" }] },
+            Notes: { rich_text: [{ type: "text", text: { content: "Website dietary: no shellfish" } }] },
+        });
+    });
+
+    it("writes None and leaves notes alone when there is no dietary info", () => {
+        const update = buildNotionUpdate({
+            guest: { churchAttending: false, dinnerAttending: false, dietaryPreference: "" },
+            hasRsvp: true,
+            invited: true,
+            page: page({ notes: "Seat near exit" }),
+        });
+        expect(update).toEqual({
+            RSVP: { status: { name: "Not Attending" } },
+            "Dietary Restrictions": { multi_select: [{ name: "None" }] },
+        });
+    });
+
+    it("marks invited guests without a reply as Sent", () => {
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Not Sent" }) })).toEqual({
+            RSVP: { status: { name: "Sent" } },
+        });
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page() })).toEqual({
+            RSVP: { status: { name: "Sent" } },
+        });
+    });
+
+    it("never downgrades a recorded reply to Sent, and skips uninvited groups", () => {
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Attending Both" }) })).toBeNull();
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Sent" }) })).toBeNull();
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: false, page: page({ status: "Not Sent" }) })).toBeNull();
+    });
+});

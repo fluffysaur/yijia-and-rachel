@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "./Button";
+import { DietaryField } from "./DietaryField";
 import {
   dinnerMealOptions,
   getGuestDisplayName,
@@ -168,51 +169,41 @@ export function RsvpForm({
                       </label>
                     ) : null}
 
-                    <div className={guestDraft.dinnerAttending ? "grid gap-3 md:grid-cols-2" : ""}>
-                      {guestDraft.dinnerAttending ? (
-                        <label className="block">
-                          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                            Dinner meal
-                          </span>
-                          <span className="relative mt-2 block">
-                            <select
-                              className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
-                              value={guestDraft.dinnerMeal}
-                              onChange={(event) =>
-                                updateGuestDraft(guest.id, {
-                                  dinnerMeal: event.target.value as DinnerMealOption,
-                                })
-                              }
-                            >
-                              {dinnerMealOptions.map((option) => (
-                                <option key={option} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown
-                              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </label>
-                      ) : null}
-
+                    {guestDraft.dinnerAttending ? (
                       <label className="block">
                         <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                          Dietary preference / allergies
+                          Dinner meal
                         </span>
-                        <input
-                          className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
-                          value={guestDraft.dietaryPreference}
-                          onChange={(event) =>
-                            updateGuestDraft(guest.id, { dietaryPreference: event.target.value })
-                          }
-                          placeholder="Optional (e.g. no shellfish, nut allergy)"
-                        />
+                        <span className="relative mt-2 block">
+                          <select
+                            className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
+                            value={guestDraft.dinnerMeal}
+                            onChange={(event) =>
+                              updateGuestDraft(guest.id, {
+                                dinnerMeal: event.target.value as DinnerMealOption,
+                              })
+                            }
+                          >
+                            {dinnerMealOptions.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
+                            size={16}
+                            aria-hidden="true"
+                          />
+                        </span>
                       </label>
-                    </div>
+                    ) : null}
+
+                    <DietaryField
+                      guestId={guest.id}
+                      value={guestDraft.dietaryPreference}
+                      onChange={(dietaryPreference) => updateGuestDraft(guest.id, { dietaryPreference })}
+                    />
                   </div>
                 ) : null}
               </div>

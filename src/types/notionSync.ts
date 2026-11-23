@@ -15,6 +15,7 @@ export type NotionSyncPreview = {
     warnings: string[];
     stats: { notionRows: number; notInvited: number; missingName: number };
     flaggedCount: number;
+    pendingWritebacks: number;
 };
 
 export type NotionSyncApplied = {
@@ -24,4 +25,6 @@ export type NotionSyncApplied = {
     guestsAdded: number;
     guestsUpdated: number;
     guestsRemoved: number;
+    writebacksRetried: number;
+    writebacksFailed: number;
 };

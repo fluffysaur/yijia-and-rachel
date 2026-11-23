@@ -35,3 +35,27 @@ export async function fetchNotionGuestPages({ token, dataSourceId }, fetchImpl =
 
   return pages;
 }
+
+async function notionRequest({ token }, path, init, fetchImpl) {
+  const response = await fetchImpl(`https://api.notion.com/v1/${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Notion-Version": notionVersion,
+      "Content-Type": "application/json",
+    },
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(`Notion API error (${response.status}): ${payload?.message ?? "unknown error"}`);
+  }
+  return payload;
+}
+
+export function fetchNotionPage(config, pageId, fetchImpl = fetch) {
+  return notionRequest(config, `pages/${pageId}`, { method: "GET" }, fetchImpl);
+}
+
+export function updateNotionPage(config, pageId, properties, fetchImpl = fetch) {
+  return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ properties }) }, fetchImpl);
+}

@@ -1,6 +1,7 @@
 import { jsonMethod, requireAdmin } from "./_lib/session.js";
 import { fetchNotionGuestPages, readNotionConfig } from "./_lib/notionClient.js";
 import { buildPlannedGroups, diffNotionSync, parseNotionPage } from "./_lib/notionSync.js";
+import { pushToNotionSafely } from "./_lib/notionPush.js";
 import { buildGroupNormalizedName, createUniqueInvitePassword, getServiceClient } from "./_lib/supabase.js";
 
 async function loadExisting(supabase) {
@@ -44,7 +45,16 @@ async function computeDiff(supabase, config) {
   const pages = await fetchNotionGuestPages(config);
   const planned = buildPlannedGroups(pages.map(parseNotionPage));
   const diff = diffNotionSync(planned, await loadExisting(supabase));
-  return { diff, planned };
+  return { diff, planned, pages };
+}
+
+async function countPendingWritebacks(supabase) {
+  const { count, error } = await supabase
+    .from("invite_guests")
+    .select("id", { count: "exact", head: true })
+    .eq("notion_sync_pending", true);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 function guestRow(fields, groupId, now) {
@@ -175,7 +185,7 @@ export default async function handler(req, res) {
     const computed = await computeDiff(supabase, config);
 
     if (req.method === "GET") {
-      res.status(200).json({ preview: computed.diff });
+      res.status(200).json({ preview: { ...computed.diff, pendingWritebacks: await countPendingWritebacks(supabase) } });
       return;
     }
 
@@ -189,7 +199,15 @@ export default async function handler(req, res) {
       return;
     }
 
-    res.status(200).json({ applied: await applyDiff(supabase, computed) });
+    const applied = await applyDiff(supabase, computed);
+    // Retry RSVP / sent write-backs that failed earlier, reusing the pages just read.
+    const retry = await pushToNotionSafely(supabase, {
+      pendingOnly: true,
+      pages: new Map(computed.pages.map((page) => [String(page.id), page])),
+    });
+    res.status(200).json({
+      applied: { ...applied, writebacksRetried: retry?.updated ?? 0, writebacksFailed: retry?.failed ?? 0 },
+    });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Notion sync failed." });
   }

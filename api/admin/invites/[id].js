@@ -1,4 +1,5 @@
 import { applyNotionLocks } from "../_lib/notionSync.js";
+import { pushToNotionSafely } from "../_lib/notionPush.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
   buildGroupNormalizedName,
@@ -175,6 +176,9 @@ export default async function handler(req, res) {
       .eq("invite_group_id", req.query.id)
       .order("sort_order", { ascending: true });
     if (finalGuestsError) throw finalGuestsError;
+
+    // Admin RSVP edits (attendance, dietary) flow back to Notion; failures stay pending for the next Sync.
+    await pushToNotionSafely(supabase, { groupIds: [req.query.id] });
 
     res.status(200).json({ invite: mapInviteGroup(groupData, finalGuests ?? []) });
   } catch (error) {

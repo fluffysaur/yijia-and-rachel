@@ -46,9 +46,13 @@ function describeApplied(applied: NotionSyncApplied) {
         [applied.guestsAdded, "guests added"],
         [applied.guestsUpdated, "guests updated"],
         [applied.guestsRemoved, "guests removed"],
+        [applied.writebacksRetried, "RSVPs written to Notion"],
     ] as const;
     const summary = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
-    return summary.length ? `Synced: ${summary.join(", ")}.` : "Synced. Nothing needed to change.";
+    const result = summary.length ? `Synced: ${summary.join(", ")}.` : "Synced. Nothing needed to change.";
+    return applied.writebacksFailed
+        ? `${result} ${applied.writebacksFailed} RSVP update(s) could not reach Notion and will retry on the next sync.`
+        : result;
 }
 
 export function NotionSyncModal({
@@ -152,7 +156,8 @@ export function NotionSyncModal({
               })),
           ]
         : [];
-    const hasChanges = groupItems.length + guestItems.length + removalItems.length > 0;
+    const hasChanges =
+        groupItems.length + guestItems.length + removalItems.length > 0 || Boolean(preview?.pendingWritebacks);
     const needsConfirm = Boolean(preview && preview.flaggedCount > 0);
     const busy = loading || applying;
 
@@ -173,6 +178,9 @@ export function NotionSyncModal({
                             Read {preview.stats.notionRows} Notion rows.
                             {preview.stats.notInvited
                                 ? ` ${preview.stats.notInvited} with neither Church nor Dinner ticked were skipped.`
+                                : ""}
+                            {preview.pendingWritebacks
+                                ? ` ${preview.pendingWritebacks} RSVP update(s) are waiting to be written to Notion and will retry on sync.`
                                 : ""}
                         </p>
 
