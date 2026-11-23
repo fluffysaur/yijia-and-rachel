@@ -64,7 +64,7 @@ async function countPendingWritebacks(supabase) {
   return count ?? 0;
 }
 
-function guestRow(fields, groupId, now) {
+function guestRow(fields, groupId, now, { isInsert = false } = {}) {
   const row = {
     invite_group_id: groupId,
     sort_order: fields.sortOrder,
@@ -77,8 +77,11 @@ function guestRow(fields, groupId, now) {
     table_name: fields.tableName ?? null,
     updated_at: now,
   };
-  if (!fields.churchInvited) row.church_attending = false;
-  if (!fields.dinnerInvited) row.dinner_attending = false;
+  // Bulk inserts send every row with the union of all keys, so a key missing from some
+  // rows becomes an explicit null (not the column default) and violates not-null. Always
+  // set the attending flags on insert; on update, only clear them when not invited.
+  if (isInsert || !fields.churchInvited) row.church_attending = false;
+  if (isInsert || !fields.dinnerInvited) row.dinner_attending = false;
   return row;
 }
 
@@ -131,7 +134,7 @@ export async function applyDiff(supabase, { diff, planned }) {
   for (const inserts of chunk(diff.guestInserts, INSERT_CHUNK_SIZE)) {
     const { error } = await supabase
       .from("invite_guests")
-      .insert(inserts.map((guest) => guestRow(guest, resolve(guest.groupRef), now)));
+      .insert(inserts.map((guest) => guestRow(guest, resolve(guest.groupRef), now, { isInsert: true })));
     if (error) throw error;
   }
 
