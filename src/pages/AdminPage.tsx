@@ -663,26 +663,19 @@ function AdminSummaryCardsSkeleton() {
     return (
         <section
             id="summary"
-            className="grid gap-4 scroll-mt-24 lg:grid-cols-3"
+            className="grid gap-4 scroll-mt-24 lg:grid-cols-2"
             aria-label="Loading summary"
         >
             {Array.from({ length: 3 }).map((_, index) => (
                 <article
                     key={index}
-                    className="relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10"
+                    className={`relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8 ${index === 0 ? "lg:col-span-2" : ""}`}
                 >
-                    <div className="h-6 w-24 animate-pulse rounded-xs bg-taupe/15" />
-                    <div className="mt-4 grid grid-cols-3 gap-3">
-                        {Array.from({ length: 3 }).map((__, statIndex) => (
-                            <div
-                                key={statIndex}
-                                className="rounded-xs border border-taupe/15 bg-cream/30 p-3"
-                            >
-                                <div className="h-3 w-14 animate-pulse rounded-xs bg-taupe/15" />
-                                <div className="mt-3 h-8 w-10 animate-pulse rounded-xs bg-taupe/15" />
-                            </div>
-                        ))}
-                    </div>
+                    <div className="h-6 w-32 animate-pulse rounded-xs bg-taupe/15" />
+                    <div className="mt-6 h-3 w-20 animate-pulse rounded-xs bg-taupe/15" />
+                    <div className="mt-2 h-14 w-24 animate-pulse rounded-xs bg-taupe/15" />
+                    <div className="mt-2 h-4 w-28 animate-pulse rounded-xs bg-taupe/15" />
+                    <div className="mt-6 h-0.5 bg-taupe/15" />
                 </article>
             ))}
         </section>
@@ -693,18 +686,15 @@ function AdminMealCountsSkeleton() {
     return (
         <section
             id="meals"
-            className="relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs scroll-mt-24 before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10"
+            className="relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8 scroll-mt-24"
             aria-label="Loading meal counts"
         >
-            <div className="h-8 w-56 animate-pulse rounded-xs bg-taupe/15" />
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="h-6 w-56 animate-pulse rounded-xs bg-taupe/15" />
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
                 {Array.from({ length: 3 }).map((_, index) => (
-                    <div
-                        key={index}
-                        className="rounded-xs border border-taupe/15 bg-cream/30 p-3"
-                    >
-                        <div className="h-4 w-20 animate-pulse rounded-xs bg-taupe/15" />
-                        <div className="mt-3 h-8 w-10 animate-pulse rounded-xs bg-taupe/15" />
+                    <div key={index}>
+                        <div className="h-3 w-24 animate-pulse rounded-xs bg-taupe/15" />
+                        <div className="mt-2 h-10 w-12 animate-pulse rounded-xs bg-taupe/15" />
                     </div>
                 ))}
             </div>

@@ -99,13 +99,26 @@ export type InviteMessageTemplates = {
   saveTheDateUrl?: string | null;
 };
 
+/** Guest-level counts for one event (church or dinner). */
+export type AdminEventSummary = {
+  /** Every guest row invited to the event, including unused +1/kid slots. */
+  invited: number;
+  /** Guests with a known yes, from a group RSVP or a Notion reply. */
+  attending: number;
+  /** Named guests with a known no. Unused +1/kid slots are never counted here. */
+  declined: number;
+  /** Invited guests still to answer, plus +1/kid slots of groups that have not replied. */
+  awaiting: number;
+};
+
 export type AdminSummary = {
   totalInviteGroups: number;
-  ceremonyInvited: number;
-  ceremonyAttending: number;
-  dinnerInvited: number;
-  dinnerAttending: number;
-  pendingResponses: number;
+  /** Groups with a submitted RSVP (site or Notion). */
+  repliedGroups: number;
+  /** Replied groups where nobody attends either event. */
+  declinedGroups: number;
+  church: AdminEventSummary;
+  dinner: AdminEventSummary;
   mealCounts: Record<DinnerMealOption, number>;
 };
 
