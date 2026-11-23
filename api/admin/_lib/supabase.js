@@ -43,6 +43,7 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     churchCheckedIn: Boolean(row.church_checked_in ?? row.churchCheckedIn ?? false),
     dinnerCheckedIn: Boolean(row.dinner_checked_in ?? row.dinnerCheckedIn ?? false),
     notionPageId: row.notion_page_id ?? row.notionPageId ?? null,
+    tableName: row.table_name ?? row.tableName ?? null,
   };
 }
 

@@ -13,7 +13,7 @@ async function loadExisting(supabase) {
     supabase.from("invite_groups").select("id,group_name,notion_group_key"),
     supabase
       .from("invite_guests")
-      .select("id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,sort_order"),
+      .select("id,invite_group_id,name,is_plus_one,slot_type,notion_page_id,church_invited,dinner_invited,sort_order,table_name,notion_sync_pending"),
     supabase.from("rsvp_responses").select("invite_group_id"),
   ]);
   if (groupError) throw groupError;
@@ -37,6 +37,8 @@ async function loadExisting(supabase) {
         churchInvited: Boolean(guest.church_invited),
         dinnerInvited: Boolean(guest.dinner_invited),
         sortOrder: Number(guest.sort_order ?? 0),
+        tableName: guest.table_name ?? null,
+        notionSyncPending: Boolean(guest.notion_sync_pending),
       })),
   }));
 }
@@ -67,6 +69,7 @@ function guestRow(fields, groupId, now) {
     notion_page_id: fields.notionPageId,
     church_invited: fields.churchInvited,
     dinner_invited: fields.dinnerInvited,
+    table_name: fields.tableName ?? null,
     updated_at: now,
   };
   if (!fields.churchInvited) row.church_attending = false;
@@ -200,9 +203,10 @@ export default async function handler(req, res) {
     }
 
     const applied = await applyDiff(supabase, computed);
-    // Retry RSVP / sent write-backs that failed earlier, reusing the pages just read.
+    // Retry RSVP / sent / table write-backs that failed earlier, reusing the pages just read.
     const retry = await pushToNotionSafely(supabase, {
       pendingOnly: true,
+      includeTable: true,
       pages: new Map(computed.pages.map((page) => [String(page.id), page])),
     });
     res.status(200).json({

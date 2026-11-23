@@ -6,6 +6,62 @@ import type { AdminInviteRow } from "../types";
 
 type CheckInStatusFilter = "all" | "checked" | "not_checked";
 
+const tableCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+function TableCell({
+    guest,
+    displayName,
+    listId,
+    onSave,
+}: {
+    guest: InviteGuest;
+    displayName: string;
+    listId: string;
+    onSave?: (guestId: string, tableName: string | null) => Promise<void>;
+}) {
+    const saved = guest.tableName ?? "";
+    const [draft, setDraft] = useState(saved);
+    const [saving, setSaving] = useState(false);
+
+    if (!onSave) {
+        return saved ? <span>{saved}</span> : <span className="text-ink/40">—</span>;
+    }
+
+    const commit = async () => {
+        if (draft.trim() === saved) {
+            setDraft(saved);
+            return;
+        }
+        setSaving(true);
+        try {
+            await onSave(guest.id, draft.trim() || null);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <input
+            className="h-9 w-28 rounded-xs border border-taupe/20 bg-white px-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none disabled:opacity-60"
+            value={draft}
+            list={listId}
+            placeholder="—"
+            disabled={saving}
+            aria-label={`Table for ${displayName}`}
+            title={guest.notionPageId ? "Saved to Notion; moves everyone on this guest's Notion row" : undefined}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => void commit()}
+            onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    setDraft(saved);
+                }
+            }}
+        />
+    );
+}
+
 export function AdminCheckInRoster({
     rows,
     activeEvent,
@@ -14,6 +70,7 @@ export function AdminCheckInRoster({
     refreshing,
     onRefresh,
     onToggleCheckIn,
+    onTableChange,
 }: {
     rows: AdminInviteRow[];
     activeEvent: CheckInEventType;
@@ -22,6 +79,7 @@ export function AdminCheckInRoster({
     refreshing: boolean;
     onRefresh: () => void;
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
+    onTableChange?: (guestId: string, tableName: string | null) => Promise<void>;
 }) {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<CheckInStatusFilter>("all");
@@ -63,6 +121,14 @@ export function AdminCheckInRoster({
         });
     }, [rows, activeEvent]);
 
+    const tableOptions = useMemo(
+        () =>
+            [...new Set(rows.flatMap((row) => row.guests.map((guest) => guest.tableName ?? "")).filter(Boolean))].sort(
+                tableCollator.compare,
+            ),
+        [rows],
+    );
+
     const checkedInCount = useMemo(
         () => allAttendees.filter((item) => item.checked).length,
         [allAttendees],
@@ -75,12 +141,18 @@ export function AdminCheckInRoster({
             if (statusFilter === "not_checked" && item.checked) return false;
             if (!query) return true;
 
-            return [item.displayName, item.row.groupName, item.guest.dietaryPreference, item.guest.dinnerMeal]
+            return [
+                item.displayName,
+                item.row.groupName,
+                item.guest.dietaryPreference,
+                item.guest.dinnerMeal,
+                activeEvent === "dinner" ? item.guest.tableName : "",
+            ]
                 .join(" ")
                 .toLowerCase()
                 .includes(query);
         });
-    }, [allAttendees, search, statusFilter]);
+    }, [allAttendees, search, statusFilter, activeEvent]);
 
     return (
         <section
@@ -171,7 +243,7 @@ export function AdminCheckInRoster({
                     className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search guest or group name..."
+                    placeholder={activeEvent === "dinner" ? "Search guest, group or table..." : "Search guest or group name..."}
                 />
                 <div className="inline-flex rounded-xs border border-taupe/20 bg-taupe/10 p-1">
                     {(
@@ -213,6 +285,11 @@ export function AdminCheckInRoster({
                             <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
                                 Guest
                             </th>
+                            {activeEvent === "dinner" ? (
+                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                    Table
+                                </th>
+                            ) : null}
                             <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
                                 Group
                             </th>
@@ -276,6 +353,17 @@ export function AdminCheckInRoster({
                                                 ) : null}
                                             </span>
                                         </td>
+                                        {activeEvent === "dinner" ? (
+                                            <td className="py-2 pr-4 text-ink/80">
+                                                <TableCell
+                                                    key={guest.tableName ?? ""}
+                                                    guest={guest}
+                                                    displayName={displayName}
+                                                    listId="check-in-table-options"
+                                                    onSave={onTableChange}
+                                                />
+                                            </td>
+                                        ) : null}
                                         <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
                                         {activeEvent === "dinner" ? (
                                             <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
@@ -289,7 +377,7 @@ export function AdminCheckInRoster({
                         ) : (
                             <tr>
                                 <td
-                                    colSpan={activeEvent === "dinner" ? 5 : 4}
+                                    colSpan={activeEvent === "dinner" ? 6 : 4}
                                     className="py-8 text-center text-ink/60"
                                 >
                                     No matching attendees for this check-in view.
@@ -298,6 +386,11 @@ export function AdminCheckInRoster({
                         )}
                     </tbody>
                 </table>
+                <datalist id="check-in-table-options">
+                    {tableOptions.map((name) => (
+                        <option key={name} value={name} />
+                    ))}
+                </datalist>
             </div>
         </section>
     );

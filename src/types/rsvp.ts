@@ -23,6 +23,8 @@ export type InviteGuest = {
   dinnerCheckedIn: boolean;
   /** Set when the guest is synced from the Notion Guest List. */
   notionPageId?: string | null;
+  /** Dinner table, from the Notion Table select; editable at dinner check-in. */
+  tableName?: string | null;
 };
 
 export function getGuestDisplayName(

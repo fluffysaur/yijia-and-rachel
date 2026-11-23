@@ -28,8 +28,14 @@ function fakeSupabase(tables) {
     };
 }
 
-function notionPage(status) {
-    return { properties: { RSVP: { status: status ? { name: status } : null }, Notes: { rich_text: [] } } };
+function notionPage(status, table = null) {
+    return {
+        properties: {
+            RSVP: { status: status ? { name: status } : null },
+            Notes: { rich_text: [] },
+            Table: { select: table ? { name: table } : null },
+        },
+    };
 }
 
 function seed() {
@@ -42,6 +48,7 @@ function seed() {
                 church_attending: true,
                 dinner_attending: true,
                 dietary_preference: "Halal",
+                table_name: "Table 7",
                 notion_sync_pending: false,
             },
             {
@@ -56,7 +63,7 @@ function seed() {
             {
                 id: "slot",
                 invite_group_id: "answered",
-                notion_page_id: null,
+                notion_page_id: "page-1:plus_one:1",
                 church_attending: true,
                 dinner_attending: false,
                 dietary_preference: "",
@@ -108,7 +115,25 @@ describe("pushToNotion", () => {
         expect(writes["page-1"]["Dietary Restrictions"].multi_select).toEqual([{ name: "Halal" }]);
         expect(writes["page-2"].RSVP.status.name).toBe("Not Attending");
         expect(writes["page-3"]).toEqual({ RSVP: { status: { name: "Sent" } } });
+        expect(writes["page-1"].Table).toBeUndefined();
+        expect(Object.keys(writes)).not.toContain("page-1:plus_one:1");
         expect(supabase.tables.invite_guests.every((guest) => !guest.notion_sync_pending)).toBe(true);
+    });
+
+    it("writes the table only when asked, for just the given guests", async () => {
+        const supabase = seed();
+        const writes = {};
+        const fetchImpl = vi.fn(async (url, init) => {
+            const pageId = url.split("/").pop();
+            if (init.method === "PATCH") writes[pageId] = JSON.parse(init.body).properties;
+            return { ok: true, json: async () => notionPage("Attending Both", "Table 2") };
+        });
+
+        const result = await pushToNotion(supabase, { guestIds: ["g1"], includeTable: true, fetchImpl });
+
+        expect(result.updated).toBe(1);
+        expect(Object.keys(writes)).toEqual(["page-1"]);
+        expect(writes["page-1"].Table).toEqual({ select: { name: "Table 7" } });
     });
 
     it("leaves failed rows pending and retries only those with pendingOnly", async () => {
