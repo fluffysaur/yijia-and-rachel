@@ -399,7 +399,20 @@ export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp>
     throw error;
   }
 
+  pushRsvpToNotion(draft.inviteGroupId);
   return getInviteWithRsvp(draft.inviteGroupId);
+}
+
+// Fire-and-forget: the RSVP is already saved, and the server marks failed Notion writes for retry.
+function pushRsvpToNotion(inviteGroupId: string) {
+  const session = readAccessSession();
+  if (!session?.token) return;
+  void fetch("/api/rsvp/notion-writeback", {
+    method: "POST",
+    keepalive: true,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({ inviteGroupId }),
+  }).catch(() => undefined);
 }
 
 export async function getAdminSummary(): Promise<AdminSummary> {
@@ -852,6 +865,7 @@ const demoNotionSyncPreview: NotionSyncPreview = {
   warnings: ['Invite groups "Demo Friends" and "Demo Frends" look alike. Check for a typo in Notion.'],
   stats: { notionRows: 6, notInvited: 1, missingName: 0 },
   flaggedCount: 1,
+  pendingWritebacks: 0,
 };
 
 export async function previewNotionSync(): Promise<NotionSyncPreview> {

@@ -1,3 +1,4 @@
+import { pushToNotionSafely } from "../../_lib/notionPush.js";
 import { jsonMethod, requireAdmin } from "../../_lib/session.js";
 import { getServiceClient, mapInviteGroup } from "../../_lib/supabase.js";
 
@@ -13,7 +14,8 @@ export default async function handler(req, res) {
       return;
     }
 
-    const { data, error } = await getServiceClient()
+    const supabase = getServiceClient();
+    const { data, error } = await supabase
       .from("invite_groups")
       .update({
         invited_at: invitedAt ? new Date(invitedAt).toISOString() : null,
@@ -23,6 +25,9 @@ export default async function handler(req, res) {
       .select("*")
       .single();
     if (error) throw error;
+
+    // Marking sent sets RSVP = Sent in Notion for guests who have not replied yet.
+    if (invitedAt) await pushToNotionSafely(supabase, { groupIds: [req.query.id] });
 
     res.status(200).json({ invite: mapInviteGroup(data) });
   } catch (error) {
