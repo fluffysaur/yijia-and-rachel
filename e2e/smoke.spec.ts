@@ -32,6 +32,21 @@ test.describe("Entry Gate & Navigation Smoke", () => {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     });
 
+    test("keeps a guest signed in across a new tab and a reload", async ({ page, context }) => {
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("dinner");
+        await page.getByRole("button", { name: "Enter" }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+        await page.reload();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+        const secondTab = await context.newPage();
+        await secondTab.goto("/");
+        await expect(secondTab.getByPlaceholder("Password")).toBeHidden();
+        await expect(secondTab.getByRole("heading", { level: 1 })).toBeVisible();
+    });
+
     test("signs in as admin and redirects to the admin dashboard", async ({ page }) => {
         await page.goto("/");
 

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearAccessSession,
   filterEventsForRole,
   filterInviteForRole,
   filterRsvpForRole,
   isSessionActive,
   readAccessSession,
+  saveAccessSession,
+  sessionDurationForRole,
   type AccessSession,
 } from "./access";
 import type { InviteGroup, RsvpResponse } from "../types/rsvp";
@@ -44,6 +47,23 @@ describe("access helpers", () => {
       role: "lunch",
       inviteGroupId: "invite-1",
     });
+  });
+
+  it("uses a long guest session and a shorter admin session", () => {
+    expect(sessionDurationForRole("lunch")).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(sessionDurationForRole("full")).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(sessionDurationForRole("admin")).toBe(8 * 60 * 60 * 1000);
+  });
+
+  it("persists sessions in localStorage by default", () => {
+    localStorage.clear();
+    saveAccessSession({ role: "lunch", expiresAt: Date.now() + 60_000, token: "token" });
+
+    expect(localStorage.getItem("wedding-access-session")).not.toBeNull();
+    expect(readAccessSession()).toMatchObject({ role: "lunch", token: "token" });
+
+    clearAccessSession();
+    expect(readAccessSession()).toBeNull();
   });
 
   it("hides dinner events for lunch access", () => {
