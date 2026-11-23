@@ -19,11 +19,23 @@ function notionPage(id, props) {
     dinnerKids = null,
     table = null,
     rsvp = null,
+    churchPlusOne,
+    dinnerPlusOne,
+    plusOneName,
   } = props;
+  // The new columns are added only when given, so the default page has the old (pre-migration) shape.
+  const newColumns = {
+    ...(churchPlusOne === undefined ? {} : { "Church +1": { type: "checkbox", checkbox: churchPlusOne } }),
+    ...(dinnerPlusOne === undefined ? {} : { "Dinner +1": { type: "checkbox", checkbox: dinnerPlusOne } }),
+    ...(plusOneName === undefined
+      ? {}
+      : { "Plus One Name": { type: "rich_text", rich_text: plusOneName ? [{ plain_text: plusOneName }] : [] } }),
+  };
   return {
     object: "page",
     id,
     properties: {
+      ...newColumns,
       "Guest Name": { type: "title", title: name ? [{ plain_text: name }] : [] },
       "Invite Group": { type: "rich_text", rich_text: group ? [{ plain_text: group }] : [] },
       Church: { type: "checkbox", checkbox: church },
@@ -59,6 +71,7 @@ describe("parseNotionPage", () => {
       dinnerKids: 2,
       tableName: null,
       rsvpStatus: null,
+      plusOneName: null,
     });
   });
 
@@ -520,5 +533,98 @@ describe("Notion RSVP pull", () => {
     expect(diff.guestUpdates).toEqual([]);
     expect(diff.rsvpCreates).toEqual([]);
     expect(diff.rsvpDeletes).toEqual([]);
+  });
+});
+
+describe("+1 checkboxes and Plus One Name", () => {
+  it("reads the new checkbox columns as one +1 each", () => {
+    const row = parseNotionPage(
+      notionPage("p1", { name: "A", dinner: true, churchPlusOne: true, dinnerPlusOne: false, plusOneName: " Pat  Lee " }),
+    );
+    expect(row.churchPlusOnes).toBe(1);
+    expect(row.dinnerPlusOnes).toBe(0);
+    expect(row.plusOneName).toBe("Pat Lee");
+  });
+
+  it("still reads the old numeric columns when the checkboxes are absent", () => {
+    const row = parseNotionPage(notionPage("p1", { name: "A", dinner: true, churchPlusOnes: 2, dinnerPlusOnes: 1 }));
+    expect(row.churchPlusOnes).toBe(2);
+    expect(row.dinnerPlusOnes).toBe(1);
+    expect(row.plusOneName).toBeNull();
+  });
+
+  it("keeps an old count above 1 when its checkbox was left unticked by the migration", () => {
+    const row = parseNotionPage(notionPage("p1", { name: "A", churchPlusOnes: 2, churchPlusOne: false }));
+    expect(row.churchPlusOnes).toBe(2);
+  });
+
+  it("puts the Notion name on the first +1 slot only and leaves kids unnamed", () => {
+    const { groups } = plan([
+      notionPage("p1", { name: "A", churchPlusOnes: 2, churchKids: 1, plusOneName: "Pat Lee" }),
+    ]);
+    const slots = groups[0].guests.filter((guest) => guest.isPlusOne);
+    expect(slots.map((slot) => [slot.key, slot.name, slot.customName])).toEqual([
+      ["p1:plus_one:1", "Plus One", "Pat Lee"],
+      ["p1:plus_one:2", "Plus One", null],
+      ["p1:child:1", "Child", null],
+    ]);
+  });
+
+  const linkedGroup = (slotOverrides = {}) => [
+    existingGroup("g1", {
+      groupName: "A",
+      notionGroupKey: "solo:p1",
+      guests: [
+        existingGuest("host", { name: "A", notionPageId: "p1" }),
+        existingGuest("slot", {
+          name: "Plus One",
+          isPlusOne: true,
+          slotType: "plus_one",
+          notionPageId: "p1:plus_one:1",
+          sortOrder: 1,
+          customName: null,
+          ...slotOverrides,
+        }),
+      ],
+    }),
+  ];
+
+  it("pulls a Notion name into custom_name", () => {
+    const diff = diffNotionSync(plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "Pat Lee" })]), linkedGroup());
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({ id: "slot", changes: ['+1 name "Pat Lee" from Notion'] }),
+    ]);
+    expect(diff.guestUpdates[0].fields.customName).toBe("Pat Lee");
+    expect(diff.plusOneNameWritebacks).toEqual([]);
+  });
+
+  it("does not change a +1 whose custom_name already matches Notion", () => {
+    const diff = diffNotionSync(
+      plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "Pat Lee" })]),
+      linkedGroup({ customName: "Pat Lee" }),
+    );
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.plusOneNameWritebacks).toEqual([]);
+  });
+
+  it("keeps a guest-entered name when Notion is blank and queues it for Notion", () => {
+    const diff = diffNotionSync(
+      plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "" })]),
+      linkedGroup({ customName: "Sam Tan" }),
+    );
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.plusOneNameWritebacks).toEqual(["host"]);
+  });
+
+  it("leaves an unnamed +1 unnamed so the site shows Plus One", () => {
+    const diff = diffNotionSync(plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "" })]), linkedGroup());
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.plusOneNameWritebacks).toEqual([]);
+  });
+
+  it("inserts new +1 slots with the Notion name", () => {
+    const diff = diffNotionSync(plan([notionPage("p1", { name: "A", churchPlusOne: true, plusOneName: "Pat Lee" })]), []);
+    const slot = diff.guestInserts.find((guest) => guest.slotType === "plus_one");
+    expect(slot).toEqual(expect.objectContaining({ name: "Plus One", customName: "Pat Lee" }));
   });
 });

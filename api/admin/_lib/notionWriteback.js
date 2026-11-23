@@ -104,3 +104,18 @@ export function buildTableUpdate(tableName, page) {
     if (next === current) return null;
     return { Table: { select: next ? { name: next } : null } };
 }
+
+/**
+ * The Notion "Plus One Name" to write for a +1's website name (custom_name), or null when the
+ * name is blank, Notion already has it, or the page has no such column yet (pre-migration).
+ */
+export function buildPlusOneNameUpdate(customName, page) {
+    const property = page?.properties?.["Plus One Name"];
+    if (!property) return null;
+    const next = String(customName ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, notionTextLimit);
+    if (!next || next === plainText(property).replace(/\s+/g, " ").trim()) return null;
+    return { "Plus One Name": { rich_text: [{ type: "text", text: { content: next } }] } };
+}

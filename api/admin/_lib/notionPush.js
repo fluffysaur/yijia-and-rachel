@@ -2,7 +2,7 @@
 // Rows are flagged notion_sync_pending before writing and cleared on success, so anything
 // left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
 import { fetchNotionPage, readNotionConfig, updateNotionPage } from "./notionClient.js";
-import { buildNotionUpdate, buildTableUpdate } from "./notionWriteback.js";
+import { buildNotionUpdate, buildPlusOneNameUpdate, buildTableUpdate } from "./notionWriteback.js";
 import { chunk, selectAll } from "./paged.js";
 
 const guestColumns =
@@ -15,6 +15,13 @@ async function selectIn(supabase, table, columns, column, ids, refine = (query) 
         chunk(ids).map((part) => selectAll(supabase, table, columns, (query) => refine(query.in(column, part)))),
     );
     return pages.flat();
+}
+
+/** Host Notion page id -> the website name (custom_name) of its first +1 slot. */
+async function loadPlusOneNames(supabase, guests) {
+    const slotKeys = guests.map((guest) => `${guest.notion_page_id}:plus_one:1`);
+    const slots = await selectIn(supabase, "invite_guests", "notion_page_id,custom_name", "notion_page_id", slotKeys);
+    return new Map(slots.map((slot) => [String(slot.notion_page_id).split(":")[0], slot.custom_name ?? null]));
 }
 
 async function loadTargets(supabase, { groupIds, guestIds, pendingOnly }) {
@@ -56,6 +63,8 @@ async function setPending(supabase, ids, pending) {
 
 /**
  * Write the current website state of synced guests to Notion.
+ * includePlusOneName also writes each host's +1 name (custom_name) to "Plus One Name": for RSVP
+ * and admin edits, and from the sync after it has pulled Notion's names in.
  * Pass groupIds to push specific invites, guestIds for specific guests, or pendingOnly to retry
  * earlier failures. includeTable also writes table_name: only for explicit table edits and their
  * retries, since otherwise Notion owns the table and the website copy may be stale.
@@ -64,7 +73,15 @@ async function setPending(supabase, ids, pending) {
  */
 export async function pushToNotion(
     supabase,
-    { groupIds = null, guestIds = null, pendingOnly = false, includeTable = false, pages = null, fetchImpl = fetch } = {},
+    {
+        groupIds = null,
+        guestIds = null,
+        pendingOnly = false,
+        includeTable = false,
+        includePlusOneName = false,
+        pages = null,
+        fetchImpl = fetch,
+    } = {},
 ) {
     const config = readNotionConfig();
     if (!config) return null;
@@ -72,6 +89,7 @@ export async function pushToNotion(
     const { guests, groups, answered } = await loadTargets(supabase, { groupIds, guestIds, pendingOnly });
     const result = { updated: 0, unchanged: 0, failed: 0, errors: [] };
     if (!guests.length) return result;
+    const plusOneNames = includePlusOneName ? await loadPlusOneNames(supabase, guests) : new Map();
 
     await setPending(
         supabase,
@@ -94,7 +112,11 @@ export async function pushToNotion(
                 page,
             });
             const tableUpdate = includeTable ? buildTableUpdate(guest.table_name, page) : null;
-            const update = rsvpUpdate || tableUpdate ? { ...rsvpUpdate, ...tableUpdate } : null;
+            const nameUpdate = includePlusOneName
+                ? buildPlusOneNameUpdate(plusOneNames.get(guest.notion_page_id), page)
+                : null;
+            const update =
+                rsvpUpdate || tableUpdate || nameUpdate ? { ...rsvpUpdate, ...tableUpdate, ...nameUpdate } : null;
             if (update) {
                 await updateNotionPage(config, guest.notion_page_id, update, fetchImpl);
                 result.updated += 1;

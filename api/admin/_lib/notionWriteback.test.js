@@ -3,6 +3,7 @@ import { dietaryOptions } from "../../../src/lib/dietary";
 import {
     attendanceStatus,
     buildNotionUpdate,
+    buildPlusOneNameUpdate,
     buildTableUpdate,
     mergeNotes,
     notionDietaryOptions,
@@ -122,5 +123,30 @@ describe("buildTableUpdate", () => {
 
     it("strips commas, which Notion select names cannot contain", () => {
         expect(buildTableUpdate("Table 1, VIP", page(null))).toEqual({ Table: { select: { name: "Table 1 VIP" } } });
+    });
+});
+
+describe("buildPlusOneNameUpdate", () => {
+    const namePage = (name) => ({
+        properties: { "Plus One Name": { rich_text: name ? [{ plain_text: name }] : [] } },
+    });
+
+    it("writes a guest-entered name that Notion does not have", () => {
+        expect(buildPlusOneNameUpdate(" Sam  Tan ", namePage(""))).toEqual({
+            "Plus One Name": { rich_text: [{ type: "text", text: { content: "Sam Tan" } }] },
+        });
+    });
+
+    it("overwrites a different Notion name with the newer website one", () => {
+        expect(buildPlusOneNameUpdate("Sam Tan", namePage("Pat Lee"))?.["Plus One Name"].rich_text[0].text.content).toBe(
+            "Sam Tan",
+        );
+    });
+
+    it("skips a blank website name, a matching name, and pages without the column", () => {
+        expect(buildPlusOneNameUpdate("", namePage("Pat Lee"))).toBeNull();
+        expect(buildPlusOneNameUpdate(null, namePage(""))).toBeNull();
+        expect(buildPlusOneNameUpdate("Pat Lee", namePage("Pat Lee"))).toBeNull();
+        expect(buildPlusOneNameUpdate("Pat Lee", { properties: {} })).toBeNull();
     });
 });

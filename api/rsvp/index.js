@@ -99,7 +99,7 @@ export default async function handler(req, res) {
       }
 
       // The RSVP is saved; Notion failures are logged and marked for retry, never surfaced to guests.
-      await pushToNotionSafely(supabase, { groupIds: [session.inviteGroupId] });
+      await pushToNotionSafely(supabase, { groupIds: [session.inviteGroupId], includePlusOneName: true });
     }
 
     const result = await readInviteWithRsvp(supabase, session.inviteGroupId);
