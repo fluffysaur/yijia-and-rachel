@@ -39,6 +39,10 @@ Full design invariants are in [GEMINI.md](GEMINI.md). Read it before touching UI
     - Group all hooks unconditionally at the top of the component body before any branching or early returns.
 - **Test Consumer Purity**: In mock test consumers, record context/props in `useEffect`, never mutating external test variables during render.
 
+## Supabase MCP
+
+Project `fsdpkbturqoyvrfkkvyi` is wired up as a **read-only** hosted MCP server for every agent: `.mcp.json` (Claude Code), `.vscode/mcp.json` (Copilot/VS Code), `.cursor/mcp.json` (Cursor), `.gemini/settings.json` (Gemini CLI). Antigravity reads only a user-level config (`~/.gemini/antigravity/mcp_config.json`, key `serverUrl`, same URL). Auth is browser OAuth on first use; no secrets are stored. Use it to inspect schema, logs and advisors. Schema changes still go through `supabase/migrations/`. Never read or paste real guest data into code, issues, or PRs.
+
 ## Subagents & model tiering
 
 Use the cheapest model that can do the job; set `model` explicitly and never default to inheriting the parent's tier. A fork inherits the parent model, so prefer a typed agent.
