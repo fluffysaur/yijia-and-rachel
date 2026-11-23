@@ -245,7 +245,13 @@ async function adminApiJson<T>(path: string, init: RequestInit = {}): Promise<T>
   });
   const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!response.ok) {
-    throw new Error(payload?.error || "Admin request failed.");
+    if (payload?.error) throw new Error(payload.error);
+    // A platform timeout or crash returns no JSON body; surface the status instead.
+    throw new Error(
+      response.status === 504
+        ? "The server timed out (HTTP 504)."
+        : `Admin request failed (HTTP ${response.status}).`,
+    );
   }
   if (!payload) {
     throw new Error("Admin request returned an empty response.");

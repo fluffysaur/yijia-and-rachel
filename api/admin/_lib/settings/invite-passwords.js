@@ -1,6 +1,7 @@
 // POST rotates every invite password to a fresh crypto-random one. Notion never stores
 // passwords, so nothing needs re-syncing; guests simply get the new password in their invite.
 import { createInvitePassword } from "../invitePassword.js";
+import { forEachConcurrent, selectAll } from "../paged.js";
 import { jsonMethod, requireAdmin } from "../session.js";
 import { getServiceClient } from "../supabase.js";
 
@@ -18,21 +19,19 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
-    const { data: groups, error } = await supabase.from("invite_groups").select("id");
-    if (error) throw error;
-
-    const ids = (groups ?? []).map((group) => group.id);
+    const groups = await selectAll(supabase, "invite_groups", "id");
+    const ids = groups.map((group) => group.id);
     const passwords = createDistinctPasswords(ids.length);
     const now = new Date().toISOString();
 
-    // Passwords are unique per row, so update one at a time rather than a bulk upsert.
-    for (const [index, id] of ids.entries()) {
+    // Passwords are unique per row, so update row by row (a few at a time) rather than a bulk upsert.
+    await forEachConcurrent(ids, async (id, index) => {
       const { error: updateError } = await supabase
         .from("invite_groups")
         .update({ invite_password: passwords[index], updated_at: now })
         .eq("id", id);
       if (updateError) throw updateError;
-    }
+    });
 
     res.status(200).json({ updated: ids.length });
   } catch (error) {

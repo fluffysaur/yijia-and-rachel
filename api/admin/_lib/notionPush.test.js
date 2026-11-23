@@ -8,8 +8,11 @@ function fakeSupabase(tables) {
         from(table) {
             const filters = [];
             let patch = null;
+            let window = null;
             const builder = {
                 select: () => builder,
+                order: () => builder,
+                range: (from, to) => ((window = [from, to + 1]), builder),
                 update: (values) => {
                     patch = values;
                     return builder;
@@ -18,7 +21,8 @@ function fakeSupabase(tables) {
                 in: (column, values) => (filters.push((row) => values.includes(row[column])), builder),
                 eq: (column, value) => (filters.push((row) => row[column] === value), builder),
                 then(resolve) {
-                    const rows = tables[table].filter((row) => filters.every((filter) => filter(row)));
+                    const matched = tables[table].filter((row) => filters.every((filter) => filter(row)));
+                    const rows = window ? matched.slice(...window) : matched;
                     if (patch) rows.forEach((row) => Object.assign(row, patch));
                     resolve({ data: rows, error: null });
                 },

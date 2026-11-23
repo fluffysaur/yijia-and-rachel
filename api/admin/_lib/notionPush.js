@@ -3,40 +3,52 @@
 // left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
 import { fetchNotionPage, readNotionConfig, updateNotionPage } from "./notionClient.js";
 import { buildNotionUpdate, buildTableUpdate } from "./notionWriteback.js";
+import { chunk, selectAll } from "./paged.js";
 
 const guestColumns =
     "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending";
 
+/** Paged select, split into `.in()` chunks when `ids` is given (null means no id filter). */
+async function selectIn(supabase, table, columns, column, ids, refine = (query) => query) {
+    if (!ids) return selectAll(supabase, table, columns, refine);
+    const pages = await Promise.all(
+        chunk(ids).map((part) => selectAll(supabase, table, columns, (query) => refine(query.in(column, part)))),
+    );
+    return pages.flat();
+}
+
 async function loadTargets(supabase, { groupIds, guestIds, pendingOnly }) {
-    let query = supabase.from("invite_guests").select(guestColumns).not("notion_page_id", "is", null);
-    if (groupIds) query = query.in("invite_group_id", groupIds);
-    if (guestIds) query = query.in("id", guestIds);
-    if (pendingOnly) query = query.eq("notion_sync_pending", true);
-    const { data: rows, error } = await query;
-    if (error) throw error;
+    const refine = (query) => {
+        let next = query.not("notion_page_id", "is", null);
+        if (groupIds && guestIds) next = next.in("id", guestIds);
+        if (pendingOnly) next = next.eq("notion_sync_pending", true);
+        return next;
+    };
+    const rows = groupIds
+        ? await selectIn(supabase, "invite_guests", guestColumns, "invite_group_id", groupIds, refine)
+        : await selectIn(supabase, "invite_guests", guestColumns, "id", guestIds, refine);
     // +1 / kid slots ("<page>:plus_one:1") have no Notion page of their own.
-    const guests = (rows ?? []).filter((guest) => !String(guest.notion_page_id).includes(":"));
-    if (!guests?.length) return { guests: [], groups: new Map(), answered: new Set() };
+    const guests = rows.filter((guest) => !String(guest.notion_page_id).includes(":"));
+    if (!guests.length) return { guests: [], groups: new Map(), answered: new Set() };
 
     const ids = [...new Set(guests.map((guest) => guest.invite_group_id))];
-    const [{ data: groups, error: groupError }, { data: responses, error: responseError }] = await Promise.all([
-        supabase.from("invite_groups").select("id,invited_at").in("id", ids),
-        supabase.from("rsvp_responses").select("invite_group_id").in("invite_group_id", ids),
+    const [groups, responses] = await Promise.all([
+        selectIn(supabase, "invite_groups", "id,invited_at", "id", ids),
+        selectIn(supabase, "rsvp_responses", "id,invite_group_id", "invite_group_id", ids),
     ]);
-    if (groupError) throw groupError;
-    if (responseError) throw responseError;
 
     return {
         guests,
-        groups: new Map((groups ?? []).map((group) => [group.id, group])),
-        answered: new Set((responses ?? []).map((row) => row.invite_group_id)),
+        groups: new Map(groups.map((group) => [group.id, group])),
+        answered: new Set(responses.map((row) => row.invite_group_id)),
     };
 }
 
 async function setPending(supabase, ids, pending) {
-    if (!ids.length) return;
-    const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: pending }).in("id", ids);
-    if (error) throw error;
+    for (const part of chunk(ids)) {
+        const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: pending }).in("id", part);
+        if (error) throw error;
+    }
 }
 
 /**
