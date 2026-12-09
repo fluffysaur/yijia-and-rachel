@@ -11,3 +11,7 @@ test-results
 .env*
 .worktrees
 *.tsbuildinfo
+.agent-dna/
+.agents/skills/
+.claude/skills/
+.claude/CLAUDE.md
