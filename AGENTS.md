@@ -12,6 +12,10 @@ Read the linked file before working in its area. Rules below are the always-on c
 
 Full git, PR, migration, screenshot, and backlog rules: [docs/agent-workflow.md](docs/agent-workflow.md).
 
+## Agent skills
+
+Workflow skills (`pickup-issue`, `raise-issue`, `explore-ui`, `app-audit`) come from [agent-dna](https://github.com/fluffysaur/agent-dna), installed per machine by its `install.sh` (`--cloud` in cloud sessions). They take this repo's rules from this file and [docs/agent-workflow.md](docs/agent-workflow.md), so repo-specific behaviour belongs here, not in the skills.
+
 ## Design System & UI (summary)
 
 Full design invariants are in [GEMINI.md](GEMINI.md). Read it before touching UI, styles, or copy.
