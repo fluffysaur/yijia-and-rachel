@@ -202,7 +202,7 @@ export function CheckInPage() {
       <main className="section-shell flex min-h-[calc(100vh-200px)] flex-col items-center justify-center py-12">
         <div className="w-full max-w-lg">
           {!checkInState ? (
-            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
+            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8">
               <div className="text-center">
                 <span className="font-display text-xs uppercase tracking-[0.24em] text-taupe">
                   Yi Jia &amp; Rachel
@@ -267,7 +267,7 @@ export function CheckInPage() {
               </form>
             </div>
           ) : !isEditing && hasConfirmed ? (
-            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
+            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8">
               <div className="text-center">
                 <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage text-white shadow-xs">
                   <Check size={24} strokeWidth={2.5} />
@@ -298,25 +298,25 @@ export function CheckInPage() {
                   return (
                     <div
                       key={attendee.guestId}
-                      className="flex items-center justify-between px-4 py-3 text-base"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-base"
                     >
-                      <span className="flex items-center gap-2">
-                        <span className={isArrived ? "font-medium text-ink" : "text-taupe/70 line-through"}>
+                      <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className={isArrived ? "break-words font-medium text-ink" : "break-words text-taupe/70 line-through"}>
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
                             +1
                           </span>
                         ) : null}
                       </span>
                       {isArrived ? (
-                        <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
                           <Check size={16} strokeWidth={2.5} />
                           Arrived
                         </span>
                       ) : (
-                        <span className="text-xs uppercase tracking-[0.16em] text-taupe/60">
+                        <span className="shrink-0 text-xs uppercase tracking-[0.16em] text-taupe/60">
                           Not arrived
                         </span>
                       )}
@@ -351,18 +351,18 @@ export function CheckInPage() {
                   </Button>
                 )}
 
-                <div className="flex items-center justify-between border-t border-taupe/15 pt-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-taupe/15 pt-4 text-xs">
                   <button
                     type="button"
                     onClick={handleSignOutOtherGroup}
-                    className="cursor-pointer text-taupe transition hover:text-ink hover:underline"
+                    className="inline-flex min-h-11 cursor-pointer items-center text-taupe transition hover:text-ink hover:underline"
                   >
                     Check in another group
                   </button>
 
                   <Link
                     to="/"
-                    className="cursor-pointer text-taupe transition hover:text-ink hover:underline"
+                    className="inline-flex min-h-11 cursor-pointer items-center text-taupe transition hover:text-ink hover:underline"
                   >
                     View wedding details &rarr;
                   </Link>
@@ -370,23 +370,28 @@ export function CheckInPage() {
               </div>
             </div>
           ) : (
-            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
-              <div className="flex items-start justify-between">
-                <div>
+            <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
                   <span className="font-display text-xs uppercase tracking-[0.24em] text-taupe">
                     {checkInState.eventType === "dinner" ? "Dinner" : "Church"} Check-In
                   </span>
-                  <h1 className="mt-1 font-display text-2xl font-medium tracking-wide text-ink sm:text-3xl">
+                  <h1 className="mt-1 break-words font-display text-2xl font-medium tracking-wide text-ink sm:text-3xl">
                     {getInviteName(checkInState.inviteGroup)}
                   </h1>
                 </div>
 
                 {isEligibleForBothEvents && (
-                  <div className="flex rounded-xs border border-taupe/20 bg-white p-1">
+                  <div
+                    role="group"
+                    aria-label="Event switch"
+                    className="flex w-full shrink-0 rounded-xs border border-taupe/20 bg-white p-1 sm:w-auto"
+                  >
                     <button
                       type="button"
+                      aria-pressed={checkInState.eventType === "ceremony"}
                       onClick={() => void handleSwitchEvent("ceremony")}
-                      className={`rounded-xs px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+                      className={`inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xs px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition sm:flex-initial ${
                         checkInState.eventType === "ceremony"
                           ? "bg-sage text-white"
                           : "text-taupe hover:text-ink"
@@ -396,8 +401,9 @@ export function CheckInPage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={checkInState.eventType === "dinner"}
                       onClick={() => void handleSwitchEvent("dinner")}
-                      className={`rounded-xs px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+                      className={`inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xs px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition sm:flex-initial ${
                         checkInState.eventType === "dinner"
                           ? "bg-sage text-white"
                           : "text-taupe hover:text-ink"
@@ -413,22 +419,22 @@ export function CheckInPage() {
                 Please check the box for everyone in your party who has arrived:
               </p>
 
-              <div className="mt-4 flex items-center justify-between text-xs">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="uppercase tracking-[0.16em] text-taupe">
                   {selectedGuestIds.length} of {checkInState.attendees.length} selected
                 </span>
-                <div className="flex gap-3">
+                <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleSelectAll}
-                    className="cursor-pointer text-ink/80 underline decoration-taupe/40 underline-offset-4 hover:text-ink"
+                    className="inline-flex min-h-11 cursor-pointer items-center px-2 text-ink/80 underline decoration-taupe/40 underline-offset-4 hover:text-ink"
                   >
                     Select all
                   </button>
                   <button
                     type="button"
                     onClick={handleClearAll}
-                    className="cursor-pointer text-taupe underline decoration-taupe/40 underline-offset-4 hover:text-ink"
+                    className="inline-flex min-h-11 cursor-pointer items-center px-2 text-taupe underline decoration-taupe/40 underline-offset-4 hover:text-ink"
                   >
                     Clear all
                   </button>
@@ -445,13 +451,13 @@ export function CheckInPage() {
                       role="checkbox"
                       aria-checked={isChecked}
                       onClick={() => handleToggleAttendee(attendee.guestId)}
-                      className={`flex w-full cursor-pointer items-center justify-between rounded-xs border p-4 text-left transition ${
+                      className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xs border p-4 text-left transition ${
                         isChecked
                           ? "border-sage/60 bg-white shadow-xs"
                           : "border-taupe/20 bg-white/70 hover:border-taupe/40 hover:bg-white"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <span
                           className={`flex size-6 shrink-0 items-center justify-center rounded-xs border transition ${
                             isChecked
@@ -461,18 +467,18 @@ export function CheckInPage() {
                         >
                           {isChecked ? <Check size={16} strokeWidth={2.5} /> : null}
                         </span>
-                        <span className="text-base font-medium text-ink">
+                        <span className="min-w-0 break-words text-base font-medium text-ink">
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
                             +1
                           </span>
                         ) : null}
                       </div>
 
                       {isChecked && (
-                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
                           Arrived
                         </span>
                       )}
@@ -523,7 +529,7 @@ export function CheckInPage() {
                   <button
                     type="button"
                     onClick={handleSignOutOtherGroup}
-                    className="cursor-pointer text-taupe transition hover:text-ink hover:underline"
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center px-3 text-taupe transition hover:text-ink hover:underline"
                   >
                     Check in another group
                   </button>
