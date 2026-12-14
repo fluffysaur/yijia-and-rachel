@@ -52,7 +52,7 @@ describe("AdminCheckInRoster table column", () => {
 
     it("finds guests by table at dinner", () => {
         renderRoster("dinner");
-        fireEvent.change(screen.getByPlaceholderText("Search guest, group or table..."), {
+        fireEvent.change(screen.getByPlaceholderText("Search guest, invite or table..."), {
             target: { value: "table 4" },
         });
         expect(screen.getByText("Priya Nair")).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe("AdminCheckInRoster pagination", () => {
     it("resets to page 1 when the search changes", () => {
         renderMany();
         fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-        fireEvent.change(screen.getByPlaceholderText("Search guest or group name..."), {
+        fireEvent.change(screen.getByPlaceholderText("Search guest or invite name..."), {
             target: { value: "Guest 0" },
         });
         expect(screen.getByText("Showing 1–50 of 100")).toBeInTheDocument();

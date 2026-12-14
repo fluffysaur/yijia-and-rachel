@@ -2,7 +2,7 @@ import type { DinnerMealOption, InviteGroup, RsvpResponse } from "../../types/rs
 
 export type AdminInviteRow = InviteGroup & { rsvp: RsvpResponse | null };
 
-export type NewInviteGuestRow = {
+export type EditableGuestRow = {
     id: string;
     fullName: string;
     isPlusOne: boolean;
@@ -16,17 +16,9 @@ export type NewInviteGuestRow = {
     remarks: string;
     churchCheckedIn: boolean;
     dinnerCheckedIn: boolean;
-    notionPageId?: string | null;
-};
-
-export type NewInviteFormState = {
-    groupName: string;
-    invitePassword: string;
-    guests: NewInviteGuestRow[];
-    notes: string;
 };
 
 export type AdminRsvpEditState = AdminInviteRow & {
     rsvpStatus: "submitted" | "pending";
-    editGuests: NewInviteGuestRow[];
+    editGuests: EditableGuestRow[];
 };

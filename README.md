@@ -19,7 +19,7 @@ npm run dev
 
 Copy `.env.example` to `.env.local` when you want to configure real credentials.
 
-Vite development uses demo mode by default. Demo mode loads sample invite groups from `src/data/demo.ts` and stores RSVP/admin changes in `localStorage`, so the app works without Supabase.
+Vite development uses demo mode by default. Demo mode loads sample invites from `src/data/demo.ts` and stores RSVP/admin changes in `localStorage`, so the app works without Supabase.
 
 Demo passwords:
 
@@ -55,7 +55,7 @@ supabase/migrations/0001_initial.sql
 
 It creates the current schema in one file:
 
-- invite groups with per-invite passwords and invite-sent timestamps
+- invites (a main guest plus their +1 and kids) with per-invite passwords and invite-sent timestamps
 - RSVP responses, ceremony attendees, dinner attendees, check-ins, and audit logs
 - site settings for guest passwords, RSVP deadline, and invite message templates
 - public RPC helpers for invite search, RSVP reads, RSVP settings, and guest RSVP submission

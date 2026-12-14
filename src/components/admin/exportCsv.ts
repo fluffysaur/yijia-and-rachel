@@ -1,9 +1,9 @@
-import { getGuestDisplayName } from "../../types/rsvp";
+import { getGuestDisplayName, getInviteName } from "../../types/rsvp";
 import type { AdminInviteRow } from "./types";
 
 export function exportCsv(rows: AdminInviteRow[]) {
     const headers = [
-        "group_name",
+        "invite_name",
         "invite_password",
         "invited_at",
         "ceremony_invited",
@@ -31,7 +31,7 @@ export function exportCsv(rows: AdminInviteRow[]) {
             : "";
 
         return [
-            row.groupName,
+            getInviteName(row),
             row.invitePassword ?? "",
             row.invitedAt ?? "",
             ceremonyInvited,

@@ -34,6 +34,7 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     sortOrder: Number(row.sort_order ?? row.sortOrder ?? fallbackSortOrder),
     name: String(row.name ?? ""),
     isPlusOne: Boolean(row.is_plus_one ?? row.isPlusOne),
+    slotType: row.slot_type ?? row.slotType ?? ((row.is_plus_one ?? row.isPlusOne) ? "plus_one" : "guest"),
     customName: row.custom_name ?? row.customName ? String(row.custom_name ?? row.customName) : null,
     churchInvited: Boolean(row.church_invited ?? row.churchInvited ?? true),
     dinnerInvited: Boolean(row.dinner_invited ?? row.dinnerInvited ?? false),
@@ -70,24 +71,6 @@ export function mapInviteGroup(row, guestRows = null) {
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
     notionGroupKey: row.notion_group_key ?? row.notionGroupKey ?? null,
   };
-}
-
-export async function createUniqueInvitePassword(supabase, requestedPassword = "") {
-  const trimmed = String(requestedPassword || "").trim();
-  if (trimmed) return trimmed;
-
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const candidate = createInvitePassword();
-    const { data, error } = await supabase
-      .from("invite_groups")
-      .select("id")
-      .eq("invite_password", candidate)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) return candidate;
-  }
-
-  return `${createInvitePassword()}-${Date.now().toString(36)}`;
 }
 
 /** `count` fresh passwords, distinct from each other and from every existing invite password. */
@@ -189,7 +172,7 @@ export async function readRsvpSettings() {
 
 export const defaultInviteMessageTemplates = {
   lunchTemplate: [
-    "Dear {groupName}, you are invited to our wedding ceremony and lunch!",
+    "Dear {inviteName}, you are invited to our wedding ceremony and lunch!",
     "",
     "{lunchDetails}",
     "",
@@ -201,7 +184,7 @@ export const defaultInviteMessageTemplates = {
     "Please reply here if you have any questions.",
   ].join("\n"),
   dinnerTemplate: [
-    "Dear {groupName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
+    "Dear {inviteName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
     "",
     "{eventDetails}",
     "",
@@ -213,7 +196,7 @@ export const defaultInviteMessageTemplates = {
     "Please reply here if you have any questions.",
   ].join("\n"),
   saveTheDateTemplate: [
-    "Dear {groupName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
+    "Dear {inviteName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
     "",
     "Save the date link:",
     "{saveTheDateUrl}",

@@ -28,35 +28,43 @@ function makeGuest(
   };
 }
 
+// Slots on the main guest's invite, as the Notion sync creates them.
+const plusOne = { isPlusOne: true, slotType: "plus_one" } as const;
+const child = { isPlusOne: true, slotType: "child" } as const;
+
 export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-family-tan",
-    groupName: "Tan Family",
-    notes: "Partial dinner invite. Daniel replied by text (marked in Notion), the rest are pending",
+    groupName: "Daniel Tan",
+    notes: "Named +1 and two kids, church only for the kids. Invited, no reply yet",
     invitedAt: submittedAt,
     guests: [
       makeGuest("demo-guest-tan-1", 0, "Daniel Tan", {
         dinnerInvited: true,
         tableName: "Table 2",
-        notionRsvpStatus: "Not Attending",
       }),
-      makeGuest("demo-guest-tan-2", 1, "Grace Tan", { dinnerInvited: true, tableName: "Table 2" }),
-      makeGuest("demo-guest-tan-3", 2, "Ethan Tan"),
-      makeGuest("demo-guest-tan-4", 3, "Emma Tan"),
+      makeGuest("demo-guest-tan-2", 1, "Plus One", {
+        ...plusOne,
+        customName: "Grace Tan",
+        dinnerInvited: true,
+        tableName: "Table 2",
+      }),
+      makeGuest("demo-guest-tan-3", 2, "Child", child),
+      makeGuest("demo-guest-tan-4", 3, "Child", child),
     ],
   },
   {
     id: "demo-lee-and-partner",
-    groupName: "Lee and Partner",
+    groupName: "Marcus Lee",
     notes: "Church ceremony and lunch only, includes +1 slot",
     guests: [
       makeGuest("demo-guest-lee-1", 0, "Marcus Lee"),
-      makeGuest("demo-guest-lee-2", 1, "Marcus's +1", { isPlusOne: true }),
+      makeGuest("demo-guest-lee-2", 1, "Plus One", plusOne),
     ],
   },
   {
     id: "demo-ong-family",
-    groupName: "Ong Family",
+    groupName: "Andrew Ong",
     notes: "Submitted partial attendance with mixed meal choices",
     guests: [
       makeGuest("demo-guest-ong-1", 0, "Andrew Ong", {
@@ -66,13 +74,17 @@ export const demoInviteGroups: InviteGroup[] = [
         dinnerAttending: true,
         dietaryPreference: "No beef",
       }),
-      makeGuest("demo-guest-ong-2", 1, "Melissa Ong", {
+      makeGuest("demo-guest-ong-2", 1, "Plus One", {
+        ...plusOne,
+        customName: "Melissa Ong",
         dinnerInvited: true,
         tableName: "Table 3",
         churchAttending: true,
         dinnerAttending: true,
       }),
-      makeGuest("demo-guest-ong-3", 2, "Noah Ong", {
+      makeGuest("demo-guest-ong-3", 2, "Child", {
+        ...child,
+        customName: "Noah Ong",
         dinnerInvited: true,
         tableName: "Table 3",
         churchAttending: true,
@@ -80,14 +92,18 @@ export const demoInviteGroups: InviteGroup[] = [
         dinnerMeal: "Vegetarian",
         dietaryPreference: "Vegetarian preferred",
       }),
-      makeGuest("demo-guest-ong-4", 3, "Chloe Ong", {
+      makeGuest("demo-guest-ong-4", 3, "Child", {
+        ...child,
+        customName: "Chloe Ong",
         dinnerInvited: true,
         tableName: "Table 3",
         churchAttending: false,
         dinnerAttending: true,
         dietaryPreference: "No shellfish",
       }),
-      makeGuest("demo-guest-ong-5", 4, "Sarah Ong", {
+      makeGuest("demo-guest-ong-5", 4, "Child", {
+        ...child,
+        customName: "Sarah Ong",
         dinnerInvited: true,
         tableName: "Table 3",
         churchAttending: false,
@@ -97,7 +113,7 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-chen-parents",
-    groupName: "Chen Parents",
+    groupName: "Robert Chen",
     notes: "Submitted full attendance",
     guests: [
       makeGuest("demo-guest-chen-1", 0, "Robert Chen", {
@@ -107,7 +123,9 @@ export const demoInviteGroups: InviteGroup[] = [
         dinnerAttending: true,
         dietaryPreference: "Less spicy",
       }),
-      makeGuest("demo-guest-chen-2", 1, "Lily Chen", {
+      makeGuest("demo-guest-chen-2", 1, "Plus One", {
+        ...plusOne,
+        customName: "Lily Chen",
         dinnerInvited: true,
         tableName: "Table 1",
         churchAttending: true,
@@ -127,7 +145,7 @@ export const demoInviteGroups: InviteGroup[] = [
         notionRsvpStatus: "Not Attending",
       }),
       makeGuest("demo-guest-jasmine-2", 1, "Plus One", {
-        isPlusOne: true,
+        ...plusOne,
         dinnerInvited: true,
         tableName: "Table 2",
         notionRsvpStatus: "Not Attending",
@@ -136,7 +154,7 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-nur-and-aziz",
-    groupName: "Nur and Aziz",
+    groupName: "Nur Aisyah",
     notes: "Submitted halal meals with named +1",
     guests: [
       makeGuest("demo-guest-nur-1", 0, "Nur Aisyah", {
@@ -148,7 +166,7 @@ export const demoInviteGroups: InviteGroup[] = [
         dietaryPreference: "Halal",
       }),
       makeGuest("demo-guest-nur-2", 1, "Plus One", {
-        isPlusOne: true,
+        ...plusOne,
         customName: "Aziz Rahman",
         dinnerInvited: true,
         tableName: "Table 4",
@@ -161,7 +179,7 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-priya-family",
-    groupName: "Priya Family",
+    groupName: "Priya Nair",
     notes: "Submitted vegetarian meals",
     guests: [
       makeGuest("demo-guest-priya-1", 0, "Priya Nair", {
@@ -171,14 +189,18 @@ export const demoInviteGroups: InviteGroup[] = [
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
       }),
-      makeGuest("demo-guest-priya-2", 1, "Arjun Nair", {
+      makeGuest("demo-guest-priya-2", 1, "Plus One", {
+        ...plusOne,
+        customName: "Arjun Nair",
         dinnerInvited: true,
         tableName: "Table 4",
         churchAttending: true,
         dinnerAttending: true,
         dinnerMeal: "Vegetarian",
       }),
-      makeGuest("demo-guest-priya-3", 2, "Meera Nair", {
+      makeGuest("demo-guest-priya-3", 2, "Child", {
+        ...child,
+        customName: "Meera Nair",
         dinnerInvited: true,
         tableName: "Table 4",
         churchAttending: true,
@@ -190,18 +212,16 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-goh-colleagues",
-    groupName: "Goh Colleagues",
-    notes: "Church-only group with submitted decline",
+    groupName: "Benjamin Goh",
+    notes: "Church only, submitted decline",
     guests: [
       makeGuest("demo-guest-goh-1", 0, "Benjamin Goh"),
-      makeGuest("demo-guest-goh-2", 1, "Clara Lim"),
-      makeGuest("demo-guest-goh-3", 2, "Darren Foo"),
-      makeGuest("demo-guest-goh-4", 3, "Elaine Seah"),
+      makeGuest("demo-guest-goh-2", 1, "Plus One", { ...plusOne, customName: "Clara Lim" }),
     ],
   },
   {
     id: "demo-grandparents-lim",
-    groupName: "Grandparents Lim",
+    groupName: "Ah Gong Lim",
     notes: "Submitted ceremony only, no dinner attendance",
     guests: [
       makeGuest("demo-guest-lim-1", 0, "Ah Gong Lim", {
@@ -210,7 +230,9 @@ export const demoInviteGroups: InviteGroup[] = [
         churchAttending: true,
         dietaryPreference: "Soft food preferred",
       }),
-      makeGuest("demo-guest-lim-2", 1, "Ah Ma Lim", {
+      makeGuest("demo-guest-lim-2", 1, "Plus One", {
+        ...plusOne,
+        customName: "Ah Ma Lim",
         dinnerInvited: true,
         tableName: "Table 1",
         churchAttending: true,
@@ -271,7 +293,7 @@ export const demoResponses: RsvpResponse[] = [
     id: "demo-rsvp-goh-colleagues",
     inviteGroupId: "demo-goh-colleagues",
     responderName: "Benjamin Goh",
-    generalNotes: "The team is unable to attend, but sends their best wishes.",
+    generalNotes: "We are unable to attend, but send our best wishes.",
     lockedForGuestEdit: true,
     submittedAt,
     updatedAt: submittedAt,

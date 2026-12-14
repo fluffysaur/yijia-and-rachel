@@ -5,6 +5,7 @@ import {
   type CheckInEventType,
   type GuestCheckInAttendee,
   type GuestCheckInState,
+  type GuestSlotType,
   type InviteGroup,
   type InviteGuest,
   type InviteMessageTemplates,
@@ -22,8 +23,8 @@ import { createInvitePassword } from "./invitePassword";
 import type { NotionConflictSide, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
-const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v2";
-const demoResponsesStorageKey = "wedding-demo-rsvp-responses-v2";
+export const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v3";
+const demoResponsesStorageKey = "wedding-demo-rsvp-responses-v3";
 const demoRsvpSettingsStorageKey = "wedding-demo-rsvp-settings";
 const demoInviteMessageTemplatesStorageKey = "wedding-demo-invite-message-templates";
 
@@ -37,6 +38,7 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     sortOrder: typeof guest.sortOrder === "number" ? guest.sortOrder : index,
     name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : `Guest ${index + 1}`),
     isPlusOne: Boolean(guest.isPlusOne),
+    slotType: guest.slotType ?? (guest.isPlusOne ? "plus_one" : "guest"),
     customName: guest.isPlusOne && guest.customName?.trim() ? guest.customName.trim() : null,
     churchInvited: guest.churchInvited ?? true,
     dinnerInvited: guest.dinnerInvited ?? false,
@@ -140,6 +142,7 @@ const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGues
   sortOrder: Number(row.sort_order ?? row.sortOrder ?? index),
   name: String(row.name ?? ""),
   isPlusOne: Boolean(row.is_plus_one ?? row.isPlusOne),
+  slotType: (row.slot_type ?? row.slotType ?? ((row.is_plus_one ?? row.isPlusOne) ? "plus_one" : "guest")) as GuestSlotType,
   customName: row.custom_name ?? row.customName ? String(row.custom_name ?? row.customName) : null,
   churchInvited: Boolean(row.church_invited ?? row.churchInvited ?? true),
   dinnerInvited: Boolean(row.dinner_invited ?? row.dinnerInvited ?? false),
@@ -228,7 +231,7 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
   if (!supabase) {
     const inviteGroup = readDemoInviteGroups().find((invite) => invite.id === inviteGroupId);
     if (!inviteGroup) {
-      throw new Error("Invite group not found.");
+      throw new Error("Invite not found.");
     }
 
     return {
@@ -280,7 +283,7 @@ export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp>
     const invites = readDemoInviteGroups();
     const existingGroup = invites.find((invite) => invite.id === draft.inviteGroupId);
     if (!existingGroup) {
-      throw new Error("Invite group not found.");
+      throw new Error("Invite not found.");
     }
 
     const draftByGuestId = new Map(draft.guests.map((g) => [g.guestId, g]));
@@ -362,88 +365,38 @@ export async function listAdminInvites() {
   return payload.rows;
 }
 
-export type CreateAdminGuestInput = {
-  name: string;
-  isPlusOne?: boolean;
-  churchInvited: boolean;
-  dinnerInvited: boolean;
-  remarks?: string;
-};
-
-export async function createAdminInviteGroup(input: {
-  groupName: string;
-  invitePassword?: string;
-  guests: CreateAdminGuestInput[];
-  notes: string;
-}) {
-  const cleanedGuests: InviteGuest[] = input.guests
-    .map((guest, index) =>
-      normalizeGuest(
-        {
-          id: crypto.randomUUID(),
-          sortOrder: index,
-          name: guest.name.trim() || (guest.isPlusOne ? "Plus One" : ""),
-          isPlusOne: Boolean(guest.isPlusOne),
-          churchInvited: guest.churchInvited,
-          dinnerInvited: guest.dinnerInvited,
-          remarks: guest.remarks?.trim() ?? "",
-        },
-        index,
-      ),
-    )
-    .filter((guest) => guest.name);
-
-  const inviteGroup: InviteGroup = {
-    id: crypto.randomUUID(),
-    groupName: input.groupName.trim(),
-    invitePassword: input.invitePassword?.trim() || undefined,
-    guests: cleanedGuests,
-    notes: input.notes.trim() || null,
-    invitedAt: null,
-  };
-
-  if (!getSupabaseBrowserClient()) {
-    const invite = withDemoInviteDefaults(inviteGroup);
-    writeDemoInviteGroups([...readDemoInviteGroups(), invite]);
-    return invite;
-  }
-
-  const payload = await adminApiJson<{ invite: InviteGroup }>("/api/admin/invites", {
-    method: "POST",
-    body: JSON.stringify(inviteGroup),
-  });
-  return payload.invite;
-}
-
-export async function deleteAdminInviteGroup(inviteGroupId: string) {
-  if (!getSupabaseBrowserClient()) {
-    writeDemoInviteGroups(readDemoInviteGroups().filter((invite) => invite.id !== inviteGroupId));
-    writeDemoResponses(readDemoResponses().filter((response) => response.inviteGroupId !== inviteGroupId));
-    return;
-  }
-
-  await adminApiJson<{ ok: boolean }>(`/api/admin/invites/${inviteGroupId}`, { method: "DELETE" });
-}
+/** The website-owned guest fields an admin can change; the guest list itself comes from Notion. */
+export type AdminGuestEdit = Pick<
+  InviteGuest,
+  | "id"
+  | "customName"
+  | "churchAttending"
+  | "dinnerAttending"
+  | "dinnerMeal"
+  | "dietaryPreference"
+  | "remarks"
+  | "churchCheckedIn"
+  | "dinnerCheckedIn"
+>;
 
 export async function updateAdminInviteGroup(input: {
   id: string;
-  groupName: string;
   invitePassword: string;
-  guests: InviteGuest[];
+  guests: AdminGuestEdit[];
   notes: string;
 }) {
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();
     const existing = invites.find((invite) => invite.id === input.id);
     if (!existing) {
-      throw new Error("Invite group not found.");
+      throw new Error("Invite not found.");
     }
 
+    const editById = new Map(input.guests.map((guest) => [guest.id, guest]));
     const updated = withDemoInviteDefaults({
       ...existing,
-      groupName: input.groupName.trim(),
       invitePassword: input.invitePassword.trim(),
-      guests: input.guests.map((guest, index) => normalizeGuest({ ...guest, sortOrder: index }, index)),
+      guests: existing.guests.map((guest) => ({ ...guest, ...editById.get(guest.id) })),
       notes: input.notes.trim() || null,
     });
     writeDemoInviteGroups(invites.map((invite) => (invite.id === input.id ? updated : invite)));
@@ -660,7 +613,7 @@ export async function updateAdminInviteStatus(inviteGroupId: string, invitedAt: 
     const invites = readDemoInviteGroups();
     const existing = invites.find((invite) => invite.id === inviteGroupId);
     if (!existing) {
-      throw new Error("Invite group not found.");
+      throw new Error("Invite not found.");
     }
 
     const updated = { ...existing, invitedAt };
@@ -721,7 +674,7 @@ export async function getGuestCheckInState(input: {
     }
 
     if (!group) {
-      throw new Error("Invite group not found.");
+      throw new Error("Invite not found.");
     }
 
     const eventType = input.eventType ?? (await getActiveCheckInEvent());
@@ -800,19 +753,19 @@ export async function submitGuestCheckIn(input: {
 
 // Demo mode has no Notion connection, so the preview is a fixed sample with placeholder names.
 const demoNotionSyncPreview: NotionSyncPreview = {
-  groupCreates: [{ ref: "new:group:demo family", groupName: "Demo Family", notionGroupKey: "group:demo family" }],
+  groupCreates: [{ ref: "new:solo:demo-page-a", groupName: "Demo Guest A", notionGroupKey: "solo:demo-page-a" }],
   groupUpdates: [
-    { id: "demo-1", groupName: "Demo Friends", notionGroupKey: "group:demo friends", changes: ["linked to Notion"] },
+    { id: "demo-1", groupName: "Demo Guest B", notionGroupKey: "solo:demo-page-b", changes: ["linked to Notion"] },
   ],
-  groupDeletes: [{ id: "demo-2", groupName: "Website Only Group", guestCount: 2, flagged: true }],
+  groupDeletes: [{ id: "demo-2", groupName: "Website Only Guest", guestCount: 2, flagged: true }],
   guestInserts: [
-    { groupRef: "new:group:demo family", groupName: "Demo Family", name: "Demo Guest A", slotType: "guest" },
-    { groupRef: "new:group:demo family", groupName: "Demo Family", name: "Child", slotType: "child" },
+    { groupRef: "new:solo:demo-page-a", groupName: "Demo Guest A", name: "Demo Guest A", slotType: "guest" },
+    { groupRef: "new:solo:demo-page-a", groupName: "Demo Guest A", name: "Child", slotType: "child" },
   ],
   guestUpdates: [
     {
       id: "demo-guest-1",
-      groupName: "Demo Friends",
+      groupName: "Demo Guest B",
       movedFrom: null,
       fields: { name: "Demo Guest B" },
       changes: ["dinner invited"],
@@ -820,17 +773,17 @@ const demoNotionSyncPreview: NotionSyncPreview = {
     },
   ],
   guestDeletes: [],
-  rsvpCreates: [{ groupRef: "demo-3", groupName: "Demo Cousins", responderName: "Demo Guest C" }],
+  rsvpCreates: [{ groupRef: "demo-3", groupName: "Demo Guest C", responderName: "Demo Guest C" }],
   rsvpDeletes: [],
-  invitedUpdates: [{ groupRef: "demo-3", groupName: "Demo Cousins" }],
-  warnings: ['Invite groups "Demo Friends" and "Demo Frends" look alike. Check for a typo in Notion.'],
-  stats: { notionRows: 6, notInvited: 1, missingName: 0 },
+  invitedUpdates: [{ groupRef: "demo-3", groupName: "Demo Guest C" }],
+  warnings: ["1 Notion row(s) have no Guest Name and were skipped."],
+  stats: { notionRows: 6, notInvited: 1, missingName: 1 },
   flaggedCount: 1,
   conflicts: [
     {
       guestId: "demo-guest-2",
       name: "Demo Guest D",
-      groupName: "Demo Friends",
+      groupName: "Demo Guest D",
       fields: [
         { field: "table", label: "Table", notion: "Table 3", website: "Table 5" },
         { field: "dietary", label: "Dietary", notion: "Vegetarian", website: "Vegan" },

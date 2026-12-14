@@ -5,7 +5,7 @@ export type AdminHeaderTab = "overview" | "check-in" | "settings";
 const headerCopy: Record<AdminHeaderTab, { title: string; subtitle: string }> = {
     overview: {
         title: "Overview",
-        subtitle: "Manage invite groups, track RSVP counts, and review meal selections.",
+        subtitle: "Manage invites, track RSVP counts, and review meal selections.",
     },
     "check-in": {
         title: "Check-In",

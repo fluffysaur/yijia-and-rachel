@@ -9,7 +9,7 @@ const mockInvitePassword = ["mock", "test", "invite", "pass"].join("-");
 const mockRows: AdminInviteRow[] = [
   {
     id: "invite-1",
-    groupName: "Tan Family",
+    groupName: "Alice Tan",
     notes: "",
     invitedAt: "2026-09-01T00:00:00.000Z",
     invitePassword: mockInvitePassword,
@@ -68,9 +68,7 @@ describe("InviteGroupsSection", () => {
         rows={mockRows}
         filter=""
         onFilterChange={vi.fn()}
-        onAddInvite={vi.fn()}
         onSyncNotion={vi.fn()}
-        onImportCsv={vi.fn()}
         onRefresh={vi.fn()}
         loading={false}
         refreshing={false}
@@ -78,7 +76,6 @@ describe("InviteGroupsSection", () => {
         onToggleCheckIn={handleToggleCheckIn}
         onInviteMessage={vi.fn()}
         onEditRsvp={vi.fn()}
-        onDeleteInvite={vi.fn()}
       />,
     );
 
@@ -107,9 +104,7 @@ describe("InviteGroupsSection", () => {
         rows={mockRows}
         filter=""
         onFilterChange={vi.fn()}
-        onAddInvite={vi.fn()}
         onSyncNotion={vi.fn()}
-        onImportCsv={vi.fn()}
         onRefresh={vi.fn()}
         loading={false}
         refreshing={false}
@@ -117,7 +112,6 @@ describe("InviteGroupsSection", () => {
         onToggleCheckIn={vi.fn()}
         onInviteMessage={vi.fn()}
         onEditRsvp={vi.fn()}
-        onDeleteInvite={vi.fn()}
       />,
     );
 
@@ -137,32 +131,30 @@ describe("InviteGroupsSection", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("shows Sync from Notion and hides manual add when the list is managed in Notion", () => {
+  it("offers Notion sync as the only way to change the guest list, and names invites after their guests", () => {
     const handleSync = vi.fn();
-    const props = {
-      filter: "",
-      onFilterChange: vi.fn(),
-      onAddInvite: vi.fn(),
-      onSyncNotion: handleSync,
-      onImportCsv: vi.fn(),
-      onRefresh: vi.fn(),
-      loading: false,
-      refreshing: false,
-      onExport: vi.fn(),
-      onToggleCheckIn: vi.fn(),
-      onInviteMessage: vi.fn(),
-      onEditRsvp: vi.fn(),
-      onDeleteInvite: vi.fn(),
-    };
-
-    const { rerender } = render(<InviteGroupsSection rows={mockRows} {...props} />);
-    expect(screen.getByRole("button", { name: /add invite/i })).toBeDefined();
-
-    rerender(
-      <InviteGroupsSection rows={mockRows.map((row) => ({ ...row, notionGroupKey: "group:tan family" }))} {...props} />,
+    render(
+      <InviteGroupsSection
+        rows={mockRows}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={handleSync}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+      />,
     );
     expect(screen.queryByRole("button", { name: /add invite/i })).toBeNull();
     expect(screen.getByText(/managed in Notion/i)).toBeDefined();
+    expect(screen.getByText("Alice Tan & Bob Tan")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /sync from notion/i }));
     expect(handleSync).toHaveBeenCalledTimes(1);
@@ -186,9 +178,7 @@ describe("InviteGroupsSection pagination", () => {
   }));
 
   const baseProps = {
-    onAddInvite: vi.fn(),
     onSyncNotion: vi.fn(),
-    onImportCsv: vi.fn(),
     onRefresh: vi.fn(),
     loading: false,
     refreshing: false,
@@ -196,7 +186,6 @@ describe("InviteGroupsSection pagination", () => {
     onToggleCheckIn: vi.fn(),
     onInviteMessage: vi.fn(),
     onEditRsvp: vi.fn(),
-    onDeleteInvite: vi.fn(),
   };
 
   function Harness() {

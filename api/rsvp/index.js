@@ -19,6 +19,7 @@ export function toGuestInvite(invite) {
       sortOrder: guest.sortOrder,
       name: guest.name,
       isPlusOne: guest.isPlusOne,
+      slotType: guest.slotType,
       customName: guest.customName,
       churchInvited: guest.churchInvited,
       dinnerInvited: guest.dinnerInvited,

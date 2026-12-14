@@ -1,5 +1,6 @@
 // Pure helpers for syncing the Notion Guest List into invite_groups / invite_guests.
-// Notion owns: who is invited, their invite group, church/dinner invites, +1/kid slots and table.
+// One invited Notion row is one invite (an invite_groups row): the main guest plus their +1 and kid slots.
+// Notion owns: who is invited, church/dinner invites, +1/kid slots and table.
 // The website owns: passwords, messages, RSVP answers, and check-ins. +1 names (custom_name) are shared:
 // a non-blank Notion "Plus One Name" is pulled in, and website names are written back to Notion.
 // Shared fields edited on both sides since the last sync are reported as conflicts (issue #28).
@@ -42,7 +43,6 @@ export function parseNotionPage(page) {
   return {
     pageId: String(page.id),
     name: plainText(props["Guest Name"]),
-    inviteGroup: plainText(props["Invite Group"]),
     church: Boolean(props.Church?.checkbox),
     dinner: Boolean(props.Dinner?.checkbox),
     churchPlusOnes: plusOnes(props["Church +1"], props["Church +1s"]),
@@ -98,42 +98,11 @@ function buildSlots(row, slotType, churchCount, dinnerCount) {
   }));
 }
 
-function levenshtein(a, b) {
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i += 1) {
-    let diagonal = previous[0];
-    previous[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const above = previous[j];
-      previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diagonal = above;
-    }
-  }
-  return previous[b.length];
-}
-
-function nearDuplicateWarnings(groups) {
-  const named = groups.filter((group) => group.key.startsWith("group:"));
-  const warnings = [];
-  for (let i = 0; i < named.length; i += 1) {
-    for (let j = i + 1; j < named.length; j += 1) {
-      const a = named[i].key.slice(6).replace(/ /g, "");
-      const b = named[j].key.slice(6).replace(/ /g, "");
-      if (Math.min(a.length, b.length) >= 5 && (a === b || levenshtein(a, b) <= 2)) {
-        warnings.push(
-          `Invite groups "${named[i].groupName}" and "${named[j].groupName}" look alike. Check for a typo in Notion.`,
-        );
-      }
-    }
-  }
-  return warnings;
-}
-
-/** Turn parsed Notion rows into the invite groups the website should have. */
+/** Turn parsed Notion rows into the invites the website should have, one per invited row. */
 export function buildPlannedGroups(rows) {
   const stats = { notionRows: rows.length, notInvited: 0, missingName: 0 };
   const warnings = [];
-  const byKey = new Map();
+  const groups = [];
 
   for (const row of rows) {
     if (!row.name) {
@@ -145,12 +114,7 @@ export function buildPlannedGroups(rows) {
       continue;
     }
 
-    const normalizedGroup = normalizeName(row.inviteGroup);
-    const key = normalizedGroup ? `group:${normalizedGroup}` : `solo:${row.pageId}`;
-    const group = byKey.get(key) ?? { key, groupName: row.inviteGroup || row.name, primaries: [], slots: [] };
-    byKey.set(key, group);
-
-    group.primaries.push({
+    const host = {
       key: row.pageId,
       name: row.name,
       slotType: "guest",
@@ -163,23 +127,21 @@ export function buildPlannedGroups(rows) {
       notionEditedAt: row.lastEditedTime ?? null,
       notionDietary: row.dietary ?? "",
       notionPlusOneName: row.plusOneName ?? null,
-    });
-    group.slots.push(
+    };
+    const slots = [
       ...buildSlots(row, "plus_one", row.churchPlusOnes, row.dinnerPlusOnes),
       ...buildSlots(row, "child", row.churchKids, row.dinnerKids),
-    );
+    ];
+    groups.push({
+      key: `solo:${row.pageId}`,
+      groupName: row.name,
+      guests: [host, ...slots].map((guest, index) => ({ ...guest, sortOrder: index })),
+    });
   }
 
   if (stats.missingName) {
     warnings.push(`${stats.missingName} Notion row(s) have no Guest Name and were skipped.`);
   }
-
-  const groups = [...byKey.values()].map(({ key, groupName, primaries, slots }) => ({
-    key,
-    groupName,
-    guests: [...primaries, ...slots].map((guest, index) => ({ ...guest, sortOrder: index })),
-  }));
-  warnings.push(...nearDuplicateWarnings(groups));
 
   return { groups, warnings, stats };
 }
@@ -569,32 +531,29 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
 }
 
 /**
- * Admin edits to a Notion-linked group keep the Notion-owned fields (group name, guest list,
- * guest names, slot types, church/dinner invites, order) and only change website-owned fields.
- * `incoming` is the cleaned camelCase payload from the edit endpoint.
+ * Admin edits never change the guest list: names, slot types, church/dinner invites and order
+ * come from Notion, so each stored guest keeps those and only takes the website-owned fields.
+ * Guests missing from `edits` stay as stored; edits for unknown guests are ignored.
+ * `edits` are cleaned camelCase guests from the edit endpoint.
  */
-export function applyNotionLocks(dbGroup, dbGuests, incoming) {
-  if (!dbGroup?.notion_group_key) return incoming;
-
-  const incomingById = new Map(incoming.guests.filter((guest) => guest.id).map((guest) => [guest.id, guest]));
-  const guests = [...dbGuests]
+export function applyGuestEdits(dbGuests, edits) {
+  const editsById = new Map(edits.filter((guest) => guest.id).map((guest) => [guest.id, guest]));
+  return [...dbGuests]
     .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
     .map((dbGuest) => {
       const stored = mapInviteGuest(dbGuest);
-      const edit = incomingById.get(stored.id) ?? stored;
-      if (!dbGuest.notion_page_id) return edit;
+      const edit = editsById.get(stored.id) ?? stored;
       return {
         ...edit,
         id: stored.id,
         sortOrder: stored.sortOrder,
         name: stored.name,
         isPlusOne: stored.isPlusOne,
+        slotType: stored.slotType,
         churchInvited: stored.churchInvited,
         dinnerInvited: stored.dinnerInvited,
         churchAttending: Boolean(stored.churchInvited && edit.churchAttending),
         dinnerAttending: Boolean(stored.dinnerInvited && edit.dinnerAttending),
       };
     });
-
-  return { ...incoming, groupName: dbGroup.group_name, guests };
 }

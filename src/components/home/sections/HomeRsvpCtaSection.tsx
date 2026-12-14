@@ -9,7 +9,7 @@ export function HomeRsvpCtaSection({ onOpenRsvp }: { onOpenRsvp: () => void }) {
                     <div>
                         <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">Kind Response</p>
                         <h2 className="mt-2 font-display text-4xl md:text-5xl text-ink">Ready to RSVP?</h2>
-                        <p className="mt-3 text-ink/80 leading-relaxed text-base">Search your invite group by name and submit your details to join our celebration.</p>
+                        <p className="mt-3 text-ink/80 leading-relaxed text-base">Let us know who can make it, and share any meal preferences.</p>
                     </div>
                     <Button onClick={onOpenRsvp}>
                         Open RSVP

@@ -1,4 +1,4 @@
-import { getGuestDisplayName, type InviteGroup, type RsvpResponse } from "../types/rsvp";
+import { getGuestDisplayName, getInviteName, type InviteGroup, type RsvpResponse } from "../types/rsvp";
 import { Button } from "./Button";
 
 export function RsvpDetail({
@@ -21,7 +21,7 @@ export function RsvpDetail({
   return (
     <section className="rounded-xs border border-sage/30 bg-sage/10 p-6">
       <p className="text-label font-medium uppercase tracking-[0.2em] text-sage">RSVPed</p>
-      <h2 className="mt-1 font-display text-3xl text-ink">{inviteGroup.groupName}</h2>
+      <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
       <p className="mt-2 text-small text-ink/80">
         Submitted by {rsvp.responderName} on {new Date(rsvp.submittedAt).toLocaleDateString()}.
       </p>

@@ -1,4 +1,4 @@
-import { applyNotionLocks } from "../_lib/notionSync.js";
+import { applyGuestEdits } from "../_lib/notionSync.js";
 import { pushToNotionSafely } from "../_lib/notionPush.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
@@ -8,18 +8,12 @@ import {
   normalizeDinnerMealOption,
 } from "../_lib/supabase.js";
 
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function cleanGuest(guest) {
   return {
-    id: typeof guest.id === "string" && uuidRegex.test(guest.id) ? guest.id : null,
-    name: String(guest.name ?? "").trim() || (guest.isPlusOne ? "Plus One" : ""),
-    isPlusOne: Boolean(guest.isPlusOne),
-    customName: guest.isPlusOne && guest.customName ? String(guest.customName).trim() : null,
-    churchInvited: Boolean(guest.churchInvited),
-    dinnerInvited: Boolean(guest.dinnerInvited),
-    churchAttending: Boolean(guest.churchInvited && guest.churchAttending),
-    dinnerAttending: Boolean(guest.dinnerInvited && guest.dinnerAttending),
+    id: String(guest.id ?? ""),
+    customName: guest.customName ? String(guest.customName).trim() || null : null,
+    churchAttending: Boolean(guest.churchAttending),
+    dinnerAttending: Boolean(guest.dinnerAttending),
     dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
     dietaryPreference: String(guest.dietaryPreference ?? "").trim(),
     remarks: String(guest.remarks ?? "").trim(),
@@ -29,7 +23,7 @@ function cleanGuest(guest) {
 }
 
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["DELETE", "PUT"])) return;
+  if (!jsonMethod(req, res, ["PUT"])) return;
   if (!requireAdmin(req, res)) return;
 
   try {
@@ -37,19 +31,13 @@ export default async function handler(req, res) {
 
     const { data: currentGroup, error: currentGroupError } = await supabase
       .from("invite_groups")
-      .select("group_name,notion_group_key")
+      .select("group_name")
       .eq("id", req.query.id)
       .maybeSingle();
     if (currentGroupError) throw currentGroupError;
 
-    if (req.method === "DELETE") {
-      if (currentGroup?.notion_group_key) {
-        res.status(409).json({ error: "This invite is managed in Notion. Remove it there, then sync." });
-        return;
-      }
-      const { error } = await supabase.from("invite_groups").delete().eq("id", req.query.id);
-      if (error) throw error;
-      res.status(200).json({ ok: true });
+    if (!currentGroup) {
+      res.status(404).json({ error: "Invite not found." });
       return;
     }
 
@@ -63,24 +51,14 @@ export default async function handler(req, res) {
       .eq("invite_group_id", req.query.id);
     if (currentGuestsError) throw currentGuestsError;
 
-    const locked = applyNotionLocks(currentGroup, currentGuests ?? [], {
-      groupName: String(input.groupName || "").trim(),
-      guests: rawGuests.map(cleanGuest).filter((guest) => guest.name),
-    });
-    const groupName = locked.groupName;
-    const cleanedGuests = locked.guests.map((guest, index) => ({ ...guest, sortOrder: index }));
+    const groupName = currentGroup.group_name;
+    const cleanedGuests = applyGuestEdits(currentGuests ?? [], rawGuests.map(cleanGuest)).map((guest) => ({
+      ...guest,
+      customName: guest.isPlusOne ? guest.customName : null,
+    }));
 
-    if (!groupName) {
-      res.status(400).json({ error: "Invite group name is required." });
-      return;
-    }
     if (!invitePassword) {
       res.status(400).json({ error: "Invite password is required." });
-      return;
-    }
-
-    if (!cleanedGuests.length) {
-      res.status(400).json({ error: "Please keep at least one guest." });
       return;
     }
 
@@ -88,7 +66,6 @@ export default async function handler(req, res) {
     const { data: groupData, error: groupError } = await supabase
       .from("invite_groups")
       .update({
-        group_name: groupName,
         invite_password: invitePassword,
         normalized_name: buildGroupNormalizedName(groupName, cleanedGuests),
         notes: input.notes ? String(input.notes).trim() : null,
@@ -106,24 +83,9 @@ export default async function handler(req, res) {
       throw groupError;
     }
 
-    // Delete removed rows and upsert kept/new rows
-    const keptIds = new Set(cleanedGuests.map((guest) => guest.id).filter(Boolean));
-    const removedIds = (currentGuests ?? [])
-      .map((row) => row.id)
-      .filter((id) => !keptIds.has(id));
-
-    if (removedIds.length) {
-      const { error: deleteError } = await supabase
-        .from("invite_guests")
-        .delete()
-        .in("id", removedIds);
-      if (deleteError) throw deleteError;
-    }
-
-    const existingRowsToUpsert = cleanedGuests.filter((guest) => guest.id);
-    if (existingRowsToUpsert.length) {
+    if (cleanedGuests.length) {
       const { error: upsertError } = await supabase.from("invite_guests").upsert(
-        existingRowsToUpsert.map((guest) => ({
+        cleanedGuests.map((guest) => ({
           id: guest.id,
           invite_group_id: req.query.id,
           sort_order: guest.sortOrder,
@@ -146,37 +108,12 @@ export default async function handler(req, res) {
       if (upsertError) throw upsertError;
     }
 
-    const newRowsToInsert = cleanedGuests.filter((guest) => !guest.id);
-    if (newRowsToInsert.length) {
-      const { error: insertError } = await supabase.from("invite_guests").insert(
-        newRowsToInsert.map((guest) => ({
-          invite_group_id: req.query.id,
-          sort_order: guest.sortOrder,
-          name: guest.name,
-          is_plus_one: guest.isPlusOne,
-          custom_name: guest.customName,
-          church_invited: guest.churchInvited,
-          dinner_invited: guest.dinnerInvited,
-          church_attending: guest.churchAttending,
-          dinner_attending: guest.dinnerAttending,
-          dinner_meal: guest.dinnerMeal,
-          dietary_preference: guest.dietaryPreference,
-          remarks: guest.remarks,
-          church_checked_in: guest.churchCheckedIn,
-          dinner_checked_in: guest.dinnerCheckedIn,
-          updated_at: now,
-        })),
-      );
-      if (insertError) throw insertError;
-    }
-
     // Changing attendance on an RSVP pulled from Notion makes it a website RSVP, so the next
     // sync keeps the admin's answer instead of re-applying Notion's.
     const currentById = new Map((currentGuests ?? []).map((row) => [row.id, row]));
     const attendanceChanged = cleanedGuests.some((guest) => {
-      const current = guest.id ? currentById.get(guest.id) : null;
+      const current = currentById.get(guest.id);
       return (
-        !current ||
         Boolean(current.church_attending) !== Boolean(guest.churchAttending) ||
         Boolean(current.dinner_attending) !== Boolean(guest.dinnerAttending)
       );

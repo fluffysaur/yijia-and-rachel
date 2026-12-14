@@ -9,9 +9,7 @@ import {
     Maximize2,
     Minimize2,
     MoreHorizontal,
-    Plus,
     RefreshCw,
-    Upload,
     Utensils,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +22,7 @@ import { usePagination } from "../../../lib/usePagination";
 import {
     dinnerMealOptions,
     getGuestDisplayName,
+    getInviteName,
     type CheckInEventType,
     type DinnerMealOption,
     type InviteGuest,
@@ -183,8 +182,6 @@ export function InviteGroupsSection({
     rows,
     filter,
     onFilterChange,
-    onAddInvite,
-    onImportCsv,
     onSyncNotion,
     onRefresh,
     loading,
@@ -193,13 +190,10 @@ export function InviteGroupsSection({
     onToggleCheckIn,
     onInviteMessage,
     onEditRsvp,
-    onDeleteInvite,
 }: {
     rows: AdminInviteRow[];
     filter: string;
     onFilterChange: (value: string) => void;
-    onAddInvite: () => void;
-    onImportCsv: (file: File) => void;
     onSyncNotion: () => void;
     onRefresh: () => void;
     loading: boolean;
@@ -208,9 +202,7 @@ export function InviteGroupsSection({
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
-    onDeleteInvite: (row: AdminInviteRow) => void;
 }) {
-    const importCsvInputRef = useRef<HTMLInputElement | null>(null);
     const toolbarMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
     const rowMenuRef = useRef<HTMLDivElement | null>(null);
@@ -226,7 +218,6 @@ export function InviteGroupsSection({
     const [toolbarMenuPosition, setToolbarMenuPosition] = useState({ left: 0, top: 0, width: 180 });
     const [rowMenuPosition, setRowMenuPosition] = useState({ left: 0, top: 0, width: 176 });
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const notionManaged = useMemo(() => rows.some((row) => Boolean(row.notionGroupKey)), [rows]);
 
     useEffect(() => {
         if (!isFullscreen) return;
@@ -288,7 +279,7 @@ export function InviteGroupsSection({
 
                 return includesSearch(
                     [
-                        row.groupName,
+                        getInviteName(row),
                         row.invitePassword,
                         ...row.guests.flatMap((g) => [
                             g.name,
@@ -335,7 +326,7 @@ export function InviteGroupsSection({
                                 item.displayName,
                                 item.guest.name,
                                 item.guest.dietaryPreference,
-                                item.row.groupName,
+                                getInviteName(item.row),
                                 item.row.invitePassword,
                                 item.remarks,
                             ],
@@ -377,7 +368,7 @@ export function InviteGroupsSection({
                                 item.guest.name,
                                 item.guest.dinnerMeal,
                                 item.guest.dietaryPreference,
-                                item.row.groupName,
+                                getInviteName(item.row),
                                 item.row.invitePassword,
                                 item.remarks,
                             ],
@@ -516,7 +507,7 @@ export function InviteGroupsSection({
                     rowActionTriggerRefs.current[rowKey] = node;
                 }}
                 className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream"
-                aria-label={`Actions for ${row.groupName}`}
+                aria-label={`Actions for ${getInviteName(row)}`}
                 title="Actions"
                 type="button"
                 onClick={() => toggleRowMenu(rowKey, row)}
@@ -535,7 +526,7 @@ export function InviteGroupsSection({
             return (
                 <tr key={row.id} className="transition-colors hover:bg-cream/25">
                     <td className="py-3 pl-4 pr-4 sm:pl-6">
-                        <span className="block font-medium text-ink">{row.groupName}</span>
+                        <span className="block font-medium text-ink">{getInviteName(row)}</span>
                     </td>
                     <td className="py-3 pr-4">
                         <div className="space-y-2">
@@ -587,7 +578,7 @@ export function InviteGroupsSection({
                         {guest.isPlusOne ? <PlusOneBadge /> : null}
                     </span>
                 </td>
-                <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
+                <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
                     <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
@@ -616,7 +607,7 @@ export function InviteGroupsSection({
                         {guest.isPlusOne ? <PlusOneBadge /> : null}
                     </span>
                 </td>
-                <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
+                <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
                     <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
@@ -639,11 +630,9 @@ export function InviteGroupsSection({
         >
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 className="font-display text-3xl text-ink">Invite Groups &amp; RSVP</h2>
+                    <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
                     <p className="mt-1 text-base leading-relaxed text-ink/80">
-                        {notionManaged
-                            ? "Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in."
-                            : "Create, import, invite, export, edit RSVPs, and mark day-of check-ins."}
+                        Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in.
                     </p>
                 </div>
                 <div className="ml-auto flex w-full flex-wrap justify-end gap-2 md:w-auto">
@@ -651,12 +640,6 @@ export function InviteGroupsSection({
                         <CloudDownload size={16} />
                         Sync from Notion
                     </Button>
-                    {notionManaged ? null : (
-                        <Button variant="secondary" onClick={onAddInvite}>
-                            <Plus size={16} />
-                            Add invite
-                        </Button>
-                    )}
                     <Button
                         variant="secondary"
                         className="min-w-11 px-3"
@@ -694,19 +677,6 @@ export function InviteGroupsSection({
                     >
                         <MoreHorizontal size={16} />
                     </button>
-                    <input
-                        ref={importCsvInputRef}
-                        className="sr-only"
-                        type="file"
-                        accept=".csv,text/csv"
-                        onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            event.currentTarget.value = "";
-                            if (file) {
-                                onImportCsv(file);
-                            }
-                        }}
-                    />
                 </div>
             </div>
 
@@ -786,7 +756,7 @@ export function InviteGroupsSection({
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-ink/75">
                     <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
-                    {view === "master" ? "invite groups" : "attendees"}
+                    {view === "master" ? "invites" : "attendees"}
                 </p>
                 {view !== "master" ? (
                     <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
@@ -816,7 +786,7 @@ export function InviteGroupsSection({
                     <thead className="sticky top-0 z-10 border-b border-taupe/15 bg-white text-taupe shadow-xs">
                         {view === "master" ? (
                             <tr>
-                                <th className="bg-white py-3 pl-4 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:pl-6">Group</th>
+                                <th className="bg-white py-3 pl-4 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:pl-6">Invite</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Guests</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
@@ -833,7 +803,7 @@ export function InviteGroupsSection({
                                     Check
                                 </th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Attendee</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Group</th>
+                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Invite</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Dietary</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
@@ -850,7 +820,7 @@ export function InviteGroupsSection({
                                     Check
                                 </th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Attendee</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Group</th>
+                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Invite</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Meal</th>
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Dietary</th>
@@ -924,19 +894,6 @@ export function InviteGroupsSection({
                               width: toolbarMenuPosition.width,
                           }}
                       >
-                          {notionManaged ? null : (
-                              <button
-                                  className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
-                                  type="button"
-                                  onClick={() => {
-                                      setToolbarMenuOpen(false);
-                                      importCsvInputRef.current?.click();
-                                  }}
-                              >
-                                  <Upload size={16} />
-                                  Add by CSV
-                              </button>
-                          )}
                           <button
                               className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
                               type="button"
@@ -986,19 +943,6 @@ export function InviteGroupsSection({
                           >
                               Edit
                           </button>
-                          {rowMenuRow.notionGroupKey ? null : (
-                              <button
-                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-rose transition hover:bg-rose/10"
-                                  type="button"
-                                  onClick={() => {
-                                      onDeleteInvite(rowMenuRow);
-                                      setRowMenuOpenKey(null);
-                                      setRowMenuRow(null);
-                                  }}
-                              >
-                                  Delete
-                              </button>
-                          )}
                       </div>,
                       document.body,
                   )

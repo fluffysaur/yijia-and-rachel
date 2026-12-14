@@ -1,7 +1,7 @@
 import { Check, Maximize2, Minimize2, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../Button";
-import { getGuestDisplayName, type CheckInEventType, type InviteGuest } from "../../../types/rsvp";
+import { getGuestDisplayName, getInviteName, type CheckInEventType, type InviteGuest } from "../../../types/rsvp";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
 import { usePagination } from "../../../lib/usePagination";
@@ -145,7 +145,7 @@ export function AdminCheckInRoster({
 
             return [
                 item.displayName,
-                item.row.groupName,
+                getInviteName(item.row),
                 item.guest.dietaryPreference,
                 item.guest.dinnerMeal,
                 activeEvent === "dinner" ? item.guest.tableName : "",
@@ -247,7 +247,7 @@ export function AdminCheckInRoster({
                     className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder={activeEvent === "dinner" ? "Search guest, group or table..." : "Search guest or group name..."}
+                    placeholder={activeEvent === "dinner" ? "Search guest, invite or table..." : "Search guest or invite name..."}
                 />
                 <div className="inline-flex rounded-xs border border-taupe/20 bg-taupe/10 p-1">
                     {(
@@ -295,7 +295,7 @@ export function AdminCheckInRoster({
                                 </th>
                             ) : null}
                             <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                Group
+                                Invite
                             </th>
                             {activeEvent === "dinner" ? (
                                 <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
@@ -368,7 +368,7 @@ export function AdminCheckInRoster({
                                                 />
                                             </td>
                                         ) : null}
-                                        <td className="py-3 pr-4 text-ink/80">{row.groupName}</td>
+                                        <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                                         {activeEvent === "dinner" ? (
                                             <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
                                         ) : null}

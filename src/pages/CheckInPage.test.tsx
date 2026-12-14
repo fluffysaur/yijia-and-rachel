@@ -5,9 +5,9 @@ import { CheckInPage } from "./CheckInPage";
 import { AuthProvider } from "../components/auth/AuthContext";
 import { RsvpModalProvider } from "../components/RsvpModal";
 import {
-  createAdminInviteGroup,
   setActiveCheckInEvent,
 } from "../lib/rsvpRepository";
+import { seedDemoInvite } from "../lib/testing/seedDemoInvite";
 
 function renderCheckInPage(initialEntries = ["/check-in"]) {
   return render(
@@ -53,14 +53,13 @@ describe("CheckInPage Component", () => {
   });
 
   it("authenticates with valid invite password and allows attendee check-in and edit flow", async () => {
-    await createAdminInviteGroup({
+    await seedDemoInvite({
       groupName: "The Wang Family",
       invitePassword: "wang-pass-999",
       guests: [
         { name: "David Wang", churchInvited: true, dinnerInvited: true },
         { name: "Elena Wang", churchInvited: true, dinnerInvited: true },
       ],
-      notes: "",
     });
 
     renderCheckInPage();
