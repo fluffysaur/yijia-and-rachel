@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { clsx } from "clsx";
+import { useDialogFocus } from "../lib/useDialogFocus";
 
 export function FadeModal({
   open,
@@ -15,26 +16,28 @@ export function FadeModal({
   onClose: () => void;
   closeDisabled?: boolean;
 }) {
-  useEffect(() => {
-    if (!open) return;
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !closeDisabled) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeDisabled, onClose, open]);
+  useDialogFocus({
+    open,
+    containerRef: dialogRef,
+    onClose,
+    closeDisabled
+  });
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className={clsx(
-        "fixed inset-0 z-50 bg-ink/30 px-4 py-10 transition-opacity duration-300",
-        open ? "opacity-100" : "pointer-events-none opacity-0"
+        "fixed inset-0 z-50 bg-ink/30 px-4 py-10 transition-[opacity,visibility] duration-300 focus:outline-none",
+        open ? "visible opacity-100" : "invisible pointer-events-none opacity-0"
       )}
       role="dialog"
       aria-modal="true"
       aria-label={title}
       aria-hidden={!open}
+      inert={!open}
     >
       <div
         className={clsx(
