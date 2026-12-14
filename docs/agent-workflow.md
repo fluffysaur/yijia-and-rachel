@@ -66,7 +66,7 @@ This repo is **public**, so everything in a screenshot is public too.
     - Screenshots live on the orphan branch `chore/pr-screenshots`. It is never merged and never deleted.
     - Use a separate worktree: `git worktree add --orphan -b chore/pr-screenshots ../yr-shots` the first time, or `git worktree add ../yr-shots chore/pr-screenshots` after that.
     - Put the images in a folder named after the PR branch, with `/` replaced by `-`, e.g. `fix-rsvp-modal/after-390-rsvp.png`. Commit, push, then remove the worktree.
-    - Embed them in the PR body with `https://raw.githubusercontent.com/fluffysaur/yijia-and-rachel/chore/pr-screenshots/<folder>/<file>.png`, in a before/after table.
+    - Embed them in the PR body with `https://github.com/fluffysaur/yijia-and-rachel/blob/chore/pr-screenshots/<folder>/<file>.png?raw=true`, in a before/after table. The repo is private, so `raw.githubusercontent.com` links return 404; use this form (it renders for signed-in collaborators). If the repo becomes public again, either form works.
     - Verify the images are pushed to `origin/chore/pr-screenshots` and filenames match the PR body links before creating the PR.
 - **Not test baselines.** Screenshots are never committed to feature branches or used as visual-regression baselines.
 
