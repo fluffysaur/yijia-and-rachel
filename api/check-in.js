@@ -1,6 +1,7 @@
+import { normalizeInvitePassword } from "./admin/_lib/invitePassword.js";
 import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "./admin/_lib/rateLimit.js";
 import { jsonMethod, readBearerSession } from "./admin/_lib/session.js";
-import { getServiceClient, mapInviteGroup } from "./admin/_lib/supabase.js";
+import { findInviteGroupByPassword, getServiceClient, mapInviteGroup } from "./admin/_lib/supabase.js";
 import { toGuestInvite } from "./rsvp/index.js";
 
 function getDisplayName(guest) {
@@ -29,14 +30,17 @@ export default async function handler(req, res) {
           sendRateLimited(res);
           return;
         }
-        const { data, error } = await supabase
-          .from("invite_groups")
-          .select("*")
-          .eq("invite_password", invitePassword)
-          .maybeSingle();
-        if (error) throw error;
-        if (!data) await recordFailedAttempt(supabase, clientIp(req));
-        inviteGroupRow = data;
+        const match = await findInviteGroupByPassword(supabase, invitePassword);
+        if (match) {
+          const { data, error } = await supabase
+            .from("invite_groups")
+            .select("*")
+            .eq("id", match.id)
+            .maybeSingle();
+          if (error) throw error;
+          inviteGroupRow = data;
+        }
+        if (!inviteGroupRow) await recordFailedAttempt(supabase, clientIp(req));
       } else if (targetGroupId && (session?.role === "admin" || session?.inviteGroupId === targetGroupId)) {
         const { data, error } = await supabase
           .from("invite_groups")
@@ -124,14 +128,18 @@ export default async function handler(req, res) {
           sendRateLimited(res);
           return;
         }
-        const { data: group } = await supabase
+        const { data: group, error: groupError } = await supabase
           .from("invite_groups")
-          .select("id")
+          .select("id,invite_password")
           .eq("id", inviteGroupId)
-          .eq("invite_password", String(invitePassword).trim())
           .maybeSingle();
-        if (group) authorized = true;
-        else await recordFailedAttempt(supabase, clientIp(req));
+        if (groupError) throw groupError;
+        const normalizedInput = normalizeInvitePassword(String(invitePassword));
+        if (group && normalizedInput && normalizeInvitePassword(group.invite_password) === normalizedInput) {
+          authorized = true;
+        } else {
+          await recordFailedAttempt(supabase, clientIp(req));
+        }
       }
 
       if (!authorized) {

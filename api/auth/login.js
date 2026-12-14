@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "../admin/_lib/rateLimit.js";
 import { createSessionToken, hasSessionSecret, jsonMethod } from "../admin/_lib/session.js";
-import { getServiceClient } from "../admin/_lib/supabase.js";
+import { findInviteGroupByPassword, getServiceClient } from "../admin/_lib/supabase.js";
 import { sessionResponse } from "../admin/_lib/dinnerEvent.js";
 
 function safeEqual(a, b) {
@@ -47,12 +47,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { data, error } = await supabase
-      .from("invite_groups")
-      .select("id")
-      .eq("invite_password", password)
-      .maybeSingle();
-    if (error) throw error;
+    const data = await findInviteGroupByPassword(supabase, password);
 
     if (data) {
       const { data: dinnerGuests, error: guestError } = await supabase

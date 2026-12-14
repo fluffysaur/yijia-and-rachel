@@ -2,6 +2,7 @@
 // existing guests (unique violation) and the admin list showed groups with no guests.
 import { describe, expect, it } from "vitest";
 import { applyDiff, loadExisting } from "../notion-sync.js";
+import { invitePasswordWords, normalizeInvitePassword } from "./invitePassword.js";
 import { buildPlannedGroups, diffNotionSync } from "./notionSync.js";
 import { cappedSupabase } from "./testing/cappedSupabase.js";
 
@@ -45,7 +46,9 @@ describe("Notion sync with more than 1,000 guest rows", () => {
     expect(groupsWithGuests.size).toBe(planned.groups.length);
 
     const passwords = supabase.tables.invite_groups.map((group) => group.invite_password);
-    expect(new Set(passwords).size).toBe(passwords.length);
+    expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(passwords.length);
+    expect(passwords[0]).toMatch(/^guest-0-[a-z]+$/);
+    expect(invitePasswordWords).toContain(passwords[0].split("-").at(-1));
 
     const inserts = supabase.requests.filter((request) => request.op === "insert");
     expect(inserts.length).toBeLessThanOrEqual(10);
@@ -76,5 +79,53 @@ describe("Notion sync with more than 1,000 guest rows", () => {
     expect(diff.guestInserts.length).toBeGreaterThan(0);
     expect(supabase.tables.invite_guests).toHaveLength(totalGuests);
     expect(new Set(supabase.tables.invite_guests.map((guest) => guest.notion_page_id)).size).toBe(totalGuests);
+  });
+
+  it("gives same-name Notion guests distinct words and keeps existing passwords when names change", async () => {
+    const supabase = cappedSupabase({
+      invite_groups: [
+        {
+          id: "existing-1",
+          group_name: "Old Name",
+          notion_group_key: "solo:page-existing",
+          invite_password: "rose-sage-lake-1234",
+          invited_at: null,
+        },
+      ],
+      invite_guests: [
+        {
+          id: "existing-guest-1",
+          invite_group_id: "existing-1",
+          name: "Old Name",
+          is_plus_one: false,
+          slot_type: "guest",
+          notion_page_id: "page-existing",
+          church_invited: true,
+          dinner_invited: false,
+          sort_order: 0,
+        },
+      ],
+      rsvp_responses: [],
+    });
+
+    const nextPlanned = buildPlannedGroups([
+      { pageId: "page-existing", name: "Renamed Guest", church: true, dinner: false, churchPlusOnes: 0, dinnerPlusOnes: 0, churchKids: 0, dinnerKids: 0, tableName: null },
+      { pageId: "page-dup-1", name: "Marcus Lee", church: true, dinner: false, churchPlusOnes: 0, dinnerPlusOnes: 0, churchKids: 0, dinnerKids: 0, tableName: null },
+      { pageId: "page-dup-2", name: "Marcus Lee", church: true, dinner: false, churchPlusOnes: 0, dinnerPlusOnes: 0, churchKids: 0, dinnerKids: 0, tableName: null },
+    ]);
+
+    await sync(supabase, nextPlanned);
+
+    const existing = supabase.tables.invite_groups.find((g) => g.id === "existing-1");
+    expect(existing.group_name).toBe("Renamed Guest");
+    expect(existing.invite_password).toBe("rose-sage-lake-1234");
+
+    const marcusPasswords = supabase.tables.invite_groups
+      .filter((g) => g.group_name === "Marcus Lee")
+      .map((g) => g.invite_password);
+    expect(marcusPasswords).toHaveLength(2);
+    expect(marcusPasswords[0]).toMatch(/^marcus-lee-[a-z]+$/);
+    expect(marcusPasswords[1]).toMatch(/^marcus-lee-[a-z]+$/);
+    expect(marcusPasswords[0]).not.toBe(marcusPasswords[1]);
   });
 });

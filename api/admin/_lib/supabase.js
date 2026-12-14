@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { createInvitePassword } from "./invitePassword.js";
+import { createInvitePassword, createUniquePasswordForName, normalizeInvitePassword } from "./invitePassword.js";
 import { selectAll } from "./paged.js";
 
 let client = null;
@@ -73,19 +73,23 @@ export function mapInviteGroup(row, guestRows = null) {
   };
 }
 
-/** `count` fresh passwords, distinct from each other and from every existing invite password. */
-export async function createUniqueInvitePasswords(supabase, count, generate = createInvitePassword) {
-  if (count <= 0) return [];
+/** Fresh passwords for `namesOrCount`, distinct (ignoring case/spaces/hyphens) from each other and existing invites. */
+export async function createUniqueInvitePasswords(supabase, namesOrCount, generate = createInvitePassword) {
+  const names = typeof namesOrCount === "number"
+    ? Array.from({ length: Math.max(0, namesOrCount) }, () => "")
+    : Array.from(namesOrCount ?? []);
+  if (names.length === 0) return [];
   const rows = await selectAll(supabase, "invite_groups", "invite_password");
-  const taken = new Set(rows.map((row) => row.invite_password).filter(Boolean));
-  const passwords = [];
-  while (passwords.length < count) {
-    const candidate = generate();
-    if (taken.has(candidate)) continue;
-    taken.add(candidate);
-    passwords.push(candidate);
-  }
-  return passwords;
+  const taken = new Set(rows.map((row) => normalizeInvitePassword(row.invite_password)).filter(Boolean));
+  return names.map((name) => createUniquePasswordForName(name, taken, generate));
+}
+
+/** Look up an invite group by password, ignoring case, spaces, and hyphens. */
+export async function findInviteGroupByPassword(supabase, password) {
+  const normalized = normalizeInvitePassword(password);
+  if (!normalized) return null;
+  const rows = await selectAll(supabase, "invite_groups", "id,invite_password");
+  return rows.find((row) => normalizeInvitePassword(row.invite_password) === normalized) ?? null;
 }
 
 export function mapResponse(row) {

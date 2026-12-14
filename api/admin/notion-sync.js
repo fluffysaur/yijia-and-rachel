@@ -138,7 +138,11 @@ export async function applyDiff(supabase, { diff, planned }) {
   const groupIds = new Map();
   const plannedByKey = new Map(planned.groups.map((group) => [group.key, group]));
 
-  const passwords = await createUniqueInvitePasswords(supabase, diff.groupCreates.length);
+  const newInviteNames = diff.groupCreates.map((create) => {
+    const mainGuest = plannedByKey.get(create.notionGroupKey)?.guests.find((guest) => !guest.isPlusOne);
+    return mainGuest?.name ?? create.groupName;
+  });
+  const passwords = await createUniqueInvitePasswords(supabase, newInviteNames);
   const refByKey = new Map(diff.groupCreates.map((create) => [create.notionGroupKey, create.ref]));
   for (const creates of chunk(diff.groupCreates, INSERT_CHUNK_SIZE)) {
     const offset = diff.groupCreates.indexOf(creates[0]);

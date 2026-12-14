@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
-import { invitePasswordWords } from "./invitePassword";
+import { formatInviteNameSlug, invitePasswordWords, normalizeInvitePassword } from "./invitePassword";
 import {
   createDemoSessionForPassword,
   getAdminSummary,
@@ -44,9 +44,49 @@ describe("demo RSVP repository", () => {
     const summary = await getAdminSummary();
 
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0].invitePassword).toMatch(/^demo-/);
+    expect(rows[0].invitePassword).toBe("ah-gong-lim-oak");
     expect(summary.totalInviteGroups).toBe(rows.length);
     expect(summary.repliedGroups).toBeLessThan(summary.totalInviteGroups);
+  });
+
+  it("refuses manual demo passwords that match another invite ignoring case, spaces, and hyphens", async () => {
+    const first = await seedDemoInvite({
+      groupName: "Marcus Lee",
+      invitePassword: "marcus-lee-maple",
+      guests: [{ name: "Marcus Lee", churchInvited: true, dinnerInvited: false }],
+    });
+    const second = await seedDemoInvite({
+      groupName: "Daniel Tan",
+      invitePassword: "daniel-tan-oak",
+      guests: [{ name: "Daniel Tan", churchInvited: true, dinnerInvited: false }],
+    });
+
+    await expect(
+      updateAdminInviteGroup({
+        id: second.id,
+        invitePassword: "Marcus Lee Maple",
+        guests: [],
+        notes: "",
+      }),
+    ).rejects.toThrow(/unique/i);
+
+    await expect(
+      updateAdminInviteGroup({
+        id: second.id,
+        invitePassword: "marcusleemaple",
+        guests: [],
+        notes: "",
+      }),
+    ).rejects.toThrow(/unique/i);
+
+    await expect(
+      updateAdminInviteGroup({
+        id: first.id,
+        invitePassword: "Marcus Lee Maple",
+        guests: [],
+        notes: "",
+      }),
+    ).resolves.toMatchObject({ invitePassword: "Marcus Lee Maple" });
   });
 
   it("saves admin edits without changing the guest list", async () => {
@@ -184,31 +224,53 @@ describe("demo RSVP repository", () => {
     ).rejects.toThrow("The RSVP deadline has passed.");
   });
 
-  it("only signs in with the admin password or an invite password", () => {
+  it("only signs in with the admin password (exact) or an invite password (ignoring case, spaces, hyphens)", () => {
     expect(createDemoSessionForPassword("dinner")).toBeNull();
     expect(createDemoSessionForPassword("church")).toBeNull();
-    expect(createDemoSessionForPassword("demo-family-tan")).toMatchObject({
+    expect(createDemoSessionForPassword("ADMIN")).toBeNull();
+    expect(createDemoSessionForPassword("a d m i n")).toBeNull();
+    expect(createDemoSessionForPassword("daniel-tan-maple")).toMatchObject({
+      role: "full",
+      inviteGroupId: "demo-family-tan",
+    });
+    expect(createDemoSessionForPassword("Daniel Tan Maple")).toMatchObject({
+      role: "full",
+      inviteGroupId: "demo-family-tan",
+    });
+    expect(createDemoSessionForPassword("danieltanmaple")).toMatchObject({
       role: "full",
       inviteGroupId: "demo-family-tan",
     });
   });
 
-  it("regenerates every invite password to a distinct strong password", async () => {
+  it("regenerates every invite password to <name>-<word> and keeps same-name invites distinct", async () => {
+    await seedDemoInvite({
+      groupName: "Marcus Lee",
+      invitePassword: "legacy-pass-1",
+      guests: [{ name: "Marcus Lee", churchInvited: true, dinnerInvited: false }],
+    });
     const before = await listAdminInvites();
     const { updated } = await regenerateInvitePasswords();
     const after = await listAdminInvites();
 
     expect(updated).toBe(before.length);
     const passwords = after.map((row) => row.invitePassword ?? "");
-    expect(new Set(passwords).size).toBe(passwords.length);
-    for (const password of passwords) {
-      const parts = password.split("-");
-      expect(parts).toHaveLength(4);
-      expect(parts.slice(0, 3).every((word) => (invitePasswordWords as readonly string[]).includes(word))).toBe(true);
-      expect(parts[3]).toMatch(/^[1-9]\d{3}$/);
+    expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(passwords.length);
+    for (const row of after) {
+      const mainGuest = row.guests.find((guest) => !guest.isPlusOne)?.name || row.groupName;
+      const slug = formatInviteNameSlug(mainGuest);
+      const pw = row.invitePassword ?? "";
+      expect(pw.startsWith(`${slug}-`)).toBe(true);
+      const word = pw.slice(slug.length + 1);
+      expect((invitePasswordWords as readonly string[]).includes(word)).toBe(true);
     }
+    const marcusPasswords = after
+      .filter((row) => row.groupName === "Marcus Lee")
+      .map((row) => row.invitePassword);
+    expect(marcusPasswords).toHaveLength(2);
+    expect(marcusPasswords[0]).not.toBe(marcusPasswords[1]);
     expect(createDemoSessionForPassword(before[0].invitePassword ?? "")).toBeNull();
-    expect(createDemoSessionForPassword(passwords[0])).toMatchObject({ inviteGroupId: after[0].id });
+    expect(createDemoSessionForPassword(after[0].invitePassword ?? "")).toMatchObject({ inviteGroupId: after[0].id });
   });
 
   it("persists demo deadline, templates, and invited status", async () => {

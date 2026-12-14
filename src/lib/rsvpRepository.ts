@@ -19,7 +19,12 @@ import { readAccessSession, sessionDurationForRole, type AccessRole, type Access
 import { getSupabaseBrowserClient } from "./supabase";
 import { buildAdminSummary } from "./adminSummary";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
-import { createInvitePassword } from "./invitePassword";
+import {
+  createUniquePasswordForName,
+  formatInviteNameSlug,
+  invitePasswordWords,
+  normalizeInvitePassword,
+} from "./invitePassword";
 import type { NotionConflictSide, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
@@ -28,8 +33,23 @@ const demoResponsesStorageKey = "wedding-demo-rsvp-responses-v3";
 const demoRsvpSettingsStorageKey = "wedding-demo-rsvp-settings";
 const demoInviteMessageTemplatesStorageKey = "wedding-demo-invite-message-templates";
 
+function mainGuestName(invite: Pick<InviteGroup, "groupName" | "guests">) {
+  return invite.guests.find((guest) => !guest.isPlusOne)?.name || invite.groupName;
+}
+
+function deterministicWordIndex(seed: string) {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  }
+  return hash % invitePasswordWords.length;
+}
+
 function demoInvitePassword(invite: InviteGroup) {
-  return invite.invitePassword?.trim() || `demo-${invite.id.replace(/^demo-/, "")}`;
+  if (invite.invitePassword?.trim()) return invite.invitePassword.trim();
+  const slug = formatInviteNameSlug(mainGuestName(invite));
+  const word = invitePasswordWords[deterministicWordIndex(invite.id || slug)];
+  return `${slug}-${word}`;
 }
 
 function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest {
@@ -140,7 +160,12 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
     };
   }
 
-  const invite = readDemoInviteGroups().find((row) => row.invitePassword === normalizedPassword);
+  const normalizedInvitePassword = normalizeInvitePassword(password);
+  const invite = normalizedInvitePassword
+    ? readDemoInviteGroups().find(
+        (row) => normalizeInvitePassword(row.invitePassword ?? "") === normalizedInvitePassword,
+      )
+    : undefined;
   if (invite) {
     const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited) ? "full" : "lunch";
     return {
@@ -410,10 +435,25 @@ export async function updateAdminInviteGroup(input: {
       throw new Error("Invite not found.");
     }
 
+    const trimmedPassword = input.invitePassword.trim();
+    const normalizedPassword = normalizeInvitePassword(trimmedPassword);
+    if (!trimmedPassword || !normalizedPassword) {
+      throw new Error("Invite password is required.");
+    }
+    if (
+      invites.some(
+        (invite) =>
+          invite.id !== input.id &&
+          normalizeInvitePassword(invite.invitePassword ?? "") === normalizedPassword,
+      )
+    ) {
+      throw new Error("Invite password must be unique.");
+    }
+
     const editById = new Map(input.guests.map((guest) => [guest.id, guest]));
     const updated = withDemoInviteDefaults({
       ...existing,
-      invitePassword: input.invitePassword.trim(),
+      invitePassword: trimmedPassword,
       guests: existing.guests.map((guest) => ({ ...guest, ...editById.get(guest.id) })),
       notes: input.notes.trim() || null,
     });
@@ -549,12 +589,10 @@ export async function regenerateInvitePasswords(): Promise<{ updated: number }> 
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();
     const used = new Set<string>();
-    const next = invites.map((invite) => {
-      let password = createInvitePassword();
-      while (used.has(password)) password = createInvitePassword();
-      used.add(password);
-      return { ...invite, invitePassword: password };
-    });
+    const next = invites.map((invite) => ({
+      ...invite,
+      invitePassword: createUniquePasswordForName(mainGuestName(invite), used),
+    }));
     writeDemoInviteGroups(next);
     return { updated: next.length };
   }
@@ -685,8 +723,10 @@ export async function getGuestCheckInState(input: {
     let group: InviteGroup | undefined;
 
     if (input.invitePassword) {
-      const normalized = input.invitePassword.trim().toLowerCase();
-      group = invites.find((item) => (item.invitePassword || "").trim().toLowerCase() === normalized);
+      const normalized = normalizeInvitePassword(input.invitePassword);
+      group = normalized
+        ? invites.find((item) => normalizeInvitePassword(item.invitePassword ?? "") === normalized)
+        : undefined;
     } else if (input.inviteGroupId) {
       group = invites.find((item) => item.id === input.inviteGroupId);
     }

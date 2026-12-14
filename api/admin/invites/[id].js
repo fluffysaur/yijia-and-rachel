@@ -1,5 +1,7 @@
+import { normalizeInvitePassword } from "../_lib/invitePassword.js";
 import { applyGuestEdits } from "../_lib/notionSync.js";
 import { pushToNotionSafely } from "../_lib/notionPush.js";
+import { selectAll } from "../_lib/paged.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
   buildGroupNormalizedName,
@@ -57,8 +59,20 @@ export default async function handler(req, res) {
       customName: guest.isPlusOne ? guest.customName : null,
     }));
 
-    if (!invitePassword) {
+    const normalizedPassword = normalizeInvitePassword(invitePassword);
+    if (!invitePassword || !normalizedPassword) {
       res.status(400).json({ error: "Invite password is required." });
+      return;
+    }
+
+    const existingGroups = await selectAll(supabase, "invite_groups", "id,invite_password");
+    const duplicate = existingGroups.find(
+      (group) =>
+        String(group.id) !== String(req.query.id) &&
+        normalizeInvitePassword(group.invite_password) === normalizedPassword,
+    );
+    if (duplicate) {
+      res.status(409).json({ error: "Invite password must be unique." });
       return;
     }
 
