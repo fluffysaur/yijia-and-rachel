@@ -20,7 +20,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const [selected, setSelected] = useState<InviteWithRsvp | null>(null);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [message, setMessage] = useState<string | null>(null);
+    const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(
+        null,
+    );
     const [rsvpDeadline, setRsvpDeadline] = useState<string | null>(null);
     const [editingRsvp, setEditingRsvp] = useState(false);
     const [nowMs, setNowMs] = useState(() => Date.now());
@@ -36,7 +38,13 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             })
             .catch((error) => {
                 if (active) {
-                    setMessage(error instanceof Error ? error.message : "Unable to load RSVP deadline.");
+                    setFeedback({
+                        tone: "error",
+                        text:
+                            error instanceof Error
+                                ? error.message
+                                : "Unable to load RSVP deadline.",
+                    });
                 }
             });
 
@@ -73,7 +81,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             .then(async () => {
                 if (active) {
                     setLoading(true);
-                    setMessage(null);
+                    setFeedback(null);
                     setEditingRsvp(false);
                 }
                 return getInviteWithRsvp(directInviteGroupId);
@@ -89,7 +97,10 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     signOut();
                     return;
                 }
-                setMessage(error instanceof Error ? error.message : "Unable to load RSVP details.");
+                setFeedback({
+                    tone: "error",
+                    text: error instanceof Error ? error.message : "Unable to load RSVP details.",
+                });
             })
             .finally(() => {
                 if (active) {
@@ -105,30 +116,48 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const handleSubmit = async (draft: RsvpDraft) => {
         if (!selected) return;
         if (!isRsvpOpen) {
-            setMessage("The RSVP deadline has passed. Please contact us for changes.");
+            setFeedback({
+                tone: "error",
+                text: "The RSVP deadline has passed. Please contact us for changes.",
+            });
             return;
         }
 
         const validation = validateRsvpDraft(selected.inviteGroup, draft);
         if (!validation.valid) {
-            setMessage(validation.errors.join(" "));
+            setFeedback({ tone: "error", text: validation.errors.join(" ") });
             return;
         }
 
         setSubmitting(true);
-        setMessage(null);
+        setFeedback(null);
         try {
             const wasEditing = Boolean(selected.rsvp);
+            const hasAttending = draft.guests.some(
+                (guest) => guest.churchAttending || guest.dinnerAttending,
+            );
             const updated = await submitGuestRsvp(draft);
             setSelected(filterInviteWithRsvpForRole(updated, role));
             setEditingRsvp(false);
-            setMessage(wasEditing ? "RSVP updated." : "RSVPed.");
+            setFeedback({
+                tone: "success",
+                text: hasAttending
+                    ? wasEditing
+                        ? "RSVP updated."
+                        : "RSVP received. We look forward to celebrating with you!"
+                    : wasEditing
+                      ? "RSVP updated — thank you for letting us know you're unable to attend."
+                      : "Thank you for letting us know you're unable to attend.",
+            });
         } catch (error) {
             if (error instanceof SessionExpiredError) {
                 signOut();
                 return;
             }
-            setMessage(error instanceof Error ? error.message : "Unable to submit RSVP.");
+            setFeedback({
+                tone: "error",
+                text: error instanceof Error ? error.message : "Unable to submit RSVP.",
+            });
         } finally {
             setSubmitting(false);
         }
@@ -147,7 +176,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
         ? "The RSVP deadline has passed. Please contact us for changes."
         : deadlineLabel
             ? `You can edit this RSVP until ${deadlineLabel}.`
-            : "You can edit this RSVP until the RSVP deadline is set.";
+            : "You can update your RSVP anytime before RSVPs close.";
 
     return (
         <div className={compact ? "" : "section-shell max-w-4xl"}>
@@ -170,8 +199,17 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                         "Sign in with the password from your invite to RSVP."
                     )}
                 </p>
-            ) : message ? (
-                <p className="rounded-xs bg-rose/10 p-3 text-small text-rose">{message}</p>
+            ) : feedback ? (
+                <p
+                    role={feedback.tone === "error" ? "alert" : "status"}
+                    className={
+                        feedback.tone === "success"
+                            ? "rounded-xs border border-sage/30 bg-sage/10 p-3 text-small text-ink"
+                            : "rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose"
+                    }
+                >
+                    {feedback.text}
+                </p>
             ) : loading ? (
                 <div className="flex items-center gap-2 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
                     <LoaderCircle
@@ -201,7 +239,10 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             rsvp={selected.rsvp}
                             canEdit={canEditSelectedRsvp}
                             lockedMessage={lockedMessage}
-                            onEdit={() => setEditingRsvp(true)}
+                            onEdit={() => {
+                                setFeedback(null);
+                                setEditingRsvp(true);
+                            }}
                         />
                     )
                 ) : selected ? (
