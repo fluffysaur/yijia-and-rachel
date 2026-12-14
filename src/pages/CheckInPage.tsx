@@ -15,13 +15,12 @@ export function CheckInPage() {
   const [searchParams] = useSearchParams();
   const { session, signIn, signOut } = useAuth();
 
-  const urlPassword = searchParams.get("password") || "";
   const urlEvent = searchParams.get("event");
   const requestedEvent: CheckInEventType | undefined =
     urlEvent === "dinner" || urlEvent === "ceremony" ? urlEvent : undefined;
 
-  const [passwordInput, setPasswordInput] = useState(urlPassword);
-  const [loading, setLoading] = useState(Boolean(urlPassword || session?.inviteGroupId));
+  const [passwordInput, setPasswordInput] = useState("");
+  const [loading, setLoading] = useState(Boolean(session?.inviteGroupId));
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -59,20 +58,17 @@ export function CheckInPage() {
   useEffect(() => {
     let active = true;
 
-    if (!urlPassword && !session?.inviteGroupId) {
+    if (!session?.inviteGroupId) {
       return;
     }
 
-    const credentials = urlPassword
-      ? { invitePassword: urlPassword, event: requestedEvent }
-      : { inviteGroupId: session?.inviteGroupId || undefined, event: requestedEvent };
+    const inviteGroupId = session.inviteGroupId;
 
     void (async () => {
       try {
-        const activeEvent = credentials.event ?? (await getActiveCheckInEvent());
+        const activeEvent = requestedEvent ?? (await getActiveCheckInEvent());
         const state = await getGuestCheckInState({
-          inviteGroupId: credentials.inviteGroupId,
-          invitePassword: credentials.invitePassword,
+          inviteGroupId,
           eventType: activeEvent,
         });
 
@@ -92,7 +88,7 @@ export function CheckInPage() {
     return () => {
       active = false;
     };
-  }, [session?.inviteGroupId, urlPassword, requestedEvent]);
+  }, [session?.inviteGroupId, requestedEvent]);
 
   const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
