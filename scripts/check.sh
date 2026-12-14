@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Quality gate with minimal output: one line per step, last 40 lines on failure.
-# Usage: scripts/check.sh [lint|build|test|e2e ...]   (default: lint build test)
+# Usage: scripts/check.sh [lint|build|test|e2e ...]   (default: lint build bundle test)
 set -u
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(lint build test)
+[ ${#steps[@]} -eq 0 ] && steps=(lint build bundle test)
 cmd_for() {
     case "$1" in
         lint) echo "pnpm run lint" ;;
         build) echo "pnpm run build" ;;
+        bundle) echo "node scripts/check-bundle.mjs" ;;
         test) echo "pnpm test" ;;
         e2e) echo "pnpm run test:e2e" ;;
         *) echo "" ;;

@@ -4,6 +4,11 @@ import { defaultInviteMessageTemplates } from "../../../lib/inviteMessage";
 import * as repository from "../../../lib/rsvpRepository";
 import { AdminInviteMessageSettings } from "./AdminInviteMessageSettings";
 
+vi.mock("../../auth/AuthContext", async () => {
+    const { demoDinnerEvent } = await import("../../../data/demo");
+    return { useAuth: () => ({ session: { dinnerEvent: demoDinnerEvent } }) };
+});
+
 vi.mock("../../../lib/rsvpRepository", () => ({
     getInviteMessageTemplates: vi.fn(),
     updateInviteMessageTemplates: vi.fn(),

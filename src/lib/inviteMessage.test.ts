@@ -6,7 +6,7 @@ import {
   getSendBlockers,
 } from "./inviteMessage";
 import type { InviteGroup } from "../types/rsvp";
-import type { EventDetails } from "../types/wedding";
+import { demoDinnerEvent as dinnerEvent } from "../data/demo";
 
 const baseInvite: InviteGroup = {
   id: "invite-1",
@@ -49,20 +49,6 @@ const baseInvite: InviteGroup = {
   notes: null,
 };
 
-const dinnerEvent: EventDetails = {
-  id: "dinner",
-  title: "Dinner Banquet",
-  date: "1 January 2030",
-  startTime: "6:00 PM",
-  endTime: "9:00 PM",
-  venueName: "Example Hall",
-  address: "1 Sample Road",
-  attire: "",
-  description: "",
-  mapUrl: "",
-  mapEmbedUrl: "",
-};
-
 const common = {
   dinnerEvent,
   siteUrl: "https://wedding.test",
@@ -80,15 +66,15 @@ describe("invite message generator", () => {
 
     expect(message).toContain("Dear Tan Family");
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
-    expect(message).not.toContain("Dinner Banquet");
+    expect(message).not.toContain(dinnerEvent.title);
   });
 
   it("includes dinner details for dinner-invited groups", () => {
     const message = buildInviteMessage({ invite: dinnerInvite, templates: defaultInviteMessageTemplates, ...common });
 
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
-    expect(message).toContain("Dinner Banquet");
-    expect(message).toContain("Example Hall");
+    expect(message).toContain(dinnerEvent.title);
+    expect(message).toContain(dinnerEvent.venueName);
   });
 
   it("replaces placeholders; {groupName} equals {inviteName}", () => {

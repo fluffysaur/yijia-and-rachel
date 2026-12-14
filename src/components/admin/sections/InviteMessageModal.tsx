@@ -1,12 +1,12 @@
 import { Check, Clipboard, Pencil } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { InviteMessagePreview } from "../InviteMessagePreview";
 import { InviteTemplateEditor } from "../InviteTemplateEditor";
 import { getTemplatePlaceholders } from "../../../lib/invitePlaceholders";
-import { getDinnerEvent } from "../../../lib/dinnerEventSource";
 import {
     buildInviteMessage,
     buildInviteSegments,
@@ -107,7 +107,7 @@ function InviteMessageContent({
     const panelRef = useRef<HTMLDivElement | null>(null);
     const blockerId = useId();
 
-    const dinnerEvent = useMemo(() => getDinnerEvent(), []);
+    const dinnerEvent = useAuth().session?.dinnerEvent ?? null;
     const withDinner = hasDinnerInvite(row);
     const savedTemplate = templates ? (withDinner ? templates.dinnerTemplate : templates.lunchTemplate) : "";
 

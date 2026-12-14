@@ -49,10 +49,6 @@ export function hasDinnerInvite(invite: Pick<InviteGroup, "guests">) {
     return invite.guests.some((guest) => guest.dinnerInvited);
 }
 
-function findEvent(eventId: EventDetails["id"]) {
-    return siteContent.events.find((event) => event.id === eventId);
-}
-
 function formatEventDetails(event: EventDetails | undefined) {
     if (!event) return "";
 
@@ -98,7 +94,7 @@ export function getSendBlockers(input: {
         blockers.push({ code: "password", message: "This invite has no password yet. Add one before sending." });
     }
     if (hasDinnerInvite(input.invite) && !input.dinnerEvent) {
-        blockers.push({ code: "dinnerEvent", message: "The dinner details are not available. Reload and try again." });
+        blockers.push({ code: "dinnerEvent", message: "The dinner details are missing. Sign out, then sign in again." });
     }
     return blockers;
 }
@@ -116,7 +112,7 @@ export type InviteMessageInput = {
 
 /** The finished message as styled segments, for on-screen preview and for conversion. */
 export function buildInviteSegments(input: InviteMessageInput): InviteSegment[] {
-    const lunchDetails = formatEventDetails(findEvent("ceremony"));
+    const lunchDetails = formatEventDetails(siteContent.ceremony);
     const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(input.dinnerEvent ?? undefined) : "";
     const eventDetails = [lunchDetails, dinnerDetails].filter(Boolean).join("\n\n");
     const template =

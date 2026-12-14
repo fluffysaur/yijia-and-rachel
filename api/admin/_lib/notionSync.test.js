@@ -429,6 +429,8 @@ describe("Notion RSVP pull", () => {
     expect(notionReply("Not Attending")).toEqual({ church: false, dinner: false });
     expect(notionReply("Church Only")).toEqual({ church: true, dinner: false });
     expect(notionReply("Sent")).toBeNull();
+    expect(notionReply("Invited")).toBeNull();
+    expect(notionReply("Save-The-Date")).toBeNull();
     expect(notionReply("Not Sent")).toBeNull();
     expect(notionReply("RSVPed")).toBeNull();
     expect(notionReply(null)).toBeNull();
@@ -473,8 +475,8 @@ describe("Notion RSVP pull", () => {
     expect(diff.invitedUpdates).toEqual([]);
   });
 
-  it("clears a Notion-sourced reply when Notion goes back to Sent", () => {
-    const planned = plan([notionPage("p1", { name: "Guest A", dinner: true, rsvp: "Sent" })]);
+  it("clears a Notion-sourced reply when Notion returns to Invited", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", dinner: true, rsvp: "Invited" })]);
     const diff = diffNotionSync(planned, [
       linkedGroup(
         { rsvpSource: "notion", invitedAt: "2026-11-01T00:00:00Z" },
@@ -490,6 +492,29 @@ describe("Notion RSVP pull", () => {
       }),
     ]);
     expect(diff.rsvpDeletes).toEqual([{ groupId: "g1", groupName: "Guest A" }]);
+  });
+
+  it("marks the invite sent for Invited and each reply", () => {
+    for (const rsvp of ["Invited", "Attending Both", "Church Only", "Dinner Only", "Not Attending"]) {
+      const planned = plan([notionPage("p1", { name: "Guest A", dinner: true, rsvp })]);
+      const diff = diffNotionSync(planned, [linkedGroup()]);
+      expect(diff.invitedUpdates, rsvp).toEqual([{ groupRef: "g1", groupName: "Guest A" }]);
+    }
+  });
+
+  it("does not mark the invite sent for blank, Not Sent, Save-The-Date or the removed Sent", () => {
+    for (const rsvp of [null, "Not Sent", "Save-The-Date", "Sent"]) {
+      const planned = plan([notionPage("p1", { name: "Guest A", dinner: true, rsvp })]);
+      const diff = diffNotionSync(planned, [linkedGroup()]);
+      expect(diff.invitedUpdates, String(rsvp)).toEqual([]);
+    }
+  });
+
+  it("keeps invited_at when Notion says Save-The-Date", () => {
+    const planned = plan([notionPage("p1", { name: "Guest A", dinner: true, rsvp: "Save-The-Date" })]);
+    const diff = diffNotionSync(planned, [linkedGroup({ invitedAt: "2026-11-01T00:00:00Z" })]);
+    expect(diff.invitedUpdates).toEqual([]);
+    expect(diff.guestUpdates).toEqual([]);
   });
 
   it("leaves website-set attendance alone when Notion has no reply", () => {
@@ -714,6 +739,47 @@ describe("sync conflicts (issue #28)", () => {
     expect(hostUpdate.changes).toContain("kept Notion's Table, +1 name");
     const slotUpdate = diff.guestUpdates.find((update) => update.id === "x2");
     expect(slotUpdate.fields).toMatchObject({ tableName: "Table 1", customName: "Sam Lee" });
+  });
+
+  describe("keeping Notion's side of a conflict", () => {
+    const keepNotion = (group, rsvp) =>
+      diffNotionSync(plan([page({ rsvp })]), [group], { conflictChoices: { x1: "notion" } });
+    const pendingOf = (diff) => diff.guestUpdates.find((update) => update.id === "x1").fields.notionSyncPending;
+
+    it("keeps the Invited write pending for an invited guest with no website RSVP", () => {
+      const invited = { invitedAt: "2026-11-21T00:00:00Z" };
+      for (const rsvp of [null, "Not Sent", "Save-The-Date"]) {
+        const diff = keepNotion(group([host()], invited), rsvp);
+        expect(diff.conflicts).toHaveLength(1);
+        expect(pendingOf(diff), String(rsvp)).toBe(true);
+      }
+    });
+
+    it("clears pending when Notion already has Invited or a reply, or the invite is not sent", () => {
+      const invited = { invitedAt: "2026-11-21T00:00:00Z" };
+      for (const rsvp of ["Invited", "Attending Both", "RSVPed"]) {
+        expect(pendingOf(keepNotion(group([host()], invited), rsvp)), rsvp).toBe(false);
+      }
+      expect(pendingOf(keepNotion(group([host()]), "Not Sent"))).toBe(false);
+    });
+
+    describe("with a website RSVP", () => {
+      const answered = (overrides) =>
+        group([host({ dinnerAttending: true, ...overrides })], { hasRsvp: true, rsvpSource: "site" });
+
+      it("keeps the RSVP write pending when Notion has no matching reply", () => {
+        for (const rsvp of [null, "Not Sent", "Save-The-Date", "Invited"]) {
+          const diff = keepNotion(answered(), rsvp);
+          expect(diff.conflicts[0].fields.map((entry) => entry.field)).toEqual(["table"]);
+          expect(pendingOf(diff), String(rsvp)).toBe(true);
+        }
+      });
+
+      it("clears pending when Notion has the same reply, or the admin takes Notion's reply", () => {
+        expect(pendingOf(keepNotion(answered(), "Dinner Only"))).toBe(false);
+        expect(pendingOf(keepNotion(answered(), "Not Attending"))).toBe(false);
+      });
+    });
   });
 
   it("keeps the website's +1 name when the admin keeps the website", () => {

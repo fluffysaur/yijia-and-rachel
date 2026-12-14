@@ -1,11 +1,11 @@
 import { MessageSquareText, Pencil, RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { InviteMessagePreview } from "../InviteMessagePreview";
 import { InviteTemplateEditor } from "../InviteTemplateEditor";
 import { getTemplatePlaceholders } from "../../../lib/invitePlaceholders";
-import { getDinnerEvent } from "../../../lib/dinnerEventSource";
 import { exampleRsvpDeadline, getExampleInvite } from "../../../lib/inviteExample";
 import { buildInviteSegments, defaultInviteMessageTemplates } from "../../../lib/inviteMessage";
 import { getInviteMessageTemplates, updateInviteMessageTemplates } from "../../../lib/rsvpRepository";
@@ -36,7 +36,7 @@ export function AdminInviteMessageSettings() {
     const [resetError, setResetError] = useState<string | null>(null);
     const sectionRef = useRef<HTMLElement | null>(null);
 
-    const dinnerEvent = useMemo(() => getDinnerEvent(), []);
+    const dinnerEvent = useAuth().session?.dinnerEvent ?? null;
     const active = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
     const emptyTab = draft ? tabs.find((tab) => !draft[tab.key].trim()) : undefined;
     const canEdit = Boolean(draft) && !loading && !loadError;

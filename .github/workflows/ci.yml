@@ -39,6 +39,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Check the build for dinner details
+        run: node scripts/check-bundle.mjs
+
       - name: Unit tests
         run: pnpm test
 

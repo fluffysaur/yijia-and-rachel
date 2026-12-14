@@ -15,10 +15,28 @@ import {
   updateRsvpSettings,
 } from "./rsvpRepository";
 import { seedDemoInvite } from "./testing/seedDemoInvite";
+import { demoDinnerEvent } from "../data/demo";
 
 describe("demo RSVP repository", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it("gives demo dinner details only to dinner invitees and admins", async () => {
+    await seedDemoInvite({
+      groupName: "Lunch Only",
+      invitePassword: "lunch-only-pass",
+      guests: [{ name: "Lunch One", churchInvited: true, dinnerInvited: false }],
+    });
+    await seedDemoInvite({
+      groupName: "Dinner Too",
+      invitePassword: "dinner-too-pass",
+      guests: [{ name: "Dinner One", churchInvited: true, dinnerInvited: true }],
+    });
+
+    expect(createDemoSessionForPassword("lunch-only-pass")).toMatchObject({ role: "lunch", dinnerEvent: null });
+    expect(createDemoSessionForPassword("dinner-too-pass")).toMatchObject({ role: "full", dinnerEvent: demoDinnerEvent });
+    expect(createDemoSessionForPassword("admin")).toMatchObject({ role: "admin", dinnerEvent: demoDinnerEvent });
   });
 
   it("loads seeded invite rows and admin summary in demo mode", async () => {

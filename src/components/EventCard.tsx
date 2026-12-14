@@ -9,7 +9,7 @@ export function EventCard({ event }: { event: EventDetails }) {
             <div className="mb-6">
                 <div>
                     <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">
-                        {event.id === "ceremony" ? "Morning Celebration" : "Evening Celebration"}
+                        {event.label}
                     </p>
                     <h3 className="mt-2 font-display text-4xl text-ink">{event.title}</h3>
                 </div>

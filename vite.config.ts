@@ -72,7 +72,26 @@ function localApiPlugin(mode: string): Plugin {
 
             const adminPassword = env.ADMIN_PASSWORD || "admin";
             if (password === adminPassword) {
-              sendJson(res, 200, { role: "admin", expiresAt, token: tokenFor("admin") });
+              sendJson(res, 200, {
+                role: "admin",
+                expiresAt,
+                token: tokenFor("admin"),
+                // Fictional placeholder so the local admin session is not treated as stale.
+                dinnerEvent: {
+                  id: "dinner",
+                  label: "Evening Celebration",
+                  title: "Demo Dinner",
+                  date: "2027-06-19",
+                  startTime: "6:30 PM",
+                  endTime: "10:30 PM",
+                  venueName: "Demo Banquet Hall",
+                  address: "1 Example Street, Singapore 000000",
+                  attire: "Demo attire",
+                  description: "Demo details only.",
+                  mapUrl: "https://maps.google.com/?q=Singapore",
+                  mapEmbedUrl: "https://maps.google.com/maps?q=Singapore&output=embed"
+                }
+              });
               return;
             }
 

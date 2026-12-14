@@ -14,8 +14,14 @@ export const notionDietaryOptions = [
 
 export const notesMarker = "Website dietary:";
 
-// Notion RSVP statuses that mean a reply is already recorded; "Sent" never overwrites these.
-const repliedStatuses = new Set(["Attending Both", "Church Only", "Dinner Only", "RSVPed", "Not Attending"]);
+// Notion RSVP statuses that need no "Invited" write: a reply is already recorded (RSVPed is the
+// legacy reply), or the row is already Invited. "Invited" never overwrites any of these.
+const settledStatuses = new Set(["Attending Both", "Church Only", "Dinner Only", "RSVPed", "Not Attending", "Invited"]);
+
+/** Whether an invited guest with no website RSVP still needs Notion's RSVP set to "Invited". */
+export function needsInvitedStatus(status) {
+    return !settledStatuses.has(status ?? "");
+}
 const notionTextLimit = 2000;
 
 export function attendanceStatus({ churchAttending, dinnerAttending }) {
@@ -93,10 +99,8 @@ export function buildNotionUpdate({ guest, hasRsvp, invited, page }) {
     const currentStatus = props.RSVP?.status?.name ?? props.RSVP?.select?.name ?? null;
 
     if (!hasRsvp) {
-        if (!invited || (currentStatus && (repliedStatuses.has(currentStatus) || currentStatus === "Sent"))) {
-            return null;
-        }
-        return { RSVP: { status: { name: "Sent" } } };
+        if (!invited || !needsInvitedStatus(currentStatus)) return null;
+        return { RSVP: { status: { name: "Invited" } } };
     }
 
     const { chips, other } = parseDietary(guest.dietaryPreference);
