@@ -1,0 +1,75 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { InviteGroup, InviteGuest, RsvpResponse } from "../types/rsvp";
+import { RsvpDetail } from "./RsvpDetail";
+
+function makeGuest(id: string, name: string, overrides: Partial<InviteGuest> = {}): InviteGuest {
+    return {
+        id,
+        sortOrder: 0,
+        name,
+        isPlusOne: false,
+        customName: null,
+        churchInvited: true,
+        dinnerInvited: true,
+        churchAttending: false,
+        dinnerAttending: false,
+        dinnerMeal: "Standard (Chinese Banquet)",
+        dietaryPreference: "",
+        remarks: "",
+        churchCheckedIn: false,
+        dinnerCheckedIn: false,
+        ...overrides,
+    };
+}
+
+const baseRsvp: RsvpResponse = {
+    id: "rsvp-1",
+    inviteGroupId: "invite-1",
+    responderName: "Alexandrina Montgomery-Featherstone",
+    generalNotes: "",
+    lockedForGuestEdit: false,
+    submittedAt: "2026-12-10T10:00:00Z",
+    updatedAt: "2026-12-10T10:00:00Z",
+};
+
+describe("RsvpDetail", () => {
+    it("displays Declined and a warm message instead of RSVPed, 0 attending when all guests declined", () => {
+        const declinedGroup: InviteGroup = {
+            id: "invite-1",
+            groupName: "Alexandrina Montgomery-Featherstone",
+            guests: [makeGuest("g-1", "Alexandrina Montgomery-Featherstone")],
+        };
+
+        render(<RsvpDetail inviteGroup={declinedGroup} rsvp={baseRsvp} canEdit />);
+
+        expect(screen.getByText("Declined")).toBeInTheDocument();
+        expect(screen.queryByText("RSVPed")).toBeNull();
+        expect(screen.queryByText(/0 attending/i)).toBeNull();
+        expect(
+            screen.getByText(
+                "We're sorry you won't be able to join us. Thank you for letting us know.",
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("displays RSVPed and attending counts when at least one guest is attending", () => {
+        const attendingGroup: InviteGroup = {
+            id: "invite-1",
+            groupName: "Alexandrina Montgomery-Featherstone",
+            guests: [
+                makeGuest("g-1", "Alexandrina Montgomery-Featherstone", {
+                    churchAttending: true,
+                    dinnerAttending: true,
+                    dinnerMeal: "Vegetarian",
+                }),
+            ],
+        };
+
+        render(<RsvpDetail inviteGroup={attendingGroup} rsvp={baseRsvp} canEdit />);
+
+        expect(screen.getByText("RSVPed")).toBeInTheDocument();
+        expect(screen.queryByText("Declined")).toBeNull();
+        expect(screen.getAllByText("1 attending")).toHaveLength(2);
+    });
+});
