@@ -103,7 +103,7 @@ describe("pushToNotion", () => {
         expect(await pushToNotion(seed(), { fetchImpl: vi.fn() })).toBeNull();
     });
 
-    it("writes RSVP status for answered groups and Sent for invited ones, skipping unlinked slots", async () => {
+    it("writes RSVP status for answered groups and Invited for invited ones, skipping unlinked slots", async () => {
         const supabase = seed();
         const writes = {};
         const fetchImpl = vi.fn(async (url, init) => {
@@ -118,10 +118,45 @@ describe("pushToNotion", () => {
         expect(writes["page-1"].RSVP.status.name).toBe("Attending Both");
         expect(writes["page-1"]["Dietary Restrictions"].multi_select).toEqual([{ name: "Halal" }]);
         expect(writes["page-2"].RSVP.status.name).toBe("Not Attending");
-        expect(writes["page-3"]).toEqual({ RSVP: { status: { name: "Sent" } } });
+        expect(writes["page-3"]).toEqual({ RSVP: { status: { name: "Invited" } } });
         expect(writes["page-1"].Table).toBeUndefined();
         expect(Object.keys(writes)).not.toContain("page-1:plus_one:1");
         expect(supabase.tables.invite_guests.every((guest) => !guest.notion_sync_pending)).toBe(true);
+    });
+
+    it("replaces Save-The-Date with Invited and clears pending", async () => {
+        const supabase = seed();
+        const writes = {};
+        const fetchImpl = vi.fn(async (url, init) => {
+            if (init.method === "PATCH") writes[url.split("/").pop()] = JSON.parse(init.body).properties;
+            return { ok: true, json: async () => notionPage("Save-The-Date") };
+        });
+        await pushToNotion(supabase, { guestIds: ["g3"], fetchImpl });
+        expect(writes["page-3"]).toEqual({ RSVP: { status: { name: "Invited" } } });
+        expect(supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending).toBe(false);
+    });
+
+    it("retries a pending guest as Invited", async () => {
+        const supabase = seed();
+        supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending = true;
+        const writes = {};
+        const fetchImpl = vi.fn(async (_url, init) => {
+            if (init.method === "PATCH") writes.body = JSON.parse(init.body).properties;
+            return { ok: true, json: async () => ({}) };
+        });
+        const pages = new Map([["page-3", notionPage("Save-The-Date")]]);
+        const retry = await pushToNotion(supabase, { pendingOnly: true, pages, fetchImpl });
+        expect(retry.updated).toBe(1);
+        expect(writes.body).toEqual({ RSVP: { status: { name: "Invited" } } });
+        expect(supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending).toBe(false);
+    });
+
+    it("leaves a Notion reply untouched for an invited guest without a website RSVP", async () => {
+        const supabase = seed();
+        const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => notionPage("Dinner Only") }));
+        const result = await pushToNotion(supabase, { guestIds: ["g3"], fetchImpl });
+        expect(result.unchanged).toBe(1);
+        expect(fetchImpl.mock.calls.every(([, init]) => init.method !== "PATCH")).toBe(true);
     });
 
     it("writes the table only when asked, for just the given guests", async () => {
@@ -146,7 +181,7 @@ describe("pushToNotion", () => {
             if (url.endsWith("page-2") && init.method === "PATCH") {
                 return { ok: false, status: 502, json: async () => ({ message: "bad gateway" }) };
             }
-            return { ok: true, json: async () => notionPage("Sent") };
+            return { ok: true, json: async () => notionPage("Invited") };
         });
 
         const first = await pushToNotion(supabase, { groupIds: ["answered"], fetchImpl: failing });
@@ -155,7 +190,7 @@ describe("pushToNotion", () => {
         const pending = () => supabase.tables.invite_guests.filter((guest) => guest.notion_sync_pending).map((guest) => guest.id);
         expect(pending()).toEqual(["g2"]);
 
-        const pages = new Map([["page-2", notionPage("Sent")]]);
+        const pages = new Map([["page-2", notionPage("Invited")]]);
         const ok = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
         const retry = await pushToNotion(supabase, { pendingOnly: true, pages, fetchImpl: ok });
         expect(retry).toEqual({ updated: 1, unchanged: 0, deferred: 0, failed: 0, errors: [] });

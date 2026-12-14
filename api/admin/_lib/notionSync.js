@@ -4,7 +4,7 @@
 // The website owns: passwords, messages, RSVP answers, and check-ins. +1 names (custom_name) are shared:
 // a non-blank Notion "Plus One Name" is pulled in, and website names are written back to Notion.
 // Shared fields edited on both sides since the last sync are reported as conflicts (issue #28).
-import { attendanceStatus, dietaryFromNotion, sameDietary } from "./notionWriteback.js";
+import { attendanceStatus, dietaryFromNotion, needsInvitedStatus, sameDietary } from "./notionWriteback.js";
 import { mapInviteGuest, normalizeName } from "./supabase.js";
 
 const slotLabels = { plus_one: "Plus One", child: "Child" };
@@ -63,7 +63,7 @@ function isLater(a, b) {
 }
 
 // Notion RSVP statuses that record a reply, and which events they mean the guest attends.
-// "Not Sent", "Sent" and the legacy "RSVPed" (no attendance detail) are not replies.
+// "Not Sent", "Save-The-Date", "Invited" and the legacy "RSVPed" (no attendance detail) are not replies.
 const notionReplies = {
   "Attending Both": { church: true, dinner: true },
   "Church Only": { church: true, dinner: false },
@@ -78,7 +78,7 @@ export function notionReply(status) {
 
 /** Notion statuses that mean the invite has gone out (so the website should show it as sent). */
 export function notionMarksInvited(status) {
-  return status === "Sent" || Boolean(notionReply(status));
+  return status === "Invited" || Boolean(notionReply(status));
 }
 
 function buildSlots(row, slotType, churchCount, dinnerCount) {
@@ -438,8 +438,12 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
       const keepNotionRsvp = !plannedGuest.isPlusOne && notionWinsField(plannedGuest.key, "rsvp");
       fields.rsvp = siteOwned && !keepNotionRsvp ? null : notionRsvpFields(plannedGuest, current);
       if (hostConflict?.choice === "notion") {
-        // Notion's values are now the website's, so there is nothing left to write back.
-        fields.notionSyncPending = false;
+        // The fields the admin chose are now the same on both sides. The guest stays pending only if the
+        // website still owes Notion a status: its RSVP, or "Invited" when there is no website RSVP.
+        // The write-back after the sync then sends it, and finds the chosen fields already matching.
+        fields.notionSyncPending = siteOwned
+          ? !keepNotionRsvp && attendanceStatus(current) !== plannedGuest.rsvpStatus
+          : Boolean(match?.invitedAt) && needsInvitedStatus(plannedGuest.rsvpStatus);
         if (notionWinsField(plannedGuest.key, "dietary")) fields.dietaryPreference = plannedGuest.notionDietary;
       }
       // Keeping the website's +1 name: don't pull Notion's; the write-back after the sync pushes it.
