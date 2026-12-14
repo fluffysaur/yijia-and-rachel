@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { clientIp, isRateLimited, recordFailedAttempt, sendRateLimited } from "../admin/_lib/rateLimit.js";
 import { createSessionToken, hasSessionSecret, jsonMethod } from "../admin/_lib/session.js";
 import { getServiceClient } from "../admin/_lib/supabase.js";
+import { sessionResponse } from "../admin/_lib/dinnerEvent.js";
 
 function safeEqual(a, b) {
   const digest = (value) => createHash("sha256").update(value).digest();
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
   }
 
   if (safeEqual(password, adminPassword)) {
-    res.status(200).json(createSessionToken("admin"));
+    res.status(200).json(sessionResponse(createSessionToken("admin")));
     return;
   }
 
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
 
       // The role always comes from the invite: any dinner-invited guest unlocks full details.
       const role = (dinnerGuests ?? []).length > 0 ? "full" : "lunch";
-      res.status(200).json(createSessionToken(role, String(data.id)));
+      res.status(200).json(sessionResponse(createSessionToken(role, String(data.id))));
       return;
     }
   } catch (error) {

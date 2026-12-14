@@ -57,3 +57,41 @@ test.describe("Entry Gate & Navigation Smoke", () => {
         await expect(page.getByRole("main")).toBeVisible();
     });
 });
+
+test.describe("Dinner details visibility", () => {
+    test("dinner invitees see the dinner card after signing in", async ({ page }) => {
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("demo-family-tan");
+        await page.getByRole("button", { name: "Enter" }).click();
+
+        await expect(page.getByText("Demo Banquet Hall")).toBeVisible();
+    });
+
+    test("lunch-only guests see no dinner card or dinner copy", async ({ page }) => {
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("demo-lee-and-partner");
+        await page.getByRole("button", { name: "Enter" }).click();
+
+        await expect(page.getByText("Church Wedding Ceremony & Lunch Buffet")).toBeVisible();
+        await expect(page.getByText("Demo Banquet Hall")).toHaveCount(0);
+        await expect(page.getByText(/dinner|banquet|evening/i)).toHaveCount(0);
+    });
+
+    test("a saved dinner-level session without dinner details signs in again", async ({ page }) => {
+        await page.goto("/");
+        await page.evaluate(() => {
+            localStorage.setItem(
+                "wedding-access-session-v2",
+                JSON.stringify({
+                    role: "full",
+                    expiresAt: Date.now() + 60_000,
+                    token: "stale",
+                    inviteGroupId: "demo-family-tan",
+                }),
+            );
+        });
+        await page.reload();
+
+        await expect(page.getByPlaceholder("Password")).toBeVisible();
+    });
+});

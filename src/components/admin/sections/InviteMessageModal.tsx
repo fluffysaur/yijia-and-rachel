@@ -1,5 +1,6 @@
 import { Check, Clipboard, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "../../auth/AuthContext";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { buildInviteMessage, hasDinnerInvite } from "../../../lib/inviteMessage";
@@ -39,6 +40,8 @@ export function InviteMessageModal({
     onMarkInvited: (row: AdminInviteRow) => Promise<void>;
     onClearInvited: (row: AdminInviteRow) => Promise<void>;
 }) {
+    const { session } = useAuth();
+    const dinnerEvent = session?.dinnerEvent ?? null;
     const messageTextRef = useRef<HTMLTextAreaElement | null>(null);
     const [activeTab, setActiveTab] = useState<"invite" | "saveTheDate">("invite");
     const [copyMessage, setCopyMessage] = useState<string | null>(null);
@@ -52,10 +55,11 @@ export function InviteMessageModal({
             invite: row,
             templates,
             rsvpDeadline,
+            dinnerEvent,
             siteUrl: window.location.origin,
             messageType: activeTab,
         });
-    }, [activeTab, row, rsvpDeadline, templates]);
+    }, [activeTab, dinnerEvent, row, rsvpDeadline, templates]);
 
     useEffect(() => {
         if (!copied) return;

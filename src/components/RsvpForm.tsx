@@ -20,12 +20,15 @@ export function RsvpForm({
   onSubmit,
   submitting,
   submitLabel = "Submit RSVP",
+  dinnerNote,
 }: {
   inviteGroup: InviteGroup;
   initialRsvp?: RsvpResponse | null;
   onSubmit: (draft: RsvpDraft) => Promise<void>;
   submitting: boolean;
   submitLabel?: string;
+  // Dinner guidance comes from the signed-in session, not the bundle.
+  dinnerNote?: string;
 }) {
   const hasDinnerInvite = inviteGroup.guests.some((guest) => guest.dinnerInvited);
 
@@ -90,7 +93,7 @@ export function RsvpForm({
           <p className="mt-1 text-base leading-relaxed text-ink/80">
             Select who will attend each portion of our celebration.
             {hasDinnerInvite
-              ? " Dinner is served family-style Chinese banquet; individual Halal and Vegetarian sets are prepared upon request."
+              ? dinnerNote ? ` ${dinnerNote}` : ""
               : " This invite is for the church ceremony and lunch buffet."}
           </p>
         </div>
