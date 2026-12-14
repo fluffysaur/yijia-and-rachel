@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { demoInviteGroups, demoResponses } from "../../../data/demo";
 import type { CheckInEventType } from "../../../types/rsvp";
@@ -38,7 +38,8 @@ describe("AdminCheckInRoster table column", () => {
         const onTableChange = vi.fn(async () => {});
         renderRoster("dinner", onTableChange);
 
-        const input = screen.getByRole("combobox", { name: "Table for Andrew Ong" });
+        const table = screen.getByRole("table");
+        const input = within(table).getByRole("combobox", { name: "Table for Andrew Ong" });
         expect(input).toHaveValue("Table 3");
 
         fireEvent.blur(input);
@@ -55,8 +56,70 @@ describe("AdminCheckInRoster table column", () => {
         fireEvent.change(screen.getByPlaceholderText("Search guest, invite or table..."), {
             target: { value: "table 4" },
         });
-        expect(screen.getByText("Priya Nair")).toBeInTheDocument();
-        expect(screen.queryByText("Andrew Ong")).not.toBeInTheDocument();
+        const table = screen.getByRole("table");
+        expect(within(table).getByText("Priya Nair")).toBeInTheDocument();
+        expect(within(table).queryByText("Andrew Ong")).not.toBeInTheDocument();
+    });
+});
+
+describe("AdminCheckInRoster mobile cards", () => {
+    it("renders stacked mobile cards with check-in toggle and table edit actions", async () => {
+        const onToggleCheckIn = vi.fn();
+        const onTableChange = vi.fn(async () => {});
+
+        render(
+            <AdminCheckInRoster
+                rows={rows}
+                activeEvent="dinner"
+                refreshing={false}
+                onRefresh={() => {}}
+                onToggleCheckIn={onToggleCheckIn}
+                onTableChange={onTableChange}
+            />,
+        );
+
+        const mobileList = screen.getByRole("list", { name: "Check-in roster list" });
+        expect(mobileList.parentElement?.className).toContain("md:hidden");
+        expect(screen.getByRole("table").parentElement?.className).toContain("hidden");
+        expect(screen.getByRole("table").parentElement?.className).toContain("md:block");
+
+        const cards = within(mobileList).getAllByRole("listitem");
+        expect(cards.length).toBeGreaterThan(0);
+
+        const andrewCheckbox = within(mobileList).getByRole("checkbox", { name: "Check in Andrew Ong" });
+        expect(andrewCheckbox.className).toContain("size-11");
+        fireEvent.click(andrewCheckbox);
+        expect(onToggleCheckIn).toHaveBeenCalledWith(
+            expect.objectContaining({ id: rows.find((r) => r.guests.some((g) => g.id === "demo-guest-ong-1"))?.id }),
+            "dinner",
+            "demo-guest-ong-1",
+        );
+
+        const mobileTableInput = within(mobileList).getByRole("combobox", { name: "Table for Andrew Ong" });
+        expect(mobileTableInput.className).toContain("min-h-11");
+        expect(mobileTableInput).toHaveValue("Table 3");
+        fireEvent.change(mobileTableInput, { target: { value: "Table 9" } });
+        await act(async () => {
+            fireEvent.blur(mobileTableInput);
+        });
+        expect(onTableChange).toHaveBeenCalledWith("demo-guest-ong-1", "Table 9");
+    });
+
+    it("renders mobile empty-state message outside the desktop-only table when no attendees match", () => {
+        renderRoster("ceremony");
+
+        fireEvent.change(screen.getByPlaceholderText("Search guest or invite name..."), {
+            target: { value: "nonexistent-attendee-xyz" },
+        });
+
+        const table = screen.getByRole("table");
+        expect(within(table).getByText("No matching attendees for this check-in view.")).toBeInTheDocument();
+
+        const emptyStates = screen.getAllByText("No matching attendees for this check-in view.");
+        expect(emptyStates).toHaveLength(2);
+        const mobileEmptyState = emptyStates.find((el) => !table.contains(el));
+        expect(mobileEmptyState).toBeDefined();
+        expect(mobileEmptyState?.closest(".md\\:hidden")).not.toBeNull();
     });
 });
 
@@ -109,17 +172,22 @@ describe("AdminCheckInRoster pagination", () => {
 
     it("renders 50 rows per page and moves with Next", () => {
         renderMany();
-        expect(screen.getAllByRole("checkbox")).toHaveLength(50);
+        const table = screen.getByRole("table");
+        const mobileList = screen.getByRole("list", { name: "Check-in roster list" });
+        expect(within(table).getAllByRole("checkbox")).toHaveLength(50);
+        expect(within(mobileList).getAllByRole("checkbox")).toHaveLength(50);
         expect(screen.getByText("Showing 1–50 of 120")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
 
         fireEvent.click(screen.getByRole("button", { name: "Next page" }));
         expect(screen.getByText("Showing 51–100 of 120")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
-        expect(screen.getByRole("checkbox", { name: "Check in Guest 050" })).toBeInTheDocument();
+        expect(within(table).getByRole("checkbox", { name: "Check in Guest 050" })).toBeInTheDocument();
+        expect(within(mobileList).getByRole("checkbox", { name: "Check in Guest 050" })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Page 3" }));
-        expect(screen.getAllByRole("checkbox")).toHaveLength(20);
+        expect(within(table).getAllByRole("checkbox")).toHaveLength(20);
+        expect(within(mobileList).getAllByRole("checkbox")).toHaveLength(20);
         expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     });
 
