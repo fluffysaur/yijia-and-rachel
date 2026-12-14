@@ -193,6 +193,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             onSubmit={handleSubmit}
                             submitting={submitting}
                             submitLabel="Save RSVP"
+                            dinnerNote={session?.dinnerEvent?.rsvpNote}
                         />
                     ) : (
                         <RsvpDetail
@@ -210,6 +211,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             inviteGroup={selected.inviteGroup}
                             onSubmit={handleSubmit}
                             submitting={submitting}
+                            dinnerNote={session?.dinnerEvent?.rsvpNote}
                         />
                     ) : (
                         <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose">

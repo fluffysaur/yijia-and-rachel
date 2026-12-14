@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildInviteMessage, defaultInviteMessageTemplates } from "./inviteMessage";
 import type { InviteGroup } from "../types/rsvp";
+import { demoDinnerEvent } from "../data/demo";
 
 const baseInvite: InviteGroup = {
   id: "invite-1",
@@ -50,11 +51,12 @@ describe("invite message generator", () => {
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
       rsvpDeadline: "2027-05-01T10:00:00.000Z",
+      dinnerEvent: demoDinnerEvent,
     });
 
     expect(message).toContain("Dear Tan Family");
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
-    expect(message).not.toContain("Dinner Banquet");
+    expect(message).not.toContain(demoDinnerEvent.title);
   });
 
   it("includes dinner details for dinner-invited groups", () => {
@@ -66,10 +68,27 @@ describe("invite message generator", () => {
       templates: defaultInviteMessageTemplates,
       siteUrl: "https://wedding.test",
       rsvpDeadline: "2027-05-01T10:00:00.000Z",
+      dinnerEvent: demoDinnerEvent,
     });
 
     expect(message).toContain("Church Wedding Ceremony & Lunch Buffet");
-    expect(message).toContain("Dinner Banquet");
+    expect(message).toContain(demoDinnerEvent.title);
+    expect(message).toContain(demoDinnerEvent.venueName);
+  });
+
+  it("shows Details TBC for dinner invitees when the session has no dinner event", () => {
+    const message = buildInviteMessage({
+      invite: {
+        ...baseInvite,
+        guests: baseInvite.guests.map((g, i) => (i === 0 ? { ...g, dinnerInvited: true } : g)),
+      },
+      templates: defaultInviteMessageTemplates,
+      siteUrl: "https://wedding.test",
+      rsvpDeadline: null,
+      dinnerEvent: null,
+    });
+
+    expect(message).toContain("Details TBC");
   });
 
   it("replaces placeholders and uses TBC for missing deadline", () => {

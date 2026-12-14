@@ -42,10 +42,6 @@ export function hasDinnerInvite(invite: Pick<InviteGroup, "guests">) {
   return invite.guests.some((guest) => guest.dinnerInvited);
 }
 
-function findEvent(eventId: EventDetails["id"]) {
-  return siteContent.events.find((event) => event.id === eventId);
-}
-
 function formatEventDetails(event: EventDetails | undefined) {
   if (!event) return "Details TBC";
 
@@ -78,10 +74,12 @@ export function buildInviteMessage(input: {
   templates: InviteMessageTemplates;
   siteUrl: string;
   rsvpDeadline: string | null;
+  // From the signed-in session; dinner details are not bundled with the site.
+  dinnerEvent?: EventDetails | null;
   messageType?: "invite" | "saveTheDate";
 }) {
-  const lunchDetails = formatEventDetails(findEvent("ceremony"));
-  const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(findEvent("dinner")) : "";
+  const lunchDetails = formatEventDetails(siteContent.ceremony);
+  const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(input.dinnerEvent ?? undefined) : "";
   const eventDetails = [lunchDetails, dinnerDetails].filter(Boolean).join("\n\n");
   const isSaveTheDate = input.messageType === "saveTheDate";
   const template = isSaveTheDate
