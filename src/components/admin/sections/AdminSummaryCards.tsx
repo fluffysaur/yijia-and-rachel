@@ -82,13 +82,13 @@ export function AdminSummaryCards({
         <section id="summary" className="grid gap-4 scroll-mt-24 lg:grid-cols-2">
             <SummaryCard
                 className="lg:col-span-2"
-                title="Invite Groups"
+                title="Invites"
                 headline={{ label: "Replied", value: repliedGroups }}
-                context={`of ${totalInviteGroups} groups`}
+                context={`of ${totalInviteGroups} invites`}
                 stats={[{ label: "Declined", value: declinedGroups }]}
                 progress={{
                     ratio: totalInviteGroups === 0 ? 0 : repliedGroups / totalInviteGroups,
-                    caption: `${totalInviteGroups - repliedGroups} groups yet to reply`,
+                    caption: `${totalInviteGroups - repliedGroups} invites yet to reply`,
                 }}
             />
             {events.map(({ title, event, arrived }) => {

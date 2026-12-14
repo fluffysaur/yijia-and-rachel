@@ -1,10 +1,10 @@
 import { siteContent } from "../content/wedding";
-import type { InviteGroup, InviteMessageTemplates } from "../types/rsvp";
+import { getInviteName, type InviteGroup, type InviteMessageTemplates } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
 
 export const defaultInviteMessageTemplates: InviteMessageTemplates = {
   lunchTemplate: [
-    "Dear {groupName}, you are invited to our wedding ceremony and lunch!",
+    "Dear {inviteName}, you are invited to our wedding ceremony and lunch!",
     "",
     "{lunchDetails}",
     "",
@@ -16,7 +16,7 @@ export const defaultInviteMessageTemplates: InviteMessageTemplates = {
     "Please reply here if you have any questions."
   ].join("\n"),
   dinnerTemplate: [
-    "Dear {groupName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
+    "Dear {inviteName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
     "",
     "{eventDetails}",
     "",
@@ -28,7 +28,7 @@ export const defaultInviteMessageTemplates: InviteMessageTemplates = {
     "Please reply here if you have any questions."
   ].join("\n"),
   saveTheDateTemplate: [
-    "Dear {groupName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
+    "Dear {inviteName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
     "",
     "Save the date link:",
     "{saveTheDateUrl}",
@@ -91,8 +91,11 @@ export function buildInviteMessage(input: {
       : input.templates.lunchTemplate;
   const saveTheDateUrl = input.templates.saveTheDateUrl?.trim() || input.siteUrl;
   const weddingDate = siteContent.couple.dateLabel;
+  const inviteName = getInviteName(input.invite);
   const replacements: Record<string, string> = {
-    groupName: input.invite.groupName,
+    inviteName,
+    // The old name for {inviteName}; saved templates still use it.
+    groupName: inviteName,
     password: input.invite.invitePassword?.trim() || "TBC",
     siteUrl: input.siteUrl,
     saveTheDateUrl,

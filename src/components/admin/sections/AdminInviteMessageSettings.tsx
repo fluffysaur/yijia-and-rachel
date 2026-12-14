@@ -6,7 +6,7 @@ import { getInviteMessageTemplates, updateInviteMessageTemplates } from "../../.
 import { defaultInviteMessageTemplates } from "../../../lib/inviteMessage";
 import type { InviteMessageTemplates } from "../../../types/rsvp";
 
-const placeholders = "{groupName}, {saveTheDateUrl}, {weddingDate}, {password}, {siteUrl}, {rsvpDeadline}, {lunchDetails}, {dinnerDetails}, {eventDetails}";
+const placeholders = "{inviteName}, {saveTheDateUrl}, {weddingDate}, {password}, {siteUrl}, {rsvpDeadline}, {lunchDetails}, {dinnerDetails}, {eventDetails}";
 
 type TemplateTab = "saveTheDate" | "lunch" | "dinner";
 

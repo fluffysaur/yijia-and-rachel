@@ -10,7 +10,6 @@ function notionRows(count) {
   return Array.from({ length: count }, (_, index) => ({
     pageId: `page-${index}`,
     name: `Guest ${index}`,
-    inviteGroup: index % 4 === 0 ? `Family ${Math.floor(index / 8)}` : "",
     church: true,
     dinner: index % 2 === 0,
     churchPlusOnes: index % 5 === 0 ? 1 : 0,
@@ -66,11 +65,11 @@ describe("Notion sync with more than 1,000 guest rows", () => {
   it("heals a partial sync that created groups but no guests", async () => {
     const supabase = emptyDb();
     await sync(supabase, planned);
-    // Simulate the earlier failure mode: guests missing for every solo group.
-    const soloIds = new Set(
-      supabase.tables.invite_groups.filter((group) => group.notion_group_key.startsWith("solo:")).map((group) => group.id),
+    // Simulate the earlier failure mode: guests missing for half the groups.
+    const emptiedIds = new Set(
+      supabase.tables.invite_groups.filter((_, index) => index % 2 === 0).map((group) => group.id),
     );
-    supabase.tables.invite_guests = supabase.tables.invite_guests.filter((guest) => !soloIds.has(guest.invite_group_id));
+    supabase.tables.invite_guests = supabase.tables.invite_guests.filter((guest) => !emptiedIds.has(guest.invite_group_id));
 
     const diff = await sync(supabase, planned);
     expect(diff.groupCreates).toHaveLength(0);

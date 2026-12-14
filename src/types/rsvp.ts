@@ -6,11 +6,15 @@ export const dinnerMealOptions = [
 
 export type DinnerMealOption = (typeof dinnerMealOptions)[number];
 
+/** "plus_one" and "child" are unnamed slots of the main guest's invite; both have isPlusOne set. */
+export type GuestSlotType = "guest" | "plus_one" | "child";
+
 export type InviteGuest = {
   id: string;
   sortOrder: number;
   name: string;
   isPlusOne: boolean;
+  slotType?: GuestSlotType;
   customName: string | null;
   churchInvited: boolean;
   dinnerInvited: boolean;
@@ -38,17 +42,31 @@ export function getGuestDisplayName(
   return guest.name.trim() || (guest.isPlusOne ? "Plus One" : "Guest");
 }
 
+/** One invite: a main guest plus their +1 and kids. */
 export type InviteGroup = {
   id: string;
+  /** The main guest's name. Show getInviteName(invite) instead, which adds the +1 and family. */
   groupName: string;
   invitePassword?: string | null;
   invitedAt?: string | null;
   guests: InviteGuest[];
   notes?: string | null;
   hasSubmitted?: boolean;
-  /** Set when the invite group is managed by the Notion Guest List. */
+  /** The Notion Guest List row behind this invite. */
   notionGroupKey?: string | null;
 };
+
+/** "Alex", "Alex & Sam" (named +1), "Alex & family" (kids) or "Alex, Sam & family" (both). */
+export function getInviteName(invite: Pick<InviteGroup, "groupName" | "guests">): string {
+  const slots = invite.guests.filter((guest) => guest.isPlusOne);
+  const names = [
+    invite.groupName,
+    ...slots.filter((guest) => guest.slotType !== "child").map((guest) => guest.customName?.trim() ?? ""),
+    slots.some((guest) => guest.slotType === "child") ? "family" : "",
+  ].filter(Boolean);
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+}
 
 export type RsvpResponse = {
   id: string;

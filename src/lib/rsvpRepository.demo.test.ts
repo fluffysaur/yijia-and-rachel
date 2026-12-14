@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { invitePasswordWords } from "./invitePassword";
 import {
-  createAdminInviteGroup,
   createDemoSessionForPassword,
-  deleteAdminInviteGroup,
   getAdminSummary,
   getInviteMessageTemplates,
   getRsvpSettings,
@@ -15,6 +13,7 @@ import {
   updateInviteMessageTemplates,
   updateRsvpSettings,
 } from "./rsvpRepository";
+import { seedDemoInvite } from "./testing/seedDemoInvite";
 
 describe("demo RSVP repository", () => {
   beforeEach(() => {
@@ -31,15 +30,14 @@ describe("demo RSVP repository", () => {
     expect(summary.repliedGroups).toBeLessThan(summary.totalInviteGroups);
   });
 
-  it("persists local invite create, update, and delete with +1 slots", async () => {
-    const created = await createAdminInviteGroup({
+  it("saves admin edits without changing the guest list", async () => {
+    const created = await seedDemoInvite({
       groupName: "Local Test Group",
       invitePassword: "local-test-pass",
       guests: [
         { name: "Local One", churchInvited: true, dinnerInvited: true },
         { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: false },
       ],
-      notes: "Created locally",
     });
 
     expect((await listAdminInvites()).find((row) => row.id === created.id)).toEqual(
@@ -52,33 +50,32 @@ describe("demo RSVP repository", () => {
 
     await updateAdminInviteGroup({
       id: created.id,
-      groupName: "Renamed Local Group",
       invitePassword: "renamed-pass",
-      guests: [{ ...created.guests[0], dinnerInvited: false }],
+      guests: [{ ...created.guests[1], customName: "Local Two", remarks: "Window seat" }],
       notes: "Updated locally",
     });
 
-    const renamed = (await listAdminInvites()).find((row) => row.id === created.id);
-    expect(renamed?.groupName).toBe("Renamed Local Group");
-    expect(renamed?.guests.some((guest) => guest.dinnerInvited)).toBe(false);
+    const edited = (await listAdminInvites()).find((row) => row.id === created.id);
+    expect(edited).toMatchObject({ groupName: "Local Test Group", notes: "Updated locally" });
+    expect(edited?.guests.map((guest) => [guest.name, guest.customName, guest.remarks])).toEqual([
+      ["Local One", null, ""],
+      ["Plus One", "Local Two", "Window seat"],
+    ]);
+    expect(createDemoSessionForPassword("local-test-pass")).toBeNull();
     expect(createDemoSessionForPassword("renamed-pass")).toMatchObject({
-      role: "lunch",
+      role: "full",
       inviteGroupId: created.id,
     });
-
-    await deleteAdminInviteGroup(created.id);
-    expect((await listAdminInvites()).some((row) => row.id === created.id)).toBe(false);
   });
 
   it("persists custom +1 name on guest RSVP submission and allows edits before deadline", async () => {
-    const created = await createAdminInviteGroup({
+    const created = await seedDemoInvite({
       groupName: "Editable RSVP Group",
       invitePassword: "editable-pass",
       guests: [
         { name: "Editable One", churchInvited: true, dinnerInvited: true },
         { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: true },
       ],
-      notes: "",
     });
     await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 60_000).toISOString() });
 
@@ -142,11 +139,10 @@ describe("demo RSVP repository", () => {
   });
 
   it("blocks demo guest RSVP writes after the deadline", async () => {
-    const created = await createAdminInviteGroup({
+    const created = await seedDemoInvite({
       groupName: "Closed RSVP Group",
       invitePassword: "closed-pass",
       guests: [{ name: "Closed One", churchInvited: true, dinnerInvited: false }],
-      notes: "",
     });
     await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() - 60_000).toISOString() });
 
@@ -214,11 +210,10 @@ describe("demo RSVP repository", () => {
       saveTheDateUrl: "https://savethedate.link",
     });
 
-    const created = await createAdminInviteGroup({
+    const created = await seedDemoInvite({
       groupName: "Invited Local Group",
       invitePassword: "invited-local-pass",
       guests: [{ name: "Invited One", churchInvited: true, dinnerInvited: false }],
-      notes: "",
     });
     const invitedAt = new Date("2026-06-11T10:00:00.000Z").toISOString();
     await updateAdminInviteStatus(created.id, invitedAt);

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createAdminInviteGroup,
   getActiveCheckInEvent,
   listAdminInvites,
   getGuestCheckInState,
@@ -9,6 +8,7 @@ import {
   submitGuestCheckIn,
   submitGuestRsvp,
 } from "./rsvpRepository";
+import { seedDemoInvite } from "./testing/seedDemoInvite";
 
 describe("Check-in repository functions", () => {
   beforeEach(() => {
@@ -26,14 +26,13 @@ describe("Check-in repository functions", () => {
   });
 
   it("resolves check-in state for an un-RSVPed invite group by password", async () => {
-    const group = await createAdminInviteGroup({
+    const group = await seedDemoInvite({
       groupName: "Smith Family",
       invitePassword: "smith-pass-123",
       guests: [
         { name: "Alice Smith", churchInvited: true, dinnerInvited: true },
         { name: "Bob Smith", churchInvited: true, dinnerInvited: false },
       ],
-      notes: "VIP guests",
     });
 
     const state = await getGuestCheckInState({ invitePassword: "smith-pass-123" });
@@ -48,14 +47,13 @@ describe("Check-in repository functions", () => {
   });
 
   it("prioritizes confirmed RSVP attending guests and shows custom +1 name", async () => {
-    const group = await createAdminInviteGroup({
+    const group = await seedDemoInvite({
       groupName: "Tan Family",
       invitePassword: "tan-pass-456",
       guests: [
         { name: "Charlie Tan", churchInvited: true, dinnerInvited: true },
         { name: "Plus One", isPlusOne: true, churchInvited: true, dinnerInvited: true },
       ],
-      notes: "",
     });
 
     const [charlie, plusOne] = group.guests;
@@ -100,14 +98,13 @@ describe("Check-in repository functions", () => {
   });
 
   it("submits and updates check-in attendees by guestId, allowing edits", async () => {
-    const group = await createAdminInviteGroup({
+    const group = await seedDemoInvite({
       groupName: "Lee Family",
       invitePassword: "lee-pass-789",
       guests: [
         { name: "Eve Lee", churchInvited: true, dinnerInvited: false },
         { name: "Frank Lee", churchInvited: true, dinnerInvited: false },
       ],
-      notes: "",
     });
     const [eve, frank] = group.guests;
 
@@ -144,14 +141,13 @@ describe("Check-in repository functions", () => {
   });
 
   it("reassigns a demo guest's dinner table, normalizing blanks and commas", async () => {
-    const group = await createAdminInviteGroup({
+    const group = await seedDemoInvite({
       groupName: "Wong Family",
       invitePassword: "wong-pass-321",
       guests: [
         { name: "Gary Wong", churchInvited: true, dinnerInvited: true },
         { name: "Hana Wong", churchInvited: true, dinnerInvited: true },
       ],
-      notes: "",
     });
     const [gary, hana] = group.guests;
     const tableOf = async (guestId: string) =>

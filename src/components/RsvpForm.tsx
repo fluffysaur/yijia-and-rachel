@@ -5,6 +5,7 @@ import { DietaryField } from "./DietaryField";
 import {
   dinnerMealOptions,
   getGuestDisplayName,
+  getInviteName,
   type DinnerMealOption,
   type InviteGroup,
   type RsvpDraft,
@@ -70,7 +71,7 @@ export function RsvpForm({
         <p className="text-label font-medium uppercase tracking-[0.2em] text-rose">
           {initialRsvp ? "Edit RSVP for" : "RSVP for"}
         </p>
-        <h2 className="mt-1 font-display text-3xl text-ink">{inviteGroup.groupName}</h2>
+        <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
       </div>
 
       <label className="block">

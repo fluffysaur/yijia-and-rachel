@@ -76,7 +76,7 @@ describe("invite message generator", () => {
     const message = buildInviteMessage({
       invite: baseInvite,
       templates: {
-        lunchTemplate: "{groupName}|{password}|{siteUrl}|{rsvpDeadline}|{lunchDetails}",
+        lunchTemplate: "{inviteName}|{groupName}|{password}|{siteUrl}|{rsvpDeadline}|{lunchDetails}",
         dinnerTemplate: "{eventDetails}",
         saveTheDateTemplate: "{groupName}|{saveTheDateUrl}",
       },
@@ -84,8 +84,8 @@ describe("invite message generator", () => {
       rsvpDeadline: null,
     });
 
-    expect(message).toContain("Tan Family|rose-gold-1234|https://wedding.test|TBC|Church Wedding Ceremony");
-    expect(message).not.toContain("{groupName}");
+    expect(message).toContain("Tan Family|Tan Family|rose-gold-1234|https://wedding.test|TBC|Church Wedding Ceremony");
+    expect(message).not.toContain("Name}");
   });
 
   it("generates save the date message with default siteUrl when saveTheDateUrl is not set", () => {

@@ -9,7 +9,7 @@ import {
   getGuestCheckInState,
   submitGuestCheckIn,
 } from "../lib/rsvpRepository";
-import type { CheckInEventType, GuestCheckInState } from "../types/rsvp";
+import { getInviteName, type CheckInEventType, type GuestCheckInState } from "../types/rsvp";
 
 export function CheckInPage() {
   const [searchParams] = useSearchParams();
@@ -273,7 +273,7 @@ export function CheckInPage() {
                 </h1>
 
                 <p className="mt-2 text-base leading-relaxed text-ink/80">
-                  Welcome, <strong className="font-semibold text-ink">{checkInState.inviteGroup.groupName}</strong>. Thank you for celebrating with us today!
+                  Welcome, <strong className="font-semibold text-ink">{getInviteName(checkInState.inviteGroup)}</strong>. Thank you for celebrating with us today!
                 </p>
               </div>
 
@@ -368,7 +368,7 @@ export function CheckInPage() {
                     {checkInState.eventType === "dinner" ? "Dinner" : "Church"} Check-In
                   </span>
                   <h1 className="mt-1 font-display text-2xl font-medium tracking-wide text-ink sm:text-3xl">
-                    {checkInState.inviteGroup.groupName}
+                    {getInviteName(checkInState.inviteGroup)}
                   </h1>
                 </div>
 

@@ -4,7 +4,7 @@ import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { buildInviteMessage, hasDinnerInvite } from "../../../lib/inviteMessage";
 import type { AdminInviteRow } from "../types";
-import type { InviteMessageTemplates } from "../../../types/rsvp";
+import { getInviteName, type InviteMessageTemplates } from "../../../types/rsvp";
 
 function formatInvitedAt(value: string | null | undefined) {
     if (!value) return null;
@@ -110,7 +110,7 @@ export function InviteMessageModal({
             {row ? (
                 <>
                     <p className="text-sm text-ink/75">
-                        <strong className="font-semibold text-ink">{row.groupName}</strong> · {invitedAt ? `Invited ${invitedAt}` : "Not invited"}
+                        <strong className="font-semibold text-ink">{getInviteName(row)}</strong> · {invitedAt ? `Invited ${invitedAt}` : "Not invited"}
                     </p>
 
                     <div className="mt-4 flex rounded-xs border border-taupe/15 bg-cream/50 p-1">
