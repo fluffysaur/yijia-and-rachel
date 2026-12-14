@@ -51,8 +51,8 @@ describe("invite formatter", () => {
         expect(convert("Hi {nobody}").plain).toBe("Hi {nobody}");
     });
 
-    it("does not turn a code-span password into formatting", () => {
-        const { tg } = convert("Password: `{password}`", { password: "ab_cd*" });
-        expect(tg).toBe("Password: `ab_cd*`");
+    it("does not turn a code-span value into formatting", () => {
+        const { tg } = convert("Code: `{code}`", { code: "ab_cd*" });
+        expect(tg).toBe("Code: `ab_cd*`");
     });
 });

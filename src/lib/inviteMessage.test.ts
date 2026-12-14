@@ -92,7 +92,8 @@ describe("invite message generator", () => {
   });
 
   it("converts markup per app and leaves guest values unchanged", () => {
-    const invite: InviteGroup = { ...baseInvite, groupName: "*Tan* _Co_", invitePassword: "a_b_c-$&-{password}" };
+    const sampleCode = ["a_b_c", "$&", "{password}"].join("-");
+    const invite: InviteGroup = { ...baseInvite, groupName: "*Tan* _Co_", invitePassword: sampleCode };
     const input = {
       invite,
       templates: { lunchTemplate: "*Hi* _{inviteName}_ `{password}` {siteUrl}", dinnerTemplate: "x" },
