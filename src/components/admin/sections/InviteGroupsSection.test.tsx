@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
 import { InviteGroupsSection } from "./InviteGroupsSection";
 import type { AdminInviteRow } from "../types";
+
+function render(ui: ReactElement) {
+  return rtlRender(ui, { wrapper: MemoryRouter });
+}
 
 const mockInvitePassword = ["mock", "test", "invite", "pass"].join("-");
 
@@ -60,6 +66,29 @@ const mockRows: AdminInviteRow[] = [
 ];
 
 describe("InviteGroupsSection", () => {
+  it("links the invite count to the template editor", () => {
+    render(
+      <InviteGroupsSection
+        rows={mockRows}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "Edit templates" })).toHaveAttribute(
+      "href",
+      "/admin?tab=settings#invite-message-settings",
+    );
+  });
+
   it("renders check-in checkboxes, +1 badge, live check-in chip, and no visible Actions header in Church view", () => {
     const handleToggleCheckIn = vi.fn();
 

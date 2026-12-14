@@ -104,11 +104,17 @@ function readDemoRsvpSettings(): RsvpSettings {
   return readJson<RsvpSettings>(demoRsvpSettingsStorageKey, { rsvpDeadline: null });
 }
 
-function readDemoInviteMessageTemplates(): InviteMessageTemplates {
+/** Fill any unset or empty template with its default; ignores every other key. */
+function withTemplateDefaults(stored: { lunchTemplate?: unknown; dinnerTemplate?: unknown } | null): InviteMessageTemplates {
+  const pick = (value: unknown, fallback: string) => (typeof value === "string" && value.trim() ? value : fallback);
   return {
-    ...defaultInviteMessageTemplates,
-    ...readJson<Partial<InviteMessageTemplates>>(demoInviteMessageTemplatesStorageKey, {}),
+    lunchTemplate: pick(stored?.lunchTemplate, defaultInviteMessageTemplates.lunchTemplate),
+    dinnerTemplate: pick(stored?.dinnerTemplate, defaultInviteMessageTemplates.dinnerTemplate),
   };
+}
+
+function readDemoInviteMessageTemplates(): InviteMessageTemplates {
+  return withTemplateDefaults(readJson<Record<string, unknown>>(demoInviteMessageTemplatesStorageKey, {}));
 }
 
 function assertRsvpWritesOpen(settings = readDemoRsvpSettings()) {
@@ -595,18 +601,18 @@ export async function getInviteMessageTemplates(): Promise<InviteMessageTemplate
     return readDemoInviteMessageTemplates();
   }
 
-  return adminApiJson<InviteMessageTemplates>("/api/admin/settings/invite-messages");
+  return withTemplateDefaults(
+    await adminApiJson<{ lunchTemplate: string | null; dinnerTemplate: string | null }>("/api/admin/settings/invite-messages"),
+  );
 }
 
 export async function updateInviteMessageTemplates(input: InviteMessageTemplates): Promise<InviteMessageTemplates> {
   const templates: InviteMessageTemplates = {
     lunchTemplate: input.lunchTemplate.trim(),
     dinnerTemplate: input.dinnerTemplate.trim(),
-    saveTheDateTemplate: input.saveTheDateTemplate?.trim() || defaultInviteMessageTemplates.saveTheDateTemplate,
-    saveTheDateUrl: input.saveTheDateUrl?.trim() || "",
   };
-  if (!templates.lunchTemplate || !templates.dinnerTemplate || !templates.saveTheDateTemplate) {
-    throw new Error("Lunch, dinner, and save the date invite message templates are required.");
+  if (!templates.lunchTemplate || !templates.dinnerTemplate) {
+    throw new Error("Lunch and dinner invite message templates are required.");
   }
 
   if (!getSupabaseBrowserClient()) {

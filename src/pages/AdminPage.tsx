@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { Layout } from "../components/Layout";
 import {
     AdminCheckInQrCard,
@@ -65,6 +65,7 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
 
 export function AdminPage() {
     const [searchParams] = useSearchParams();
+    const { hash } = useLocation();
     const activeTab: AdminTab = useMemo(() => {
         const param = searchParams.get("tab");
         if (param === "check-in" || param === "settings") return param;
@@ -80,6 +81,7 @@ export function AdminPage() {
     const [inviteMessageRow, setInviteMessageRow] = useState<AdminInviteRow | null>(null);
     const [inviteMessageTemplates, setInviteMessageTemplates] = useState<InviteMessageTemplates | null>(null);
     const [inviteMessageDeadline, setInviteMessageDeadline] = useState<string | null>(null);
+    const [inviteMessageLoadError, setInviteMessageLoadError] = useState<string | null>(null);
     const [notionSyncOpen, setNotionSyncOpen] = useState(false);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
@@ -248,6 +250,19 @@ export function AdminPage() {
         [rows],
     );
 
+    const loadInviteMessageData = async () => {
+        setInviteMessageLoadError(null);
+        setInviteMessageTemplates(null);
+        setInviteMessageDeadline(null);
+        try {
+            const [templates, settings] = await Promise.all([getInviteMessageTemplates(), getRsvpSettings()]);
+            setInviteMessageTemplates(templates);
+            setInviteMessageDeadline(settings.rsvpDeadline);
+        } catch (error) {
+            setInviteMessageLoadError(error instanceof Error ? error.message : "Unable to load invite message.");
+        }
+    };
+
     const openInviteMessage = async (row: AdminInviteRow) => {
         if (inviteMessageModalCloseTimeoutRef.current) {
             window.clearTimeout(inviteMessageModalCloseTimeoutRef.current);
@@ -256,16 +271,8 @@ export function AdminPage() {
 
         setMessage(null);
         setInviteMessageRow(row);
-        setInviteMessageTemplates(null);
-        setInviteMessageDeadline(null);
         setInviteMessageModalOpen(true);
-        try {
-            const [templates, settings] = await Promise.all([getInviteMessageTemplates(), getRsvpSettings()]);
-            setInviteMessageTemplates(templates);
-            setInviteMessageDeadline(settings.rsvpDeadline);
-        } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to load invite message.");
-        }
+        await loadInviteMessageData();
     };
 
     function closeEditModal() {
@@ -288,6 +295,7 @@ export function AdminPage() {
             setInviteMessageRow(null);
             setInviteMessageTemplates(null);
             setInviteMessageDeadline(null);
+            setInviteMessageLoadError(null);
             inviteMessageModalCloseTimeoutRef.current = null;
         }, MODAL_CLOSE_ANIMATION_MS);
     }
@@ -328,6 +336,12 @@ export function AdminPage() {
             active = false;
         };
     }, [fetchAdminData]);
+
+    // Deep links such as /admin?tab=settings#invite-message-settings scroll to their section.
+    useEffect(() => {
+        if (!hash) return;
+        document.getElementById(hash.slice(1))?.scrollIntoView();
+    }, [activeTab, hash]);
 
     useEffect(
         () => () => {
@@ -414,6 +428,8 @@ export function AdminPage() {
                             row={inviteMessageRow}
                             templates={inviteMessageTemplates}
                             rsvpDeadline={inviteMessageDeadline}
+                            loadError={inviteMessageLoadError}
+                            onRetryLoad={() => void loadInviteMessageData()}
                             onMarkInvited={(row) => updateInviteStatus(row, new Date().toISOString())}
                             onClearInvited={(row) => updateInviteStatus(row, null)}
                             onClose={closeInviteMessageModal}

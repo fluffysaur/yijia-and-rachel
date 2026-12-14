@@ -2,6 +2,16 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { resolveSiteUrl } from "./src/lib/siteUrl";
+
+// Link-preview tags need absolute URLs, so fill them in at build time.
+function siteUrlPlugin(): Plugin {
+  return {
+    name: "site-url",
+    transformIndexHtml: (html) =>
+      html.replaceAll("__SITE_URL__", resolveSiteUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)),
+  };
+}
 
 function localApiPlugin(mode: string): Plugin {
   const env = loadEnv(mode, process.cwd(), "");
@@ -115,7 +125,7 @@ function localApiPlugin(mode: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [localApiPlugin(mode), react(), tailwindcss()],
+  plugins: [localApiPlugin(mode), siteUrlPlugin(), react(), tailwindcss()],
   test: {
     environment: "jsdom",
     globals: true,
