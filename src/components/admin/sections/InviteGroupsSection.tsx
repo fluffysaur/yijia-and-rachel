@@ -15,6 +15,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
@@ -28,6 +29,7 @@ import {
     type InviteGuest,
 } from "../../../types/rsvp";
 import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
+import { inviteTemplatesPath } from "../adminPaths";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -754,9 +756,17 @@ export function InviteGroupsSection({
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-ink/75">
-                    <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
-                    {view === "master" ? "invites" : "attendees"}
+                <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink/75">
+                    <span>
+                        <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
+                        {view === "master" ? "invites" : "attendees"}
+                    </span>
+                    <Link
+                        to={inviteTemplatesPath}
+                        className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 transition hover:text-taupe"
+                    >
+                        Edit templates
+                    </Link>
                 </p>
                 {view !== "master" ? (
                     <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">

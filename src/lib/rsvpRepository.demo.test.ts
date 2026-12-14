@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { invitePasswordWords } from "./invitePassword";
 import {
   createDemoSessionForPassword,
@@ -202,12 +203,18 @@ describe("demo RSVP repository", () => {
     await updateInviteMessageTemplates({
       lunchTemplate: "Lunch invite for {groupName}",
       dinnerTemplate: "Dinner invite for {groupName}",
-      saveTheDateTemplate: "Save the date for {groupName}: {saveTheDateUrl}",
-      saveTheDateUrl: "https://savethedate.link",
     });
-    expect(await getInviteMessageTemplates()).toMatchObject({
+    expect(await getInviteMessageTemplates()).toEqual({
       lunchTemplate: "Lunch invite for {groupName}",
-      saveTheDateUrl: "https://savethedate.link",
+      dinnerTemplate: "Dinner invite for {groupName}",
+    });
+    localStorage.setItem(
+      "wedding-demo-invite-message-templates",
+      JSON.stringify({ lunchTemplate: "  ", dinnerTemplate: "D", saveTheDateTemplate: "old" }),
+    );
+    expect(await getInviteMessageTemplates()).toEqual({
+      lunchTemplate: defaultInviteMessageTemplates.lunchTemplate,
+      dinnerTemplate: "D",
     });
 
     const created = await seedDemoInvite({

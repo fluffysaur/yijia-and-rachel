@@ -1,113 +1,154 @@
 import { siteContent } from "../content/wedding";
 import { getInviteName, type InviteGroup, type InviteMessageTemplates } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
+import {
+    fillInviteSegments,
+    parseInviteTemplate,
+    toPlainText,
+    toTelegramText,
+    toWhatsAppText,
+    type InviteSegment,
+} from "./inviteFormat";
 
 export const defaultInviteMessageTemplates: InviteMessageTemplates = {
-  lunchTemplate: [
-    "Dear {inviteName}, you are invited to our wedding ceremony and lunch!",
-    "",
-    "{lunchDetails}",
-    "",
-    "Please RSVP on our wedding site by {rsvpDeadline}:",
-    "{siteUrl}",
-    "",
-    "Your wedding site password is: {password}",
-    "",
-    "Please reply here if you have any questions."
-  ].join("\n"),
-  dinnerTemplate: [
-    "Dear {inviteName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
-    "",
-    "{eventDetails}",
-    "",
-    "Please RSVP on our wedding site by {rsvpDeadline}:",
-    "{siteUrl}",
-    "",
-    "Your wedding site password is: {password}",
-    "",
-    "Please reply here if you have any questions."
-  ].join("\n"),
-  saveTheDateTemplate: [
-    "Dear {inviteName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
-    "",
-    "Save the date link:",
-    "{saveTheDateUrl}",
-    "",
-    "Formal invitation and RSVP details to follow."
-  ].join("\n"),
-  saveTheDateUrl: ""
+    lunchTemplate: [
+        "Dear {inviteName},",
+        "",
+        "We are getting married and would love for you to celebrate with us at our wedding ceremony and lunch.",
+        "",
+        "{lunchDetails}",
+        "",
+        "Please let us know if you can make it by {rsvpDeadline}, on our wedding site:",
+        "{siteUrl}",
+        "",
+        "Your password is `{password}`",
+        "",
+        "If you have any questions, just reply here. We hope to see you there!",
+        "",
+        "Yi Jia & Rachel",
+    ].join("\n"),
+    dinnerTemplate: [
+        "Dear {inviteName},",
+        "",
+        "We are getting married and would love for you to celebrate with us at our wedding ceremony, lunch and dinner banquet.",
+        "",
+        "{eventDetails}",
+        "",
+        "Please let us know if you can make it by {rsvpDeadline}, on our wedding site:",
+        "{siteUrl}",
+        "",
+        "Your password is `{password}`",
+        "",
+        "If you have any questions, just reply here. We hope to see you there!",
+        "",
+        "Yi Jia & Rachel",
+    ].join("\n"),
 };
 
 export function hasDinnerInvite(invite: Pick<InviteGroup, "guests">) {
-  return invite.guests.some((guest) => guest.dinnerInvited);
+    return invite.guests.some((guest) => guest.dinnerInvited);
 }
 
 function findEvent(eventId: EventDetails["id"]) {
-  return siteContent.events.find((event) => event.id === eventId);
+    return siteContent.events.find((event) => event.id === eventId);
 }
 
 function formatEventDetails(event: EventDetails | undefined) {
-  if (!event) return "Details TBC";
+    if (!event) return "";
 
-  return [
-    event.title,
-    `${siteContent.couple.dateLabel}, ${event.startTime} - ${event.endTime}`,
-    event.venueName,
-    event.address
-  ].join("\n");
+    return [
+        `*${event.title}*`,
+        `${siteContent.couple.dateLabel}, ${event.startTime} - ${event.endTime}`,
+        event.venueName,
+        event.address,
+    ].join("\n");
 }
 
+/** The RSVP deadline as a date only, in Singapore time. Null when missing or invalid. */
 export function formatRsvpDeadline(value: string | null) {
-  if (!value) return "TBC";
+    if (!value) return null;
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "TBC";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
 
-  return new Intl.DateTimeFormat("en-SG", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  }).format(date);
+    return new Intl.DateTimeFormat("en-SG", {
+        timeZone: "Asia/Singapore",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    }).format(date);
 }
 
-export function buildInviteMessage(input: {
-  invite: InviteGroup;
-  templates: InviteMessageTemplates;
-  siteUrl: string;
-  rsvpDeadline: string | null;
-  messageType?: "invite" | "saveTheDate";
-}) {
-  const lunchDetails = formatEventDetails(findEvent("ceremony"));
-  const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(findEvent("dinner")) : "";
-  const eventDetails = [lunchDetails, dinnerDetails].filter(Boolean).join("\n\n");
-  const isSaveTheDate = input.messageType === "saveTheDate";
-  const template = isSaveTheDate
-    ? input.templates.saveTheDateTemplate || defaultInviteMessageTemplates.saveTheDateTemplate
-    : hasDinnerInvite(input.invite)
-      ? input.templates.dinnerTemplate
-      : input.templates.lunchTemplate;
-  const saveTheDateUrl = input.templates.saveTheDateUrl?.trim() || input.siteUrl;
-  const weddingDate = siteContent.couple.dateLabel;
-  const inviteName = getInviteName(input.invite);
-  const replacements: Record<string, string> = {
-    inviteName,
-    // The old name for {inviteName}; saved templates still use it.
-    groupName: inviteName,
-    password: input.invite.invitePassword?.trim() || "TBC",
-    siteUrl: input.siteUrl,
-    saveTheDateUrl,
-    weddingDate,
-    rsvpDeadline: formatRsvpDeadline(input.rsvpDeadline),
-    lunchDetails,
-    dinnerDetails,
-    eventDetails
-  };
+export type SendBlocker = {
+    code: "deadline" | "password" | "dinnerEvent";
+    message: string;
+};
 
-  return Object.entries(replacements).reduce(
-    (message, [key, value]) => message.replaceAll(`{${key}}`, value),
-    template
-  );
+/** Problems that must stop a send. Empty means the message is safe to send. */
+export function getSendBlockers(input: {
+    invite: Pick<InviteGroup, "invitePassword" | "guests">;
+    rsvpDeadline: string | null;
+    dinnerEvent?: EventDetails | null;
+}) {
+    const blockers: SendBlocker[] = [];
+    if (!formatRsvpDeadline(input.rsvpDeadline)) {
+        blockers.push({ code: "deadline", message: "Set the RSVP deadline in Settings before sending." });
+    }
+    if (!input.invite.invitePassword?.trim()) {
+        blockers.push({ code: "password", message: "This invite has no password yet. Add one before sending." });
+    }
+    if (hasDinnerInvite(input.invite) && !input.dinnerEvent) {
+        blockers.push({ code: "dinnerEvent", message: "The dinner details are not available. Reload and try again." });
+    }
+    return blockers;
+}
+
+export type InviteMessageInput = {
+    invite: InviteGroup;
+    templates: InviteMessageTemplates;
+    siteUrl: string;
+    rsvpDeadline: string | null;
+    /** Dinner details (from the login session). Needed when the guest is invited to dinner. */
+    dinnerEvent?: EventDetails | null;
+    /** Wording for this one message instead of the saved template; placeholders still apply. */
+    template?: string;
+};
+
+/** The finished message as styled segments, for on-screen preview and for conversion. */
+export function buildInviteSegments(input: InviteMessageInput): InviteSegment[] {
+    const lunchDetails = formatEventDetails(findEvent("ceremony"));
+    const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(input.dinnerEvent ?? undefined) : "";
+    const eventDetails = [lunchDetails, dinnerDetails].filter(Boolean).join("\n\n");
+    const template =
+        input.template ?? (hasDinnerInvite(input.invite) ? input.templates.dinnerTemplate : input.templates.lunchTemplate);
+
+    // Code-generated blocks go in before parsing so their markup is converted; guest values go in after.
+    const codeBlocks: Record<string, string> = {
+        weddingDate: siteContent.couple.dateLabel,
+        lunchDetails,
+        dinnerDetails,
+        eventDetails,
+    };
+    const withBlocks = template.replace(/\{(\w+)\}/g, (whole, key: string) =>
+        Object.hasOwn(codeBlocks, key) ? codeBlocks[key] : whole,
+    );
+
+    const inviteName = getInviteName(input.invite);
+    return fillInviteSegments(parseInviteTemplate(withBlocks), {
+        inviteName,
+        // The old name for {inviteName}; saved templates still use it.
+        groupName: inviteName,
+        password: input.invite.invitePassword?.trim() ?? "",
+        siteUrl: input.siteUrl,
+        rsvpDeadline: formatRsvpDeadline(input.rsvpDeadline) ?? "(RSVP deadline not set)",
+    });
+}
+
+export type InviteMessageFormat = "whatsapp" | "telegram" | "plain";
+
+export function buildInviteMessage(input: InviteMessageInput, format: InviteMessageFormat = "whatsapp") {
+    const segments = buildInviteSegments(input);
+    if (format === "telegram") return toTelegramText(segments);
+    if (format === "plain") return toPlainText(segments);
+    return toWhatsAppText(segments);
 }

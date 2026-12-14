@@ -1,0 +1,22 @@
+import type { InviteMessageFormat } from "./inviteMessage";
+
+export type InviteApp = "whatsapp" | "telegram";
+
+export const inviteApps: { id: InviteApp; label: string; format: InviteMessageFormat }[] = [
+    { id: "whatsapp", label: "WhatsApp", format: "whatsapp" },
+    { id: "telegram", label: "Telegram", format: "telegram" },
+];
+
+export function getInviteAppLabel(app: InviteApp) {
+    return inviteApps.find((item) => item.id === app)?.label ?? app;
+}
+
+/**
+ * Copy text to the clipboard. Copying is the only hand-off to the app: a link with the message in it would
+ * leave the guest's password in the browser history. Not async on purpose: the write starts on the same tick as the tap,
+ * so browsers that need a user gesture (Safari) still allow it. Rejects when copying is not possible.
+ */
+export function copyInviteText(text: string): Promise<void> {
+    if (!navigator.clipboard?.writeText) return Promise.reject(new Error("Clipboard is not available."));
+    return navigator.clipboard.writeText(text);
+}

@@ -45,7 +45,8 @@ export function EntryGate({ children, requireAdmin = false }: { children: ReactN
             const session = await signIn(password);
             setPassword("");
             if (session.role === "admin") {
-                navigate("/admin", { replace: true });
+                // On a gated admin page, stay put so the query and hash (deep links) survive sign-in.
+                if (!requireAdmin) navigate("/admin", { replace: true });
             } else if (location.pathname === "/admin") {
                 navigate("/", { replace: true });
             }

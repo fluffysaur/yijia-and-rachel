@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Dedicated port so e2e never reuses an unrelated dev server on 5173.
-const E2E_PORT = 5199;
+const E2E_PORT = Number(process.env.E2E_PORT ?? 5199);
 const E2E_URL = `http://localhost:${E2E_PORT}`;
 
 export default defineConfig({

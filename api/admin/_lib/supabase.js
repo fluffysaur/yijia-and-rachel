@@ -170,59 +170,22 @@ export async function readRsvpSettings() {
   }
 }
 
-export const defaultInviteMessageTemplates = {
-  lunchTemplate: [
-    "Dear {inviteName}, you are invited to our wedding ceremony and lunch!",
-    "",
-    "{lunchDetails}",
-    "",
-    "Please RSVP on our wedding site by {rsvpDeadline}:",
-    "{siteUrl}",
-    "",
-    "Your wedding site password is: {password}",
-    "",
-    "Please reply here if you have any questions.",
-  ].join("\n"),
-  dinnerTemplate: [
-    "Dear {inviteName}, you are invited to our wedding ceremony, lunch, and dinner banquet!",
-    "",
-    "{eventDetails}",
-    "",
-    "Please RSVP on our wedding site by {rsvpDeadline}:",
-    "{siteUrl}",
-    "",
-    "Your wedding site password is: {password}",
-    "",
-    "Please reply here if you have any questions.",
-  ].join("\n"),
-  saveTheDateTemplate: [
-    "Dear {inviteName}, please save the date for Yi Jia & Rachel's wedding on {weddingDate}!",
-    "",
-    "Save the date link:",
-    "{saveTheDateUrl}",
-    "",
-    "Formal invitation and RSVP details to follow.",
-  ].join("\n"),
-  saveTheDateUrl: "",
-};
-
+/**
+ * Saved invite message templates. A template that was never saved is null: the
+ * client supplies the default wording. Read failures throw so the client can
+ * block saving instead of overwriting saved wording with defaults.
+ */
 export async function readInviteMessageTemplates() {
-  try {
-    const supabase = getServiceClient();
-    const { data, error } = await supabase
-      .from("site_settings")
-      .select("key,value")
-      .in("key", ["invite_template_lunch", "invite_template_dinner", "invite_template_save_the_date", "save_the_date_url"]);
-    if (error) throw error;
+  const supabase = getServiceClient();
+  const { data, error } = await supabase
+    .from("site_settings")
+    .select("key,value")
+    .in("key", ["invite_template_lunch", "invite_template_dinner"]);
+  if (error) throw error;
 
-    const values = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
-    return {
-      lunchTemplate: values.invite_template_lunch || defaultInviteMessageTemplates.lunchTemplate,
-      dinnerTemplate: values.invite_template_dinner || defaultInviteMessageTemplates.dinnerTemplate,
-      saveTheDateTemplate: values.invite_template_save_the_date || defaultInviteMessageTemplates.saveTheDateTemplate,
-      saveTheDateUrl: values.save_the_date_url || defaultInviteMessageTemplates.saveTheDateUrl,
-    };
-  } catch {
-    return defaultInviteMessageTemplates;
-  }
+  const values = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
+  return {
+    lunchTemplate: values.invite_template_lunch || null,
+    dinnerTemplate: values.invite_template_dinner || null,
+  };
 }
