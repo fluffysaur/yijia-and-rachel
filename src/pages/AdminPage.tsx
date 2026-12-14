@@ -59,6 +59,7 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
     return {
         ...row,
         rsvpStatus: row.rsvp ? "submitted" : "pending",
+        hasExistingRsvp: Boolean(row.rsvp),
         editGuests,
     };
 }
@@ -159,7 +160,7 @@ export function AdminPage() {
             });
 
             if (!isSubmitted) {
-                if (editingRow.rsvp) {
+                if (editingRow.rsvp && (editingRow.hasExistingRsvp ?? true)) {
                     await deleteAdminRsvp(editingRow.rsvp.id);
                 }
             } else if (editingRow.rsvp) {
