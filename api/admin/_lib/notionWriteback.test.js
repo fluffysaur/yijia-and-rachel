@@ -70,7 +70,7 @@ describe("buildNotionUpdate", () => {
     const guest = { churchAttending: true, dinnerAttending: false, dietaryPreference: "Vegan; no shellfish" };
 
     it("writes status, dietary chips and notes for an RSVP", () => {
-        expect(buildNotionUpdate({ guest, hasRsvp: true, invited: true, page: page({ status: "Sent" }) })).toEqual({
+        expect(buildNotionUpdate({ guest, hasRsvp: true, invited: true, page: page({ status: "Invited" }) })).toEqual({
             RSVP: { status: { name: "Church Only" } },
             "Dietary Restrictions": { multi_select: [{ name: "Vegan" }] },
             Notes: { rich_text: [{ type: "text", text: { content: "Website dietary: no shellfish" } }] },
@@ -90,19 +90,28 @@ describe("buildNotionUpdate", () => {
         });
     });
 
-    it("marks invited guests without a reply as Sent", () => {
-        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Not Sent" }) })).toEqual({
-            RSVP: { status: { name: "Sent" } },
-        });
-        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page() })).toEqual({
-            RSVP: { status: { name: "Sent" } },
-        });
+    it("marks invited guests Invited from blank, Not Sent and Save-The-Date", () => {
+        for (const status of [null, "Not Sent", "Save-The-Date"]) {
+            expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status }) })).toEqual({
+                RSVP: { status: { name: "Invited" } },
+            });
+        }
     });
 
-    it("never downgrades a recorded reply to Sent, and skips uninvited groups", () => {
-        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Attending Both" }) })).toBeNull();
-        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Sent" }) })).toBeNull();
-        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: false, page: page({ status: "Not Sent" }) })).toBeNull();
+    it("skips a row that is already Invited", () => {
+        expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: "Invited" }) })).toBeNull();
+    });
+
+    it("never overwrites a recorded reply", () => {
+        for (const status of ["Attending Both", "Church Only", "Dinner Only", "Not Attending", "RSVPed"]) {
+            expect(buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status }) })).toBeNull();
+        }
+    });
+
+    it("writes nothing when the group is not invited", () => {
+        for (const status of [null, "Not Sent", "Save-The-Date", "Invited"]) {
+            expect(buildNotionUpdate({ guest, hasRsvp: false, invited: false, page: page({ status }) })).toBeNull();
+        }
     });
 });
 

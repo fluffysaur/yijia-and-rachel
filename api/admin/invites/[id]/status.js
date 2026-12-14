@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       .single();
     if (error) throw error;
 
-    // Marking sent sets RSVP = Sent in Notion for guests who have not replied yet.
+    // Marking sent sets RSVP = Invited in Notion for guests who have not replied yet.
     if (invitedAt) await pushToNotionSafely(supabase, { groupIds: [req.query.id] });
 
     res.status(200).json({ invite: mapInviteGroup(data) });
