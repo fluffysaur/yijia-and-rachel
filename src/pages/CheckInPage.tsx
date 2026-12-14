@@ -138,7 +138,7 @@ export function CheckInPage() {
   };
 
   const handleConfirmCheckIn = async () => {
-    if (!checkInState || submitting) return;
+    if (!checkInState || submitting || (!hasConfirmed && selectedGuestIds.length === 0)) return;
 
     setSubmitting(true);
     setErrorMessage(null);
@@ -163,13 +163,22 @@ export function CheckInPage() {
           : null,
       );
 
-      setHasConfirmed(true);
-      setIsEditing(false);
+      const confirmed = selectedGuestIds.length > 0;
+      setHasConfirmed(confirmed);
+      setIsEditing(!confirmed);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Unable to save check-in.");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCancelEditing = () => {
+    if (checkInState) {
+      setSelectedGuestIds(checkInState.checkedInGuestIds);
+    }
+    setErrorMessage(null);
+    setIsEditing(false);
   };
 
   const handleSignOutOtherGroup = () => {
@@ -485,7 +494,7 @@ export function CheckInPage() {
                 <Button
                   type="button"
                   variant="primary"
-                  disabled={submitting}
+                  disabled={submitting || (!hasConfirmed && selectedGuestIds.length === 0)}
                   onClick={() => void handleConfirmCheckIn()}
                   className="flex min-h-11 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.16em]"
                 >
@@ -503,7 +512,7 @@ export function CheckInPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setIsEditing(false)}
+                    onClick={handleCancelEditing}
                     className="flex min-h-11 w-full items-center justify-center text-xs font-semibold uppercase tracking-[0.16em]"
                   >
                     Cancel Editing

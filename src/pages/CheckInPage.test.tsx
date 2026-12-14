@@ -5,6 +5,7 @@ import { CheckInPage } from "./CheckInPage";
 import { AuthProvider } from "../components/auth/AuthContext";
 import { RsvpModalProvider } from "../components/RsvpModal";
 import {
+  getGuestCheckInState,
   setActiveCheckInEvent,
 } from "../lib/rsvpRepository";
 import { seedDemoInvite } from "../lib/testing/seedDemoInvite";
@@ -109,6 +110,140 @@ describe("CheckInPage Component", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /wedding check-in/i })).toBeDefined();
+    });
+  });
+
+  it("prevents confirming a first check-in when zero attendees are selected", async () => {
+    await seedDemoInvite({
+      groupName: "The Lim Family",
+      invitePassword: "lim-pass-111",
+      guests: [
+        { name: "Grace Lim", churchInvited: true, dinnerInvited: true },
+        { name: "Henry Lim", churchInvited: true, dinnerInvited: true },
+      ],
+    });
+
+    renderCheckInPage();
+
+    fireEvent.change(screen.getByLabelText(/invitation password/i), {
+      target: { value: "lim-pass-111" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check-in$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("The Lim Family")).toBeDefined();
+    });
+
+    const confirmBtn = screen.getByRole("button", { name: /confirm check-in \(0\)/i });
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.click(confirmBtn);
+
+    expect(screen.queryByText(/you're checked in!/i)).toBeNull();
+    const savedState = await getGuestCheckInState({ invitePassword: "lim-pass-111" });
+    expect(savedState.checkedInGuestIds).toEqual([]);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Grace Lim/i }));
+    expect(screen.getByRole("button", { name: /confirm check-in \(1\)/i })).toBeEnabled();
+  });
+
+  it("allows clearing a saved check-in and exits the checked-in summary view", async () => {
+    await seedDemoInvite({
+      groupName: "The Chen Family",
+      invitePassword: "chen-pass-222",
+      guests: [
+        { name: "Alice Chen", churchInvited: true, dinnerInvited: true, churchCheckedIn: true },
+        { name: "Ben Chen", churchInvited: true, dinnerInvited: true },
+      ],
+    });
+
+    renderCheckInPage(["/check-in?password=chen-pass-222"]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/you're checked in!/i)).toBeDefined();
+      expect(screen.getByText(/Arrived Attendees \(1 of 2\)/i)).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /edit check-in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: /Alice Chen/i })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /clear all/i }));
+
+    const confirmZeroBtn = screen.getByRole("button", { name: /confirm check-in \(0\)/i });
+    expect(confirmZeroBtn).toBeEnabled();
+    fireEvent.click(confirmZeroBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByText(/you're checked in!/i)).toBeNull();
+      expect(screen.getByRole("button", { name: /confirm check-in \(0\)/i })).toBeDisabled();
+    });
+
+    expect(screen.queryByRole("button", { name: /cancel editing/i })).toBeNull();
+    const savedState = await getGuestCheckInState({ invitePassword: "chen-pass-222" });
+    expect(savedState.checkedInGuestIds).toEqual([]);
+  });
+
+  it("restores saved check-in selections when clicking Cancel Editing", async () => {
+    await seedDemoInvite({
+      groupName: "The Goh Family",
+      invitePassword: "goh-pass-333",
+      guests: [
+        { name: "Claire Goh", churchInvited: true, dinnerInvited: true, churchCheckedIn: true },
+        { name: "Daniel Goh", churchInvited: true, dinnerInvited: true },
+      ],
+    });
+
+    renderCheckInPage(["/check-in?password=goh-pass-333"]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/you're checked in!/i)).toBeDefined();
+      expect(screen.getByText(/Arrived Attendees \(1 of 2\)/i)).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /edit check-in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: /Claire Goh/i })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Claire Goh/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Daniel Goh/i }));
+
+    expect(screen.getByRole("checkbox", { name: /Claire Goh/i })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    expect(screen.getByRole("checkbox", { name: /Daniel Goh/i })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel editing/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/you're checked in!/i)).toBeDefined();
+      expect(screen.getByText(/Arrived Attendees \(1 of 2\)/i)).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /edit check-in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: /Claire Goh/i })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      expect(screen.getByRole("checkbox", { name: /Daniel Goh/i })).toHaveAttribute(
+        "aria-checked",
+        "false",
+      );
     });
   });
 });
