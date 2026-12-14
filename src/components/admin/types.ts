@@ -20,5 +20,6 @@ export type EditableGuestRow = {
 
 export type AdminRsvpEditState = AdminInviteRow & {
     rsvpStatus: "submitted" | "pending";
+    hasExistingRsvp?: boolean;
     editGuests: EditableGuestRow[];
 };

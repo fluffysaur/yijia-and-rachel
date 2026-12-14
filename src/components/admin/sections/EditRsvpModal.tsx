@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
@@ -37,6 +37,31 @@ export function EditRsvpModal({
     onSave: () => void;
     onClose: () => void;
 }) {
+    const [confirmingDeleteRsvp, setConfirmingDeleteRsvp] = useState(false);
+
+    const hasExistingRsvp = editingRow ? (editingRow.hasExistingRsvp ?? Boolean(editingRow.rsvp)) : false;
+    const willDeleteExistingRsvp = Boolean(
+        editingRow && hasExistingRsvp && editingRow.rsvpStatus === "pending",
+    );
+    const showDeleteConfirmation = confirmingDeleteRsvp && willDeleteExistingRsvp;
+
+    useEffect(() => {
+        setConfirmingDeleteRsvp(false);
+    }, [open, editingRow?.id]);
+
+    const handleClose = () => {
+        setConfirmingDeleteRsvp(false);
+        onClose();
+    };
+
+    const handleSaveClick = () => {
+        if (willDeleteExistingRsvp) {
+            setConfirmingDeleteRsvp(true);
+            return;
+        }
+        onSave();
+    };
+
     const updateGuest = (guestId: string, changes: Partial<EditableGuestRow>) => {
         setEditingRow((value) =>
             value
@@ -65,12 +90,12 @@ export function EditRsvpModal({
         <FadeModal
             open={open && Boolean(editingRow)}
             title="Edit Invite & RSVP"
-            onClose={onClose}
+            onClose={handleClose}
             closeDisabled={saving}
         >
             {editingRow ? (
                 <>
-                    <fieldset className="contents" disabled={saving}>
+                    <fieldset className="contents" disabled={saving || showDeleteConfirmation}>
                         <p className="mb-4 font-display text-2xl text-ink">{getInviteName(editingRow)}</p>
                         <div className="grid gap-3 md:grid-cols-2">
                             <label className="block">
@@ -95,7 +120,8 @@ export function EditRsvpModal({
                                     <select
                                         className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
                                         value={editingRow.rsvpStatus}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
+                                            setConfirmingDeleteRsvp(false);
                                             setEditingRow((value) => {
                                                 if (!value) return value;
                                                 const rsvpStatus = event.target.value as AdminRsvpEditState["rsvpStatus"];
@@ -108,8 +134,8 @@ export function EditRsvpModal({
                                                             ? (value.rsvp ?? createEmptyRsvp(value.id, value.groupName))
                                                             : value.rsvp,
                                                 };
-                                            })
-                                        }
+                                            });
+                                        }}
                                     >
                                         <option value="submitted">RSVPed</option>
                                         <option value="pending">Awaiting RSVP</option>
@@ -323,14 +349,38 @@ export function EditRsvpModal({
                         </label>
                     </fieldset>
 
-                    <div className="mt-5 flex gap-2">
-                        <Button onClick={onSave} disabled={saving}>
-                            {saving ? "Saving..." : "Save changes"}
-                        </Button>
-                        <Button variant="secondary" onClick={onClose} disabled={saving}>
-                            Cancel
-                        </Button>
-                    </div>
+                    {showDeleteConfirmation ? (
+                        <div className="mt-5 rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
+                            <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
+                            <p className="mt-1 text-base leading-relaxed text-ink/80">
+                                {`Saving this invite as Awaiting RSVP will delete the guest's reply${
+                                    editingRow.rsvp?.responderName ? ` from ${editingRow.rsvp.responderName}` : ""
+                                }, including their attendance, meal, and dietary choices.`}
+                            </p>
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                <Button type="button" onClick={onSave} disabled={saving}>
+                                    {saving ? "Saving..." : "Delete reply & save"}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => setConfirmingDeleteRsvp(false)}
+                                    disabled={saving}
+                                >
+                                    Cancel
+                                </Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="mt-5 flex gap-2">
+                            <Button type="button" onClick={handleSaveClick} disabled={saving}>
+                                {saving ? "Saving..." : "Save changes"}
+                            </Button>
+                            <Button type="button" variant="secondary" onClick={handleClose} disabled={saving}>
+                                Cancel
+                            </Button>
+                        </div>
+                    )}
                 </>
             ) : null}
         </FadeModal>
