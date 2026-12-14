@@ -8,7 +8,7 @@ export function EventCard({ event }: { event: EventDetails }) {
         <article className="reveal relative border border-taupe/20 bg-white p-6 md:p-10 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
             <div className="mb-6">
                 <div>
-                    <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">
+                    <p className="text-label uppercase tracking-[0.24em] text-rose-text font-medium">
                         {event.label}
                     </p>
                     <h3 className="mt-2 font-display text-4xl text-ink">{event.title}</h3>

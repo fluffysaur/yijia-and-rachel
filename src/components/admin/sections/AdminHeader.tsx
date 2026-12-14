@@ -29,7 +29,7 @@ export function AdminHeader({
     return (
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-                <p className="text-label font-medium uppercase tracking-[0.24em] text-rose">Administration</p>
+                <p className="text-label font-medium uppercase tracking-[0.24em] text-rose-text">Administration</p>
                 <h1 className="mt-2 font-display text-5xl text-ink md:text-6xl">{copy.title}</h1>
                 <p className="mt-4 text-base leading-relaxed text-ink/80">{copy.subtitle}</p>
             </div>

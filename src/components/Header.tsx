@@ -241,7 +241,7 @@ export function Header() {
                     ) : null}
                     {session ? (
                         <button
-                            className="mt-2 cursor-pointer rounded-xs px-2 py-2 text-left font-semibold text-rose transition hover:bg-rose/10"
+                            className="mt-2 cursor-pointer rounded-xs px-2 py-2 text-left font-semibold text-rose-text transition hover:bg-rose/10"
                             type="button"
                             onClick={() => {
                                 setMenuOpen(false);

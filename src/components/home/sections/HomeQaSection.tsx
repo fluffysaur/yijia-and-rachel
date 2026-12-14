@@ -10,7 +10,7 @@ export function HomeQaSection() {
         >
             <div className="section-shell">
                 <div className="reveal mb-12 text-center max-w-xl mx-auto">
-                    <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">In Conversation</p>
+                    <p className="text-label uppercase tracking-[0.24em] text-rose-text font-medium">In Conversation</p>
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">Q&A</h2>
                     <p className="mt-3 font-serif italic text-base text-ink/75">A few quiet truths & stories along the way</p>
                 </div>

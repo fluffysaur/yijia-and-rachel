@@ -66,10 +66,16 @@ describe("RsvpDetail", () => {
             ],
         };
 
-        render(<RsvpDetail inviteGroup={attendingGroup} rsvp={baseRsvp} canEdit />);
+        render(<RsvpDetail inviteGroup={attendingGroup} rsvp={baseRsvp} canEdit={false} />);
 
-        expect(screen.getByText("RSVPed")).toBeInTheDocument();
+        const statusLabel = screen.getByText("RSVPed");
+        expect(statusLabel).toBeInTheDocument();
+        expect(statusLabel.className).toContain("text-sage-text");
         expect(screen.queryByText("Declined")).toBeNull();
         expect(screen.getAllByText("1 attending")).toHaveLength(2);
+        const lockedNote = screen.getByText(
+            "This RSVP is locked for guest editing. Please contact us for changes.",
+        );
+        expect(lockedNote.className).toContain("text-rose-text");
     });
 });

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAccessSession } from "../lib/access";
+import * as rsvpRepository from "../lib/rsvpRepository";
 import { createDemoSessionForPassword, updateRsvpSettings } from "../lib/rsvpRepository";
 import { seedDemoInvite } from "../lib/testing/seedDemoInvite";
 import { AuthProvider } from "./auth/AuthContext";
@@ -21,6 +22,10 @@ describe("RsvpContent", () => {
     beforeEach(async () => {
         localStorage.clear();
         await updateRsvpSettings({ rsvpDeadline: null });
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it("shows non-error feedback for declined RSVPs, replaces 0 attending, rewords deadline copy, and clears feedback on edit", async () => {
@@ -61,6 +66,7 @@ describe("RsvpContent", () => {
         });
 
         const statusBanner = screen.getByRole("status");
+        expect(statusBanner).toHaveAttribute("aria-live", "polite");
         expect(statusBanner.className).not.toContain("text-rose");
         expect(statusBanner.className).not.toContain("bg-rose/10");
         expect(statusBanner.className).toContain("bg-sage/10");
@@ -122,5 +128,42 @@ describe("RsvpContent", () => {
                 "RSVP received. We look forward to celebrating with you!",
             );
         });
+    });
+
+    it("announces RSVP submission errors with role=alert and accessible contrast", async () => {
+        await seedDemoInvite({
+            groupName: "Julian Vance",
+            invitePassword: "julian-error-pass",
+            guests: [
+                {
+                    name: "Julian Vance",
+                    churchInvited: true,
+                    dinnerInvited: false,
+                },
+            ],
+        });
+        const session = createDemoSessionForPassword("julian-error-pass");
+        if (!session) throw new Error("Expected demo session");
+        saveAccessSession(session);
+        vi.spyOn(rsvpRepository, "submitGuestRsvp").mockRejectedValueOnce(
+            new Error("Unable to reach RSVP service."),
+        );
+
+        renderRsvpContent();
+
+        await waitFor(() => {
+            expect(screen.getByLabelText("Responder name")).toBeInTheDocument();
+        });
+
+        fireEvent.change(screen.getByLabelText("Responder name"), {
+            target: { value: "Julian Vance" },
+        });
+        const responseGroup = screen.getByRole("group", { name: "Response for Julian Vance" });
+        fireEvent.click(within(responseGroup).getByRole("button", { name: "Accept" }));
+        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("Unable to reach RSVP service.");
+        expect(alert.className).toContain("text-rose-text");
     });
 });

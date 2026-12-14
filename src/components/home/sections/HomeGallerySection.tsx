@@ -19,7 +19,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
             <div className="section-shell">
                 {/* Clean Editorial Header */}
                 <div className="reveal mb-10 text-center md:text-left">
-                    <p className="text-label uppercase tracking-widest text-rose">Pre-wedding shoot</p>
+                    <p className="text-label uppercase tracking-widest text-rose-text">Pre-wedding shoot</p>
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">Gallery</h2>
                 </div>
 
@@ -42,7 +42,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>
@@ -63,7 +63,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>
@@ -87,7 +87,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>
@@ -108,7 +108,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>
@@ -132,7 +132,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>
@@ -153,7 +153,7 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
                                 />
                                 <div className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                                 <div className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 px-3 py-1 text-xs font-medium text-ink shadow-sm opacity-0 translate-y-1 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-                                    <Eye className="size-4 text-rose" />
+                                    <Eye className="size-4 text-rose-text" />
                                     <span>Expand</span>
                                 </div>
                             </button>

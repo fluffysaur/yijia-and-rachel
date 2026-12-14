@@ -246,4 +246,48 @@ describe("CheckInPage Component", () => {
       );
     });
   });
+
+  it("uses accessible contrast classes for Arrived, Not arrived, +1, and active event toggle", async () => {
+    await seedDemoInvite({
+      groupName: "The Tan Family",
+      invitePassword: "tan-pass-444",
+      guests: [
+        { name: "Evan Tan", churchInvited: true, dinnerInvited: true, churchCheckedIn: true },
+        {
+          name: "Plus One",
+          isPlusOne: true,
+          customName: "Maya Lin",
+          churchInvited: true,
+          dinnerInvited: true,
+        },
+      ],
+    });
+
+    renderCheckInPage(["/check-in?password=tan-pass-444"]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/you're checked in!/i)).toBeDefined();
+    });
+
+    const arrivedLabel = screen.getByText("Arrived");
+    expect(arrivedLabel.className.split(/\s+/)).toContain("text-sage-text");
+    expect(arrivedLabel.className.split(/\s+/)).not.toContain("text-sage");
+
+    const notArrivedLabel = screen.getByText("Not arrived");
+    expect(notArrivedLabel.className).toContain("text-taupe");
+    expect(notArrivedLabel.className).not.toContain("text-taupe/60");
+
+    const plusOneBadge = screen.getByText("+1");
+    expect(plusOneBadge.className).toContain("text-rose-text");
+
+    fireEvent.click(screen.getByRole("button", { name: /edit check-in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Church" })).toBeDefined();
+    });
+
+    const churchToggle = screen.getByRole("button", { name: "Church" });
+    expect(churchToggle.className).toContain("bg-sage-text");
+    expect(churchToggle.className).toContain("text-white");
+  });
 });

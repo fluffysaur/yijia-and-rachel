@@ -269,7 +269,7 @@ export function CheckInPage() {
           ) : !isEditing && hasConfirmed ? (
             <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-8 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
               <div className="text-center">
-                <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage text-white shadow-xs">
+                <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage-text text-white shadow-xs">
                   <Check size={24} strokeWidth={2.5} />
                 </div>
 
@@ -301,22 +301,22 @@ export function CheckInPage() {
                       className="flex items-center justify-between px-4 py-3 text-base"
                     >
                       <span className="flex items-center gap-2">
-                        <span className={isArrived ? "font-medium text-ink" : "text-taupe/70 line-through"}>
+                        <span className={isArrived ? "font-medium text-ink" : "text-taupe line-through"}>
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                             +1
                           </span>
                         ) : null}
                       </span>
                       {isArrived ? (
-                        <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage-text">
                           <Check size={16} strokeWidth={2.5} />
                           Arrived
                         </span>
                       ) : (
-                        <span className="text-xs uppercase tracking-[0.16em] text-taupe/60">
+                        <span className="text-xs uppercase tracking-[0.16em] text-taupe">
                           Not arrived
                         </span>
                       )}
@@ -388,7 +388,7 @@ export function CheckInPage() {
                       onClick={() => void handleSwitchEvent("ceremony")}
                       className={`rounded-xs px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                         checkInState.eventType === "ceremony"
-                          ? "bg-sage text-white"
+                          ? "bg-sage-text text-white"
                           : "text-taupe hover:text-ink"
                       }`}
                     >
@@ -399,7 +399,7 @@ export function CheckInPage() {
                       onClick={() => void handleSwitchEvent("dinner")}
                       className={`rounded-xs px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                         checkInState.eventType === "dinner"
-                          ? "bg-sage text-white"
+                          ? "bg-sage-text text-white"
                           : "text-taupe hover:text-ink"
                       }`}
                     >
@@ -455,7 +455,7 @@ export function CheckInPage() {
                         <span
                           className={`flex size-6 shrink-0 items-center justify-center rounded-xs border transition ${
                             isChecked
-                              ? "border-sage bg-sage text-white shadow-xs"
+                              ? "border-sage-text bg-sage-text text-white shadow-xs"
                               : "border-taupe/40 bg-white"
                           }`}
                         >
@@ -465,14 +465,14 @@ export function CheckInPage() {
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                             +1
                           </span>
                         ) : null}
                       </div>
 
                       {isChecked && (
-                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-sage-text">
                           Arrived
                         </span>
                       )}
