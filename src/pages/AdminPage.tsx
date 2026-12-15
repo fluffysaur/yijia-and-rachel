@@ -85,10 +85,12 @@ export function AdminPage() {
     const [inviteMessageLoadError, setInviteMessageLoadError] = useState<string | null>(null);
     const [notionSyncOpen, setNotionSyncOpen] = useState(false);
     const [editModalOpen, setEditModalOpen] = useState(false);
+    const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
     const [savingRsvpEdit, setSavingRsvpEdit] = useState(false);
     const [activeCheckInEvent, setActiveCheckInEventState] = useState<CheckInEventType>("ceremony");
     const [savingActiveEvent, setSavingActiveEvent] = useState(false);
+    const hasPartialEditSaveRef = useRef(false);
     const editModalCloseTimeoutRef = useRef<number | null>(null);
     const inviteMessageModalCloseTimeoutRef = useRef<number | null>(null);
 
@@ -134,7 +136,7 @@ export function AdminPage() {
         if (savingRsvpEdit || !editingRow) return;
 
         if (!String(editingRow.invitePassword ?? "").trim()) {
-            setMessage("Invite password is required.");
+            setEditModalError("Invite password is required.");
             return;
         }
 
@@ -152,14 +154,24 @@ export function AdminPage() {
         }));
 
         setSavingRsvpEdit(true);
-        setMessage(null);
+        setEditModalError(null);
+        let inviteSavedThisAttempt = false;
         try {
-            await updateAdminInviteGroup({
+            const updatedInvite = await updateAdminInviteGroup({
                 id: editingRow.id,
                 invitePassword: String(editingRow.invitePassword ?? "").trim(),
                 guests: mappedGuests,
                 notes: editingRow.notes ?? "",
             });
+            inviteSavedThisAttempt = true;
+            hasPartialEditSaveRef.current = true;
+            if (updatedInvite) {
+                setRows((currentRows) =>
+                    currentRows.map((item) =>
+                        item.id === editingRow.id ? { ...updatedInvite, rsvp: item.rsvp } : item,
+                    ),
+                );
+            }
 
             if (!isSubmitted) {
                 if (editingRow.rsvp && (editingRow.hasExistingRsvp ?? true)) {
@@ -173,10 +185,18 @@ export function AdminPage() {
                 });
             }
 
+            hasPartialEditSaveRef.current = false;
             closeEditModal();
             await loadAdminData();
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to save changes.");
+            const detail = error instanceof Error ? error.message : "Unable to save changes.";
+            if (inviteSavedThisAttempt) {
+                setEditModalError(
+                    `Invite changes were saved, while the RSVP save failed (${detail}). Saving again is safe to retry.`,
+                );
+            } else {
+                setEditModalError(detail);
+            }
         } finally {
             setSavingRsvpEdit(false);
         }
@@ -277,14 +297,21 @@ export function AdminPage() {
     };
 
     function closeEditModal() {
+        const shouldRefreshAfterPartialSave = hasPartialEditSaveRef.current;
+        hasPartialEditSaveRef.current = false;
         setEditModalOpen(false);
         if (editModalCloseTimeoutRef.current) {
             window.clearTimeout(editModalCloseTimeoutRef.current);
         }
         editModalCloseTimeoutRef.current = window.setTimeout(() => {
             setEditingRow(null);
+            setEditModalError(null);
             editModalCloseTimeoutRef.current = null;
         }, MODAL_CLOSE_ANIMATION_MS);
+
+        if (shouldRefreshAfterPartialSave) {
+            void loadAdminData();
+        }
     }
 
     function closeInviteMessageModal() {
@@ -417,6 +444,7 @@ export function AdminPage() {
                             editingRow={editingRow}
                             setEditingRow={setEditingRow}
                             saving={savingRsvpEdit}
+                            saveError={editModalError}
                             onSave={() => void saveRsvpEdit()}
                             onClose={() => {
                                 if (savingRsvpEdit) return;
@@ -470,6 +498,8 @@ export function AdminPage() {
                                             window.clearTimeout(editModalCloseTimeoutRef.current);
                                             editModalCloseTimeoutRef.current = null;
                                         }
+                                        hasPartialEditSaveRef.current = false;
+                                        setEditModalError(null);
                                         setEditingRow(createEditState(row));
                                         setEditModalOpen(true);
                                     }}
