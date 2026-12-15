@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { inviteSoundMutedKey } from "./src/lib/inviteSounds";
 
 // Dedicated port so e2e never reuses an unrelated dev server on 5173.
 const E2E_PORT = Number(process.env.E2E_PORT ?? 5199);
@@ -13,6 +14,11 @@ export default defineConfig({
     use: {
         baseURL: E2E_URL,
         trace: "on-first-retry",
+        // Start with the invite's sounds muted so test runs never play through the speakers.
+        storageState: {
+            cookies: [],
+            origins: [{ origin: E2E_URL, localStorage: [{ name: inviteSoundMutedKey, value: "true" }] }],
+        },
     },
     projects: [
         {

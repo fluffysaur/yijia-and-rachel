@@ -11,6 +11,7 @@ export const siteContent = {
         names: "Yi Jia & Rachel",
         firstNames: "Yi Jia and Rachel",
         dateLabel: "19 June 2027",
+        weekdayLabel: "Saturday",
         locationLabel: "Singapore",
     },
     navigation: [

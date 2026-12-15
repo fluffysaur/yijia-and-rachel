@@ -1,0 +1,46 @@
+import { siteContent } from "../content/wedding";
+import type { AccessSession } from "./access";
+import type { InviteWithRsvp } from "../types/rsvp";
+import { getInviteName } from "../types/rsvp";
+import type { EventDetails } from "../types/wedding";
+
+/**
+ * When each step of the envelope opening starts, in ms after the seal is tapped.
+ * Keep in sync with the delays in `src/components/invite/inviteEnvelope.css`.
+ */
+export const openingTimeline = {
+    /** The seal fades and the "You're invited" line steps aside. */
+    seal: 0,
+    /** The flap turns up. */
+    flap: 600,
+    /** The folded note card rises out of the pocket, then rests. */
+    rise: 1400,
+    /** The envelope glides out of the bottom of the frame. */
+    glide: 2700,
+    /** The card grows to full size and moves up to make room to open. */
+    grow: 3700,
+    /** The card unfolds on its crease; petals start falling. */
+    unfold: 4500,
+    /** The card is open and the buttons have faded in. */
+    done: 6300,
+} as const;
+
+/** What the envelope and its card show for one invite. */
+export type Invitation = {
+    /** "Alex", "Alex & Sam" or "Alex, Sam & family": written on the folded card's cover. */
+    addressee: string;
+    /** The lunch, then the dinner if this invite is asked to it. */
+    events: EventDetails[];
+    /** True once the invite has an RSVP, from the site or recorded from Notion. */
+    replied: boolean;
+};
+
+export function buildInvitation(session: AccessSession, invite: InviteWithRsvp): Invitation {
+    const events: EventDetails[] = [siteContent.ceremony];
+    if (session.dinnerEvent) events.push(session.dinnerEvent);
+    return {
+        addressee: getInviteName(invite.inviteGroup),
+        events,
+        replied: Boolean(invite.rsvp) || Boolean(invite.inviteGroup.hasSubmitted),
+    };
+}

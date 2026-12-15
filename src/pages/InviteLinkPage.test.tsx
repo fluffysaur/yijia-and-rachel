@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccessRole, AccessSession } from "../lib/access";
 import { SignInError } from "../lib/signInError";
+import type { InviteGroup } from "../types/rsvp";
 import { InviteLinkPage } from "./InviteLinkPage";
 
 const auth = vi.hoisted(() => ({
@@ -13,6 +14,22 @@ const auth = vi.hoisted(() => ({
 vi.mock("../components/auth/AuthContext", () => ({
     useAuth: () => ({ role: auth.role, signIn: auth.signIn }),
 }));
+
+const rsvp = vi.hoisted(() => ({ openRsvp: vi.fn(), getInviteWithRsvp: vi.fn() }));
+
+vi.mock("../components/RsvpModalContext", () => ({
+    useRsvpModal: () => ({ openRsvp: rsvp.openRsvp, closeRsvp: vi.fn() }),
+}));
+
+vi.mock("../lib/rsvpRepository", () => ({
+    getInviteWithRsvp: rsvp.getInviteWithRsvp,
+}));
+
+const inviteGroup = {
+    id: "g-1",
+    groupName: "Daniel Tan",
+    guests: [{ id: "a", name: "Daniel Tan", isPlusOne: false, customName: null }],
+} as unknown as InviteGroup;
 
 function Landed() {
     const location = useLocation();
@@ -44,27 +61,45 @@ describe("InviteLinkPage", () => {
     beforeEach(() => {
         auth.role = null;
         auth.signIn.mockReset();
+        rsvp.openRsvp.mockReset();
+        rsvp.getInviteWithRsvp.mockReset().mockResolvedValue({ inviteGroup, rsvp: null });
     });
 
-    it("signs the guest in from the link and lands on the home page", async () => {
+    it("signs the guest in from the link and shows their sealed envelope", async () => {
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#daniel-tan-maple");
 
         expect(screen.getByRole("status")).toHaveTextContent("Opening your invitation");
-        expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
+        expect(await screen.findByRole("button", { name: "Open your invitation" })).toBeVisible();
+        expect(screen.getByText("Daniel Tan")).toBeInTheDocument();
         expect(auth.signIn).toHaveBeenCalledWith("daniel-tan-maple", { via: "link" });
+        expect(rsvp.getInviteWithRsvp).toHaveBeenCalledWith("g-1");
     });
 
-    it("wipes the password from the address straight away", () => {
-        auth.signIn.mockReturnValue(new Promise(() => undefined));
+    it("opens the site when the envelope's details will not load", async () => {
+        auth.signIn.mockResolvedValue(guestSession);
+        rsvp.getInviteWithRsvp.mockRejectedValue(new Error("Unable to load your RSVP right now."));
         renderAt("/invite#daniel-tan-maple");
-        expect(screen.getByTestId("live").textContent).toBe("/invite");
+        expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
+    });
+
+    it("goes to the home page with the RSVP open from the card", async () => {
+        vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+        vi.stubGlobal("scrollTo", vi.fn());
+        auth.signIn.mockResolvedValue(guestSession);
+        renderAt("/invite#daniel-tan-maple");
+        fireEvent.click(await screen.findByRole("button", { name: "Open your invitation" }));
+        fireEvent.click(screen.getByRole("button", { name: "RSVP" }));
+
+        expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
+        expect(rsvp.openRsvp).toHaveBeenCalled();
+        vi.unstubAllGlobals();
     });
 
     it("decodes an encoded password", async () => {
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#Zo%C3%AB%20Lim");
-        await screen.findByTestId("landed");
+        await screen.findByRole("button", { name: "Open your invitation" });
         expect(auth.signIn).toHaveBeenCalledWith("Zoë Lim", { via: "link" });
     });
 
@@ -88,7 +123,7 @@ describe("InviteLinkPage", () => {
         auth.signIn.mockResolvedValueOnce(guestSession);
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-        expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
+        expect(await screen.findByRole("button", { name: "Open your invitation" })).toBeVisible();
         expect(auth.signIn).toHaveBeenCalledTimes(2);
     });
 
@@ -112,7 +147,7 @@ describe("InviteLinkPage", () => {
         auth.role = "full";
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#daniel-tan-maple");
-        await screen.findByTestId("landed");
+        await screen.findByRole("button", { name: "Open your invitation" });
         await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("daniel-tan-maple", { via: "link" }));
     });
 });
