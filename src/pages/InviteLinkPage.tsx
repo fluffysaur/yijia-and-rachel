@@ -3,25 +3,35 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "../components/Button";
 import { useAuth } from "../components/auth/AuthContext";
+import { InviteOpening } from "../components/invite/InviteOpening";
+import { useRsvpModal } from "../components/RsvpModalContext";
 import { siteContent } from "../content/wedding";
 import { parseInviteLinkHash } from "../lib/inviteLink";
+import { buildInvitation, type Invitation } from "../lib/inviteOpening";
+import { getInviteWithRsvp } from "../lib/rsvpRepository";
 import { SignInError } from "../lib/signInError";
 
 /** Router state that tells the password page an invite link did not work. */
 const invalidLinkState = { inviteLink: "invalid" } as const;
 
+/** Router state that tells the home page to fade in from the white the invite card faded to. */
+const fromInviteState = { fromInvite: true } as const;
+
 /**
- * Landing page for a personal invite link (`/invite#<password>`): signs the guest in without typing.
- * The password sits after `#`, so it never reaches the server logs; it is wiped from the address straight away.
+ * Landing page for a personal invite link (`/invite#<password>`): signs the guest in without typing,
+ * then shows their sealed envelope. The password sits after `#`, so it never reaches the server logs;
+ * it is wiped from the address straight away.
  */
 export function InviteLinkPage() {
     const { role, signIn } = useAuth();
+    const { openRsvp } = useRsvpModal();
     const location = useLocation();
     const navigate = useNavigate();
     // Read once, before the hash is wiped. An admin who taps a guest's link stays signed in as admin.
     const [password] = useState(() => parseInviteLinkHash(location.hash));
     const [startedAsAdmin] = useState(role === "admin");
     const [failure, setFailure] = useState<string | null>(null);
+    const [invitation, setInvitation] = useState<Invitation | null>(null);
     const [attempt, setAttempt] = useState(0);
     const alertRef = useRef<HTMLParagraphElement | null>(null);
 
@@ -39,8 +49,15 @@ export function InviteLinkPage() {
 
         let active = true;
         signIn(password, { via: "link" })
-            .then(() => {
-                if (active) navigate("/", { replace: true });
+            .then(async (session) => {
+                // Signed in either way: if the envelope's details will not load, the site still opens.
+                const invite = await getInviteWithRsvp(session.inviteGroupId ?? "").catch(() => null);
+                if (!active) return;
+                if (invite) {
+                    setInvitation(buildInvitation(session, invite));
+                } else {
+                    navigate("/", { replace: true });
+                }
             })
             .catch((error: unknown) => {
                 if (!active) return;
@@ -75,6 +92,19 @@ export function InviteLinkPage() {
                 to="/"
                 replace
                 state={invalidLinkState}
+            />
+        );
+    }
+
+    if (invitation) {
+        return (
+            <InviteOpening
+                {...invitation}
+                onRsvp={() => {
+                    navigate("/", { replace: true, state: fromInviteState });
+                    openRsvp();
+                }}
+                onViewSite={() => navigate("/", { replace: true, state: fromInviteState })}
             />
         );
     }

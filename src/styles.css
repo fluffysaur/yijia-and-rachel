@@ -338,3 +338,24 @@ textarea {
         padding-inline: 2rem;
     }
 }
+
+/* Arriving from the invite card: the white it faded to clears to reveal the home page. */
+.page-arrive {
+    animation: page-arrive 1100ms ease-in-out both;
+}
+
+@keyframes page-arrive {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-arrive {
+        display: none;
+    }
+}

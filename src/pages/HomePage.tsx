@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { GalleryModal } from "../components/GalleryModal";
 import { BotanicalDivider } from "../components/decorations/BotanicalDivider";
 import {
@@ -17,6 +18,9 @@ import { siteContent } from "../content/wedding";
 
 export function HomePage() {
     const { openRsvp } = useRsvpModal();
+    const location = useLocation();
+    // The invite card fades to white before coming here; the home page fades in from it.
+    const [arrivedFromInvite] = useState(() => Boolean((location.state as { fromInvite?: boolean } | null)?.fromInvite));
     const galleryImages = siteContent.gallery;
     const [activeGalleryIndex, setActiveGalleryIndex] = useState<number | null>(null);
     const [openFaqItems, setOpenFaqItems] = useState<Set<string>>(new Set());
@@ -71,6 +75,12 @@ export function HomePage() {
 
     return (
         <Layout>
+            {arrivedFromInvite && (
+                <div
+                    aria-hidden="true"
+                    className="page-arrive pointer-events-none fixed inset-0 z-[60] bg-white"
+                />
+            )}
             <main className="bg-white">
                 <HomeHeroSection onOpenRsvp={openRsvp} />
                 <BotanicalDivider />

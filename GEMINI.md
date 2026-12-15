@@ -34,6 +34,7 @@ This project follows specific design system invariants and verification rules.
 
 6. **Hero-Scoped Ambient Animations**:
    - Particle/canvas ambient animations (falling petals or leaves) are confined to the Hero section to keep reading sections legible.
+   - One exception: the personal invite envelope (`/invite`) lets a few petals fall once as the card lifts, then stops (`BotanicalFallingLeaves` with `once`).
    - Must respect `prefers-reduced-motion`.
 
 7. **Verification & Workflow**:

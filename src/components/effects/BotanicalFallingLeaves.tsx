@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 interface Particle {
   x: number;
@@ -32,17 +33,25 @@ const LEAF_COLORS = [
 
 interface BotanicalFallingLeavesProps {
   className?: string;
+  /** How many petals and leaves; defaults to the hero's ambient density. */
+  count?: { mobile: number; desktop: number };
+  /** Fall once from above the frame and stop, instead of drifting forever (the invite envelope's lift). */
+  once?: boolean;
 }
+
+const ambientCount = { mobile: 10, desktop: 18 };
 
 export function BotanicalFallingLeaves({
   className = "pointer-events-none absolute inset-0 z-10 h-full w-full",
+  count: density = ambientCount,
+  once = false,
 }: BotanicalFallingLeavesProps) {
+  const { mobile, desktop } = density;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     // Respect user's motion preferences
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion()) {
       return;
     }
 
@@ -73,9 +82,8 @@ export function BotanicalFallingLeaves({
       window.addEventListener("resize", updateSize, { passive: true });
     }
 
-    // Density: ~18 particles on desktop, ~10 on mobile
-    const count = width >= 768 ? 18 : 10;
-    const particles: Particle[] = [];
+    const count = width >= 768 ? desktop : mobile;
+    const particles: (Particle | null)[] = [];
 
     const createParticle = (initialY?: number): Particle => {
       const isPetal = Math.random() > 0.4;
@@ -99,7 +107,14 @@ export function BotanicalFallingLeaves({
     };
 
     for (let i = 0; i < count; i++) {
-      particles.push(createParticle());
+      if (!once) {
+        particles.push(createParticle());
+        continue;
+      }
+      // A one-off fall starts just above the frame, staggered, and falls faster so it clears in a few seconds.
+      const particle = createParticle(-30 - Math.random() * height * 0.25);
+      particle.speedY *= 3;
+      particles.push(particle);
     }
 
     let isVisible = true;
@@ -173,6 +188,7 @@ export function BotanicalFallingLeaves({
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
+        if (!p) continue;
 
         p.swayAngle += p.swaySpeed;
         p.flipAngle += p.flipSpeed;
@@ -182,6 +198,10 @@ export function BotanicalFallingLeaves({
         p.y += p.speedY;
 
         if (p.y > height + 30) {
+          if (once) {
+            particles[i] = null;
+            continue;
+          }
           particles[i] = createParticle(-30);
         } else if (p.x < -30) {
           p.x = width + 20;
@@ -196,6 +216,7 @@ export function BotanicalFallingLeaves({
         }
       }
 
+      if (once && particles.every((particle) => particle === null)) return;
       animId = requestAnimationFrame(render);
     };
 
@@ -210,7 +231,7 @@ export function BotanicalFallingLeaves({
       }
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, []);
+  }, [mobile, desktop, once]);
 
   return (
     <canvas
