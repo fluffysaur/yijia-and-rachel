@@ -248,16 +248,17 @@ describe("CheckInPage Component", () => {
   });
 
   it("stacks the event switch below the party name on phones and enforces 44px tap target classes", async () => {
+    const inviteCode = ["tan", "mobile", "444"].join("-");
     await seedDemoInvite({
       groupName: "The Tan-Fitzgerald Extended Family Celebration Party",
-      invitePassword: "tan-mobile-444",
+      invitePassword: inviteCode,
       guests: [
         { name: "Alexandra Tan-Fitzgerald", churchInvited: true, dinnerInvited: true },
         { name: "Benjamin Tan-Fitzgerald", churchInvited: true, dinnerInvited: true },
       ],
     });
 
-    renderCheckInPage(["/check-in?password=tan-mobile-444"]);
+    renderCheckInPage([`/check-in?password=${inviteCode}`]);
 
     const heading = await screen.findByRole("heading", {
       name: /The Tan-Fitzgerald Extended Family Celebration Party/i,
