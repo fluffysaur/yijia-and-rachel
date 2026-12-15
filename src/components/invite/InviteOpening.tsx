@@ -3,7 +3,13 @@ import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
-import { playInviteSound, readInviteSoundMuted, writeInviteSoundMuted, type InviteSound } from "../../lib/inviteSounds";
+import {
+    createInviteSoundPlayer,
+    readInviteSoundMuted,
+    writeInviteSoundMuted,
+    type InviteSound,
+    type InviteSoundPlayer,
+} from "../../lib/inviteSounds";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 import { InviteCard } from "./InviteCard";
 import { Monogram } from "./Monogram";
@@ -36,6 +42,7 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
     const [muted, setMuted] = useState(readInviteSoundMuted);
     const mutedRef = useRef(muted);
     const timersRef = useRef<number[]>([]);
+    const playerRef = useRef<InviteSoundPlayer | null>(null);
     const headingRef = useRef<HTMLHeadingElement | null>(null);
 
     const clearTimers = useCallback(() => {
@@ -45,13 +52,24 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
 
     useEffect(() => clearTimers, [clearTimers]);
 
+    // Load the clips while the guest looks at the envelope, so each cue sounds on time.
+    useEffect(() => {
+        if (reducedMotion) return;
+        const player = createInviteSoundPlayer();
+        playerRef.current = player;
+        return () => {
+            player.close();
+            playerRef.current = null;
+        };
+    }, [reducedMotion]);
+
     useEffect(() => {
         if (phase === "open") headingRef.current?.focus({ preventScroll: true });
     }, [phase]);
 
     const sound = useCallback(
         (name: InviteSound) => {
-            if (!mutedRef.current && !reducedMotion) playInviteSound(name);
+            if (!mutedRef.current && !reducedMotion) playerRef.current?.play(name);
         },
         [reducedMotion],
     );

@@ -6,11 +6,11 @@ import { inviteSoundMutedKey } from "../../lib/inviteSounds";
 import type { EventDetails } from "../../types/wedding";
 import { InviteOpening, inviteLeaveFadeMs } from "./InviteOpening";
 
-const sounds = vi.hoisted(() => ({ play: vi.fn() }));
+const sounds = vi.hoisted(() => ({ play: vi.fn(), close: vi.fn(), create: vi.fn() }));
 
 vi.mock("../../lib/inviteSounds", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../lib/inviteSounds")>()),
-    playInviteSound: sounds.play,
+    createInviteSoundPlayer: sounds.create,
 }));
 
 vi.mock("../effects/BotanicalFallingLeaves", () => ({
@@ -58,6 +58,8 @@ describe("InviteOpening", () => {
         stubReducedMotion(false);
         vi.stubGlobal("scrollTo", vi.fn());
         sounds.play.mockReset();
+        sounds.close.mockReset();
+        sounds.create.mockReset().mockReturnValue({ play: sounds.play, close: sounds.close });
     });
 
     afterEach(() => {
@@ -98,6 +100,19 @@ describe("InviteOpening", () => {
         expect(screen.getByRole("button", { name: "RSVP" }).closest("[inert]")).toBeNull();
     });
 
+    it("loads the sounds with the envelope and lets them go when it leaves", () => {
+        const { unmount } = render(
+            <InviteOpening
+                {...lunchOnly}
+                onRsvp={vi.fn()}
+                onViewSite={vi.fn()}
+            />,
+        );
+        expect(sounds.create).toHaveBeenCalledTimes(1);
+        unmount();
+        expect(sounds.close).toHaveBeenCalled();
+    });
+
     it("finishes the opening at once when tapped during it", () => {
         renderOpening();
         fireEvent.click(seal());
@@ -123,6 +138,7 @@ describe("InviteOpening", () => {
         stubReducedMotion(true);
         const { onViewSite } = renderOpening();
         expect(screen.queryByRole("button", { name: /Turn sound/ })).toBeNull();
+        expect(sounds.create).not.toHaveBeenCalled();
 
         fireEvent.click(seal());
         expect(heading()).toHaveFocus();
