@@ -13,7 +13,7 @@ type ChangeItem = { key: string; title: string; detail: string; flagged: boolean
 
 function RsvpBadge() {
     return (
-        <span className="ml-2 inline-flex rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+        <span className="ml-2 inline-flex rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
             Has RSVP
         </span>
     );
@@ -28,11 +28,11 @@ function ChangeList({ heading, items }: { heading: string; items: ChangeItem[] }
             </h3>
             <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
                 {items.map((item) => (
-                    <li key={item.key} className={`py-2 text-sm ${item.flagged ? "text-rose" : "text-ink"}`}>
+                    <li key={item.key} className={`py-2 text-sm ${item.flagged ? "text-rose-text" : "text-ink"}`}>
                         <span className="font-medium">{item.title}</span>
                         {item.flagged ? <RsvpBadge /> : null}
                         {item.detail ? (
-                            <span className={`block ${item.flagged ? "text-rose/80" : "text-ink/70"}`}>
+                            <span className={`block ${item.flagged ? "text-rose-text" : "text-ink/70"}`}>
                                 {item.detail}
                             </span>
                         ) : null}
@@ -307,7 +307,9 @@ export function NotionSyncModal({
                 {loading ? <p className="text-base text-ink/80">Reading the Notion Guest List...</p> : null}
 
                 {error ? (
-                    <p className="rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose">{error}</p>
+                    <p role="alert" className="rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose-text">
+                        {error}
+                    </p>
                 ) : null}
 
                 {applied ? <p className="text-base leading-relaxed text-ink">{describeApplied(applied)}</p> : null}
@@ -352,7 +354,7 @@ export function NotionSyncModal({
                         )}
 
                         {needsConfirm ? (
-                            <label className="flex cursor-pointer items-start gap-3 text-sm text-rose">
+                            <label className="flex cursor-pointer items-start gap-3 text-sm text-rose-text">
                                 <input
                                     type="checkbox"
                                     className="mt-1 size-4 accent-rose"

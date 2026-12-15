@@ -150,7 +150,7 @@ export function RsvpForm({
             }}
         >
             <div>
-                <p className="text-label font-medium uppercase tracking-[0.2em] text-rose">
+                <p className="text-label font-medium uppercase tracking-[0.2em] text-rose-text">
                     {initialRsvp ? "Edit RSVP for" : "RSVP for"}
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
@@ -201,7 +201,7 @@ export function RsvpForm({
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium text-ink">{headingLabel}</span>
                                     {guest.isPlusOne ? (
-                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                                             +1
                                         </span>
                                     ) : null}
@@ -279,7 +279,7 @@ export function RsvpForm({
                                         {guest.isPlusOne ? (
                                             <label className="block">
                                                 <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    Guest name (+1) <span className="text-rose">*</span>
+                                                    Guest name (+1) <span className="text-rose-text">*</span>
                                                 </span>
                                                 <input
                                                     className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
@@ -356,7 +356,7 @@ export function RsvpForm({
             {hasAttemptedSubmit && allErrors.length > 0 ? (
                 <div
                     role="alert"
-                    className="rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose"
+                    className="rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose-text"
                 >
                     {allErrors.map((error) => (
                         <p key={error}>{error}</p>

@@ -87,4 +87,16 @@ describe("EntryGate", () => {
         renderAt("/");
         expect(screen.getByTestId("where").textContent).toBe("/admin");
     });
+
+    it("announces sign-in errors to screen readers with accessible contrast", async () => {
+        auth.signIn.mockRejectedValueOnce(new Error("Invalid invite password."));
+        renderAt("/");
+
+        fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "wrong-pass" } });
+        fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("Invalid invite password.");
+        expect(alert.className).toContain("text-rose-text");
+    });
 });

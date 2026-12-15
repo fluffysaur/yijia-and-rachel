@@ -69,7 +69,7 @@ export function EntryGate({ children, requireAdmin = false }: { children: ReactN
             <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
                 <section className="auth-card-enter relative w-full max-w-md border border-white/80 bg-white/80 p-8 md:p-10 shadow-[0_20px_60px_rgba(0,0,0,0.12)] backdrop-blur-md before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/15">
                     <div className="mb-6 text-center">
-                        <p className="auth-rise-in text-label font-medium uppercase tracking-[0.24em] text-rose">
+                        <p className="auth-rise-in text-label font-medium uppercase tracking-[0.24em] text-rose-text">
                             {siteContent.couple.dateLabel}
                         </p>
                         <h1 className="auth-rise-in auth-delay-1 mt-3 font-display text-5xl leading-none text-ink">
@@ -105,7 +105,12 @@ export function EntryGate({ children, requireAdmin = false }: { children: ReactN
                         </Button>
                     </form>
                     {message ? (
-                        <p className="auth-message-enter mt-4 border border-rose/30 bg-white/80 p-3 text-small text-rose backdrop-blur-xs">{message}</p>
+                        <p
+                            role="alert"
+                            className="auth-message-enter mt-4 border border-rose/30 bg-white/80 p-3 text-small text-rose-text backdrop-blur-xs"
+                        >
+                            {message}
+                        </p>
                     ) : null}
                 </section>
             </div>

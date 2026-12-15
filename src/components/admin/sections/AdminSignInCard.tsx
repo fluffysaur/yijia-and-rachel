@@ -47,7 +47,11 @@ export function AdminSignInCard({
                     Sign in
                 </Button>
             </div>
-            {message ? <p className="mt-3 text-sm font-medium text-rose">{message}</p> : null}
+            {message ? (
+                <p role="alert" className="mt-3 text-sm font-medium text-rose-text">
+                    {message}
+                </p>
+            ) : null}
         </section>
     );
 }

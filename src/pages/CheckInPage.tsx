@@ -265,7 +265,7 @@ export function CheckInPage() {
           ) : !isEditing && hasConfirmed ? (
             <div className="relative rounded-xs border border-taupe/20 bg-ivory/60 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8">
               <div className="text-center">
-                <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage text-white shadow-xs">
+                <div className="mx-auto flex size-12 items-center justify-center rounded-xs bg-sage-text text-white shadow-xs">
                   <Check size={24} strokeWidth={2.5} />
                 </div>
 
@@ -297,22 +297,22 @@ export function CheckInPage() {
                       className="flex items-center justify-between gap-3 px-4 py-3 text-base"
                     >
                       <span className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className={isArrived ? "break-words font-medium text-ink" : "break-words text-taupe/70 line-through"}>
+                        <span className={isArrived ? "break-words font-medium text-ink" : "break-words text-taupe line-through"}>
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                             +1
                           </span>
                         ) : null}
                       </span>
                       {isArrived ? (
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-[0.16em] text-sage-text">
                           <Check size={16} strokeWidth={2.5} />
                           Arrived
                         </span>
                       ) : (
-                        <span className="shrink-0 text-xs uppercase tracking-[0.16em] text-taupe/60">
+                        <span className="shrink-0 text-xs uppercase tracking-[0.16em] text-taupe">
                           Not arrived
                         </span>
                       )}
@@ -389,7 +389,7 @@ export function CheckInPage() {
                       onClick={() => void handleSwitchEvent("ceremony")}
                       className={`inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xs px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition sm:flex-initial ${
                         checkInState.eventType === "ceremony"
-                          ? "bg-sage text-white"
+                          ? "bg-sage-text text-white"
                           : "text-taupe hover:text-ink"
                       }`}
                     >
@@ -401,7 +401,7 @@ export function CheckInPage() {
                       onClick={() => void handleSwitchEvent("dinner")}
                       className={`inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xs px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition sm:flex-initial ${
                         checkInState.eventType === "dinner"
-                          ? "bg-sage text-white"
+                          ? "bg-sage-text text-white"
                           : "text-taupe hover:text-ink"
                       }`}
                     >
@@ -457,7 +457,7 @@ export function CheckInPage() {
                         <span
                           className={`flex size-6 shrink-0 items-center justify-center rounded-xs border transition ${
                             isChecked
-                              ? "border-sage bg-sage text-white shadow-xs"
+                              ? "border-sage-text bg-sage-text text-white shadow-xs"
                               : "border-taupe/40 bg-white"
                           }`}
                         >
@@ -467,14 +467,14 @@ export function CheckInPage() {
                           {attendee.name}
                         </span>
                         {attendee.isPlusOne ? (
-                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                          <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                             +1
                           </span>
                         ) : null}
                       </div>
 
                       {isChecked && (
-                        <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-sage">
+                        <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-sage-text">
                           Arrived
                         </span>
                       )}

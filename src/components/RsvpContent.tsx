@@ -181,10 +181,21 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     return (
         <div className={compact ? "" : "section-shell max-w-4xl"}>
             <div className="mb-8">
-                <p className="text-label uppercase tracking-[0.22em] text-rose">RSVP</p>
+                <p className="text-label uppercase tracking-[0.22em] text-rose-text">RSVP</p>
                 <h1 className="mt-2 font-display text-5xl">Your Invite</h1>
             </div>
 
+            <div aria-live="polite">
+                {directInviteGroupId && feedback?.tone === "success" ? (
+                    <p
+                        role="status"
+                        aria-live="polite"
+                        className="rounded-xs border border-sage/30 bg-sage/10 p-3 text-small text-ink"
+                    >
+                        {feedback.text}
+                    </p>
+                ) : null}
+            </div>
             {!directInviteGroupId ? (
                 <p className="border border-taupe/15 bg-white p-5 text-base leading-relaxed text-ink/80 shadow-xs">
                     {role === "admin" ? (
@@ -199,18 +210,14 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                         "Sign in with the password from your invite to RSVP."
                     )}
                 </p>
-            ) : feedback ? (
+            ) : feedback?.tone === "error" ? (
                 <p
-                    role={feedback.tone === "error" ? "alert" : "status"}
-                    className={
-                        feedback.tone === "success"
-                            ? "rounded-xs border border-sage/30 bg-sage/10 p-3 text-small text-ink"
-                            : "rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose"
-                    }
+                    role="alert"
+                    className="rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose-text"
                 >
                     {feedback.text}
                 </p>
-            ) : loading ? (
+            ) : !feedback && loading ? (
                 <div className="flex items-center gap-2 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
                     <LoaderCircle
                         className="animate-spin"
@@ -255,7 +262,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             dinnerNote={session?.dinnerEvent?.rsvpNote}
                         />
                     ) : (
-                        <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose">
+                        <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose-text">
                             The RSVP deadline has passed. Please contact us for changes.
                         </section>
                     )

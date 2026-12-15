@@ -29,7 +29,7 @@ export function RsvpDetail({
         >
             <p
                 className={`text-label font-medium uppercase tracking-[0.2em] ${
-                    isDeclined ? "text-taupe" : "text-sage"
+                    isDeclined ? "text-taupe" : "text-sage-text"
                 }`}
             >
                 {isDeclined ? "Declined" : "RSVPed"}
@@ -57,7 +57,7 @@ export function RsvpDetail({
                                         {getGuestDisplayName(guest)}
                                     </span>
                                     {guest.isPlusOne ? (
-                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                                             +1
                                         </span>
                                     ) : null}
@@ -79,7 +79,7 @@ export function RsvpDetail({
                                             {getGuestDisplayName(guest)}
                                         </span>
                                         {guest.isPlusOne ? (
-                                            <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                                            <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                                                 +1
                                             </span>
                                         ) : null}
@@ -108,7 +108,7 @@ export function RsvpDetail({
                         Edit RSVP
                     </Button>
                 ) : null}
-                <p className={`text-small ${canEdit ? "text-ink/80" : "text-rose"}`}>
+                <p className={`text-small ${canEdit ? "text-ink/80" : "text-rose-text"}`}>
                     {lockedMessage}
                 </p>
             </div>

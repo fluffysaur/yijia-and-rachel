@@ -428,7 +428,10 @@ export function AdminPage() {
 
                     <div>
                         {message ? (
-                            <p className="mt-4 rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose">
+                            <p
+                                role="alert"
+                                className="mt-4 rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose-text"
+                            >
                                 {message}
                             </p>
                         ) : null}

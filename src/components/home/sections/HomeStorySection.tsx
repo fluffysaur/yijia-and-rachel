@@ -17,7 +17,7 @@ export function HomeStorySection() {
                     </div>
                 </div>
                 <div className="reveal reveal-delay-1 space-y-4 text-base leading-relaxed text-ink/80">
-                    <p className="text-label uppercase tracking-[0.24em] text-rose font-medium">A little background</p>
+                    <p className="text-label uppercase tracking-[0.24em] text-rose-text font-medium">A little background</p>
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">{siteContent.story.title}</h2>
                     {siteContent.story.paragraphs.map((paragraph) => (
                         <p key={paragraph}>{paragraph}</p>

@@ -54,7 +54,7 @@ export function InviteTemplateEditor({
                 <p
                     id={errorId}
                     role="alert"
-                    className="mt-2 text-sm font-medium text-rose"
+                    className="mt-2 text-sm font-medium text-rose-text"
                 >
                     {error}
                 </p>

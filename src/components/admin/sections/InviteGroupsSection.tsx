@@ -54,7 +54,7 @@ function includesSearch(values: Array<string | number | null | undefined>, searc
 
 function PlusOneBadge() {
     return (
-        <span className="ml-1 inline-block rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+        <span className="ml-1 inline-block rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
             +1
         </span>
     );
@@ -127,7 +127,7 @@ function AttendeeCheckInCheckbox({
                 <span
                     className={`flex size-5 items-center justify-center rounded-xs border transition ${
                         checked
-                            ? "border-sage bg-sage text-white shadow-xs"
+                            ? "border-sage-text bg-sage-text text-white shadow-xs"
                             : "border-taupe/40 bg-white group-hover:border-ink"
                     }`}
                 >
@@ -932,7 +932,7 @@ export function InviteGroupsSection({
                 </p>
                 {view !== "master" ? (
                     <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
-                        <Check size={12} className="text-sage" />
+                        <Check size={12} className="text-sage-text" />
                         <span>
                             {view === "church"
                                 ? `${churchCheckedInCount} of ${churchAttendeeCount} checked in`

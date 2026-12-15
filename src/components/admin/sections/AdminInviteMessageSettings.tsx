@@ -160,7 +160,7 @@ export function AdminInviteMessageSettings() {
                     role="alert"
                     className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4"
                 >
-                    <p className="text-base font-medium text-rose">Couldn&apos;t load your templates.</p>
+                    <p className="text-base font-medium text-rose-text">Couldn&apos;t load your templates.</p>
                     <p className="mt-1 text-sm text-ink/80">
                         {loadError} Saving is off until they load, so your saved wording is not replaced.
                     </p>
@@ -236,7 +236,7 @@ export function AdminInviteMessageSettings() {
                         {draft && !draft[active.key].trim() ? (
                             <p
                                 role="alert"
-                                className="rounded-xs border border-rose/30 bg-rose/10 p-4 text-sm font-medium text-rose"
+                                className="rounded-xs border border-rose/30 bg-rose/10 p-4 text-sm font-medium text-rose-text"
                             >
                                 The message is empty. Tap Edit to write it, or Reset to default.
                             </p>
@@ -292,7 +292,7 @@ export function AdminInviteMessageSettings() {
             {emptyTab ? (
                 <p
                     role="alert"
-                    className="mt-3 text-sm font-medium text-rose"
+                    className="mt-3 text-sm font-medium text-rose-text"
                 >
                     The {emptyTab.label} message is empty, so it can&apos;t be saved yet.
                 </p>
@@ -300,7 +300,7 @@ export function AdminInviteMessageSettings() {
             {saveError ? (
                 <p
                     role="alert"
-                    className="mt-3 text-sm font-medium text-rose"
+                    className="mt-3 text-sm font-medium text-rose-text"
                 >
                     Couldn&apos;t save. Your changes are still here, so tap Save again. ({saveError})
                 </p>
@@ -323,7 +323,7 @@ export function AdminInviteMessageSettings() {
                 {resetError ? (
                     <p
                         role="alert"
-                        className="mt-3 text-sm font-medium text-rose"
+                        className="mt-3 text-sm font-medium text-rose-text"
                     >
                         {resetError}
                     </p>

@@ -72,6 +72,7 @@ describe("RsvpForm", () => {
 
         expect(onSubmit).not.toHaveBeenCalled();
         const alert = screen.getByRole("alert");
+        expect(alert.className).toContain("text-rose-text");
         expect(alert).toHaveTextContent(
             "Please enter the name of the person submitting this RSVP.",
         );
