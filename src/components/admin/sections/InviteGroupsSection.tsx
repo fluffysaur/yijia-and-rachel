@@ -89,7 +89,7 @@ function InviteStatus({
 
     return (
         <button
-            className="cursor-pointer text-left text-ink/70 underline decoration-taupe/40 underline-offset-4 transition hover:text-ink"
+            className="inline-flex min-h-11 cursor-pointer items-center text-left text-ink/70 underline decoration-taupe/40 underline-offset-4 transition hover:text-ink lg:min-h-0"
             type="button"
             onClick={() => onInviteMessage(row)}
         >
@@ -106,15 +106,17 @@ function AttendeeCheckInCheckbox({
     checked,
     attendeeName,
     onToggle,
+    sizeClassName = "size-10",
 }: {
     checked: boolean;
     attendeeName: string;
     onToggle: () => void;
+    sizeClassName?: string;
 }) {
     return (
         <div className="flex items-center justify-start">
             <button
-                className="group flex size-10 cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`group flex ${sizeClassName} cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                 type="button"
                 role="checkbox"
                 aria-checked={checked}
@@ -132,6 +134,35 @@ function AttendeeCheckInCheckbox({
                     {checked ? <Check size={12} strokeWidth={2.5} /> : null}
                 </span>
             </button>
+        </div>
+    );
+}
+
+function MobileCardActions({
+    row,
+    onInviteMessage,
+    onEditRsvp,
+}: {
+    row: AdminInviteRow;
+    onInviteMessage: (row: AdminInviteRow) => void;
+    onEditRsvp: (row: AdminInviteRow) => void;
+}) {
+    return (
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-taupe/15 pt-3">
+            <Button
+                variant="secondary"
+                className="min-h-11 flex-1 px-4"
+                onClick={() => onInviteMessage(row)}
+            >
+                Invite message
+            </Button>
+            <Button
+                variant="secondary"
+                className="min-h-11 px-4"
+                onClick={() => onEditRsvp(row)}
+            >
+                Edit
+            </Button>
         </div>
     );
 }
@@ -519,6 +550,137 @@ export function InviteGroupsSection({
         </div>
     );
 
+    const renderMasterCards = () => (
+        <ul aria-label="Invites list" className="space-y-3">
+            {masterPagination.pageItems.map((row) => {
+                const churchGuests = row.guests.filter((g) => g.churchInvited);
+                const dinnerGuests = row.guests.filter((g) => g.dinnerInvited);
+                const remarks = joinRemarks(row.rsvp?.generalNotes, ...row.guests.map((g) => g.remarks));
+
+                return (
+                    <li
+                        key={row.id}
+                        className="rounded-xs border border-taupe/20 bg-cream/30 p-4 shadow-xs"
+                    >
+                        <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
+                            <p className="min-w-0 font-display text-xl leading-snug text-ink">
+                                {getInviteName(row)}
+                            </p>
+                            <div className="shrink-0 text-sm text-ink/80">
+                                <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                            </div>
+                        </div>
+
+                        <div className="mt-3 space-y-2 text-base leading-relaxed text-ink/80">
+                            {churchGuests.length > 0 ? (
+                                <p>
+                                    <span className="font-medium text-ink">Church: </span>
+                                    <GuestNameList guests={churchGuests} />
+                                    <span className="ml-2 text-caption text-ink/70">
+                                        ({churchGuests.length} invited)
+                                    </span>
+                                </p>
+                            ) : null}
+                            {dinnerGuests.length > 0 ? (
+                                <p>
+                                    <span className="font-medium text-ink">Dinner: </span>
+                                    <GuestNameList guests={dinnerGuests} />
+                                    <span className="ml-2 text-caption text-ink/70">
+                                        ({dinnerGuests.length} invited)
+                                    </span>
+                                </p>
+                            ) : null}
+                            {remarks ? (
+                                <p className="text-sm text-ink/80">
+                                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                        Remarks:{" "}
+                                    </span>
+                                    {remarks}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        <MobileCardActions
+                            row={row}
+                            onInviteMessage={onInviteMessage}
+                            onEditRsvp={onEditRsvp}
+                        />
+                    </li>
+                );
+            })}
+        </ul>
+    );
+
+    const renderAttendeeCards = (eventType: CheckInEventType) => {
+        const items = eventType === "ceremony" ? churchPagination.pageItems : dinnerPagination.pageItems;
+        return (
+            <ul aria-label={eventType === "ceremony" ? "Church attendees list" : "Dinner attendees list"} className="space-y-3">
+                {items.map(({ key, row, guest, displayName, checked, remarks }) => (
+                    <li
+                        key={key}
+                        className={`rounded-xs border p-4 shadow-xs transition-colors ${
+                            checked ? "border-sage/50 bg-sage/10" : "border-taupe/20 bg-cream/30"
+                        }`}
+                    >
+                        <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <AttendeeCheckInCheckbox
+                                    checked={checked}
+                                    attendeeName={displayName}
+                                    onToggle={() => onToggleCheckIn(row, eventType, guest.id)}
+                                    sizeClassName="size-11"
+                                />
+                                <div className="min-w-0">
+                                    <p className="font-medium text-ink">
+                                        {displayName}
+                                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                                    </p>
+                                    <p className="text-sm text-ink/75">{getInviteName(row)}</p>
+                                </div>
+                            </div>
+                            <div className="shrink-0 text-sm text-ink/80">
+                                <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                            </div>
+                        </div>
+
+                        <dl className="mt-3 space-y-2 text-sm text-ink/80">
+                            {eventType === "dinner" ? (
+                                <div className="flex items-start justify-between gap-3">
+                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                        Meal
+                                    </dt>
+                                    <dd className="text-right text-ink">{guest.dinnerMeal}</dd>
+                                </div>
+                            ) : null}
+                            <div className="flex items-start justify-between gap-3">
+                                <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                    Dietary
+                                </dt>
+                                <dd className="text-right text-ink">
+                                    {guest.dietaryPreference || <EmptyValue />}
+                                </dd>
+                            </div>
+                            {remarks ? (
+                                <div className="flex items-start justify-between gap-3">
+                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                        Remarks
+                                    </dt>
+                                    <dd className="text-right text-ink">{remarks}</dd>
+                                </div>
+                            ) : null}
+                        </dl>
+
+                        <MobileCardActions
+                            row={row}
+                            onInviteMessage={onInviteMessage}
+                            onEditRsvp={onEditRsvp}
+                        />
+                    </li>
+                ))}
+            </ul>
+        );
+    };
+
     const renderMasterRows = () =>
         masterPagination.pageItems.map((row) => {
             const churchGuests = row.guests.filter((g) => g.churchInvited);
@@ -787,8 +949,41 @@ export function InviteGroupsSection({
                 </p>
             ) : null}
 
+            {/* Mobile stacked cards */}
             <div
-                className={`mt-5 overflow-x-auto ${
+                className={`mt-5 lg:hidden ${
+                    isFullscreen ? "min-h-0 flex-1 overflow-y-auto" : ""
+                }`}
+            >
+                {loading ? (
+                    <div className="space-y-3" aria-label="Loading invites">
+                        {Array.from({ length: 3 }).map((_, index) => (
+                            <div
+                                key={index}
+                                className="rounded-xs border border-taupe/15 bg-cream/30 p-4"
+                            >
+                                <div className="h-5 w-1/2 animate-pulse rounded-xs bg-taupe/15" />
+                                <div className="mt-3 h-4 w-2/3 animate-pulse rounded-xs bg-taupe/15" />
+                                <div className="mt-4 h-11 w-full animate-pulse rounded-xs bg-taupe/15" />
+                            </div>
+                        ))}
+                    </div>
+                ) : visibleRowCount === 0 ? (
+                    <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
+                        No matching records found.
+                    </div>
+                ) : view === "master" ? (
+                    renderMasterCards()
+                ) : view === "church" ? (
+                    renderAttendeeCards("ceremony")
+                ) : (
+                    renderAttendeeCards("dinner")
+                )}
+            </div>
+
+            {/* Desktop table */}
+            <div
+                className={`mt-5 hidden overflow-x-auto lg:block ${
                     isFullscreen ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15" : "overflow-y-visible"
                 }`}
             >
