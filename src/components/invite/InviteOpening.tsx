@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
@@ -29,13 +29,13 @@ const petalCount = { mobile: 6, desktop: 10 };
 
 /**
  * The sealed envelope a personal invite link opens on. Tapping the seal plays the opening: the folded
- * note card rises out, the envelope glides away and the card unfolds. A tap during it jumps to the open
- * card. Reduced motion opens straight to the card with a crossfade.
+ * note card rises out, the envelope glides away and the card unfolds. It always plays through, so a
+ * stray tap can't skip it. Reduced motion opens straight to the card with a crossfade.
  */
 export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }: InviteOpeningProps) {
     const [reducedMotion] = useState(prefersReducedMotion);
     const [phase, setPhase] = useState<Phase>("sealed");
-    // "sequence" when the opening ran to the end; "fade" when it was cut short or motion is reduced.
+    // "sequence" when the opening ran; "fade" when motion is reduced.
     const [arrival, setArrival] = useState<"sequence" | "fade">("sequence");
     const [petals, setPetals] = useState(false);
     const [leaving, setLeaving] = useState(false);
@@ -78,13 +78,6 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
         timersRef.current.push(window.setTimeout(step, ms));
     };
 
-    /** A tap during the opening: jump straight to the open card. */
-    const finish = () => {
-        clearTimers();
-        setArrival("fade");
-        setPhase("open");
-    };
-
     const openSeal = () => {
         if (reducedMotion) {
             setArrival("fade");
@@ -101,9 +94,7 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
         at(openingTimeline.done, () => setPhase("open"));
     };
 
-    const toggleMuted = (event: MouseEvent) => {
-        // A tap during the opening finishes it; the mute button should only mute.
-        event.stopPropagation();
+    const toggleMuted = () => {
         const next = !muted;
         mutedRef.current = next;
         setMuted(next);
@@ -129,7 +120,6 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
             className="invite-stage relative grid min-h-dvh place-items-center px-4 py-24"
             data-phase={phase}
             data-arrival={arrival}
-            onClick={phase === "opening" ? finish : undefined}
         >
             {!reducedMotion && (
                 <button

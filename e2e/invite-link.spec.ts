@@ -28,13 +28,15 @@ test.describe("Personal invite link", () => {
         expect(page.url()).not.toContain("daniel-tan-maple");
     });
 
-    test("opens a lunch-only card at a tap and opens the RSVP from it", async ({ page }) => {
+    test("plays a lunch-only opening through a stray tap and opens the RSVP from it", async ({ page }) => {
         await page.goto("/invite#marcus-lee-river");
 
         await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
         await page.getByRole("button", { name: "Open your invitation" }).click();
         await page.locator("main").click({ position: { x: 8, y: 8 } });
-        await expect(page.getByRole("heading", { level: 1, name: /Yi Jia & Rachel/ })).toBeFocused();
+        const card = page.getByRole("heading", { level: 1, name: /Yi Jia & Rachel/ });
+        await expect(card).not.toBeFocused();
+        await expect(card).toBeFocused({ timeout: 10_000 });
         await expect(page.getByText("Paya Lebar Methodist Church")).toBeVisible();
         await expect(page.getByText("Demo Banquet Hall")).toBeHidden();
 

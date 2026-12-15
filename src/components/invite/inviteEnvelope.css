@@ -486,7 +486,7 @@ html:has(.invite-leave) {
     }
 }
 
-/* Cut short with a tap, or with reduced motion: the open card simply fades in. */
+/* With reduced motion the open card simply fades in. */
 .invite-stage[data-phase="open"][data-arrival="fade"] .invite-unit {
     animation: invite-fade-in 500ms ease-out both;
 }

@@ -113,11 +113,14 @@ describe("InviteOpening", () => {
         expect(sounds.close).toHaveBeenCalled();
     });
 
-    it("finishes the opening at once when tapped during it", () => {
+    it("plays through when tapped during the opening, so a stray tap can't skip it", () => {
         renderOpening();
         fireEvent.click(seal());
         advance(openingTimeline.flap);
         fireEvent.click(screen.getByRole("main"));
+        expect(screen.getByRole("button", { name: "RSVP", hidden: true }).closest("[inert]")).not.toBeNull();
+
+        advance(openingTimeline.done - openingTimeline.flap);
         expect(heading()).toHaveFocus();
     });
 
@@ -152,7 +155,7 @@ describe("InviteOpening", () => {
     it("lists only the lunch for a lunch invite and offers to RSVP", () => {
         const { onRsvp } = renderOpening();
         fireEvent.click(seal());
-        fireEvent.click(screen.getByRole("main"));
+        advance(openingTimeline.done);
 
         expect(screen.getByText(siteContent.ceremony.venueName)).toBeInTheDocument();
         expect(screen.queryByText("Sample Dinner Hall")).toBeNull();
@@ -171,7 +174,7 @@ describe("InviteOpening", () => {
     it("fades to white, then shows the site from the top", () => {
         const { onViewSite } = renderOpening();
         fireEvent.click(seal());
-        fireEvent.click(screen.getByRole("main"));
+        advance(openingTimeline.done);
         fireEvent.click(screen.getByRole("button", { name: "View site" }));
 
         advance(inviteLeaveFadeMs - 1);
