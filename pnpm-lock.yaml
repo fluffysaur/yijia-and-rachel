@@ -193,7 +193,7 @@ importers:
         version: 10.0.1(eslint@10.15.0(jiti@2.7.0))
       '@fluffysaur/agent-dna':
         specifier: github:fluffysaur/agent-dna
-        version: https://codeload.github.com/fluffysaur/agent-dna/tar.gz/5a34a4cfd9d807fbcb2da91f2c21a19ad46c187f
+        version: https://codeload.github.com/fluffysaur/agent-dna/tar.gz/6ef15105bcc04924cab756c823707e223a49a3eb
       '@playwright/test':
         specifier: ^1.62.1
         version: 1.65.1
@@ -446,8 +446,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fluffysaur/agent-dna@https://codeload.github.com/fluffysaur/agent-dna/tar.gz/5a34a4cfd9d807fbcb2da91f2c21a19ad46c187f':
-    resolution: {gitHosted: true, integrity: sha512-QiEnJczji92PBSHG1fhtesxNLwwdsvmYsvkYfckT9WPhl3u3WKJiwfq0G99GOHtQqK26pt4MBdfmLW2yTYp0zg==, tarball: https://codeload.github.com/fluffysaur/agent-dna/tar.gz/5a34a4cfd9d807fbcb2da91f2c21a19ad46c187f}
+  '@fluffysaur/agent-dna@https://codeload.github.com/fluffysaur/agent-dna/tar.gz/6ef15105bcc04924cab756c823707e223a49a3eb':
+    resolution: {gitHosted: true, integrity: sha512-LkMkPK5c4NQdBv51p73oNExaFXZu8Wny34aX5uyB3aQ8gsO5zhdAOuyAIciu1zX8acjw8LYiN76OXZ2TYk0IIg==, tarball: https://codeload.github.com/fluffysaur/agent-dna/tar.gz/6ef15105bcc04924cab756c823707e223a49a3eb}
     version: 0.1.0
     hasBin: true
 
@@ -2080,7 +2080,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fluffysaur/agent-dna@https://codeload.github.com/fluffysaur/agent-dna/tar.gz/5a34a4cfd9d807fbcb2da91f2c21a19ad46c187f': {}
+  '@fluffysaur/agent-dna@https://codeload.github.com/fluffysaur/agent-dna/tar.gz/6ef15105bcc04924cab756c823707e223a49a3eb': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
