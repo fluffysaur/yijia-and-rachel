@@ -10,6 +10,8 @@ test.describe("Personal invite link", () => {
         await expect(seal).toBeVisible();
         await expect(page.getByText("You’re invited")).toBeVisible();
         expect(page.url()).not.toContain("daniel-tan-maple");
+        // playwright.config.ts mutes the opening so test runs stay quiet.
+        await expect(page.getByRole("button", { name: "Turn sound on" })).toBeVisible();
 
         await seal.click();
         const card = page.getByRole("heading", { level: 1, name: /Yi Jia & Rachel/ });
