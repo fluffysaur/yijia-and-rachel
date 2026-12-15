@@ -50,3 +50,30 @@ describe("Header mobile navigation menu", () => {
         expect(getTabbableElements(mobileMenu!)).toHaveLength(0);
     });
 });
+
+describe("Header brand link", () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
+    it("renders the Y&R monogram beside the couple's names on public pages", () => {
+        renderHeader("/");
+
+        const brandLink = screen.getByRole("link", { name: "Yi Jia & Rachel" });
+        expect(brandLink).toHaveAttribute("href", "/");
+
+        const monogram = brandLink.querySelector("svg[data-monogram]");
+        expect(monogram).not.toBeNull();
+        expect(monogram).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("renders the Y&R monogram beside the admin title on /admin", () => {
+        renderHeader("/admin");
+
+        const brandLink = screen.getByRole("link", { name: "Yi Jia & Rachel Admin" });
+        expect(brandLink).toHaveAttribute("href", "/admin");
+
+        const monogram = brandLink.querySelector("svg[data-monogram]");
+        expect(monogram).not.toBeNull();
+    });
+});

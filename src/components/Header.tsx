@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { clsx } from "clsx";
 import { siteContent } from "../content/wedding";
 import { Button } from "./Button";
+import { MonogramMark } from "./MonogramMark";
 import { useRsvpModal } from "./RsvpModalContext";
 import { useAuth } from "./auth/AuthContext";
 
@@ -128,10 +129,11 @@ export function Header() {
             <div className="section-shell flex min-h-16 items-center justify-between gap-4">
                 <Link
                     to={isAdmin ? "/admin" : "/"}
-                    className="font-display text-3xl text-ink"
+                    className="inline-flex min-h-11 items-center gap-2 font-display text-2xl whitespace-nowrap text-ink sm:gap-3 sm:text-3xl"
                     onClick={handleBrandClick}
                 >
-                    {isAdmin ? "Yi Jia & Rachel Admin" : siteContent.couple.names}
+                    <MonogramMark className="h-9 w-auto text-sage-deep sm:h-10" strokeWidth={5} />
+                    <span>{isAdmin ? "Yi Jia & Rachel Admin" : siteContent.couple.names}</span>
                 </Link>
                 <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
                     {isAdmin
