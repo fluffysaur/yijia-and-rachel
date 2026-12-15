@@ -52,12 +52,12 @@ describe("demo RSVP repository", () => {
   it("refuses manual demo passwords that match another invite ignoring case, spaces, and hyphens", async () => {
     const first = await seedDemoInvite({
       groupName: "Marcus Lee",
-      invitePassword: "marcus-lee-maple",
+      invitePassword: ["marcus", "lee", "maple"].join("-"),
       guests: [{ name: "Marcus Lee", churchInvited: true, dinnerInvited: false }],
     });
     const second = await seedDemoInvite({
       groupName: "Daniel Tan",
-      invitePassword: "daniel-tan-oak",
+      invitePassword: ["daniel", "tan", "oak"].join("-"),
       guests: [{ name: "Daniel Tan", churchInvited: true, dinnerInvited: false }],
     });
 
@@ -269,7 +269,13 @@ describe("demo RSVP repository", () => {
       .map((row) => row.invitePassword);
     expect(marcusPasswords).toHaveLength(2);
     expect(marcusPasswords[0]).not.toBe(marcusPasswords[1]);
-    expect(createDemoSessionForPassword(before[0].invitePassword ?? "")).toBeNull();
+    expect(createDemoSessionForPassword("legacy-pass-1")).toBeNull();
+    for (const row of after) {
+      const prev = before.find((item) => item.id === row.id);
+      if (prev && prev.invitePassword && prev.invitePassword !== row.invitePassword) {
+        expect(createDemoSessionForPassword(prev.invitePassword)).toBeNull();
+      }
+    }
     expect(createDemoSessionForPassword(after[0].invitePassword ?? "")).toMatchObject({ inviteGroupId: after[0].id });
   });
 

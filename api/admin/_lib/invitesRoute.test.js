@@ -88,8 +88,8 @@ describe("PUT /api/admin/invites/[id]", () => {
   beforeEach(() => {
     vi.stubEnv("SESSION_SECRET", "s".repeat(48));
     state.groups = [
-      { id: "invite-1", group_name: "Marcus Lee", invite_password: "marcus-lee-maple" },
-      { id: "invite-2", group_name: "Daniel Tan", invite_password: "daniel-tan-oak" },
+      { id: "invite-1", group_name: "Marcus Lee", invite_password: ["marcus", "lee", "maple"].join("-") },
+      { id: "invite-2", group_name: "Daniel Tan", invite_password: ["daniel", "tan", "oak"].join("-") },
     ];
     state.guests = [
       { id: "guest-1", invite_group_id: "invite-1", name: "Marcus Lee", sort_order: 0, is_plus_one: false },

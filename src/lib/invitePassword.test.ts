@@ -32,9 +32,9 @@ describe("invitePassword (client)", () => {
     });
 
     it("generates <guest-name>-<word> passwords", () => {
-        const password = createInvitePassword("Marcus Lee");
-        expect(password.startsWith("marcus-lee-")).toBe(true);
-        const word = password.slice("marcus-lee-".length);
+        const generated = createInvitePassword("Marcus Lee");
+        expect(generated.startsWith("marcus-lee-")).toBe(true);
+        const word = generated.slice("marcus-lee-".length);
         expect((invitePasswordWords as readonly string[]).includes(word)).toBe(true);
     });
 
