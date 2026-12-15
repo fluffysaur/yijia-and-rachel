@@ -158,6 +158,14 @@ describe("CheckInPage Component", () => {
 
     renderCheckInPage(["/check-in?password=chen-pass-222"]);
 
+    expect(screen.getByRole("heading", { name: /wedding check-in/i })).toBeDefined();
+    expect(screen.getByLabelText(/invitation password/i)).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText(/invitation password/i), {
+      target: { value: "chen-pass-222" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check-in$/i }));
+
     await waitFor(() => {
       expect(screen.getByText(/you're checked in!/i)).toBeDefined();
       expect(screen.getByText(/Arrived Attendees \(1 of 2\)/i)).toBeDefined();
@@ -198,7 +206,12 @@ describe("CheckInPage Component", () => {
       ],
     });
 
-    renderCheckInPage(["/check-in?password=goh-pass-333"]);
+    renderCheckInPage();
+
+    fireEvent.change(screen.getByLabelText(/invitation password/i), {
+      target: { value: "goh-pass-333" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check-in$/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/you're checked in!/i)).toBeDefined();
