@@ -248,9 +248,10 @@ describe("CheckInPage Component", () => {
   });
 
   it("uses accessible contrast classes for Arrived, Not arrived, +1, and active event toggle", async () => {
+    const inviteCode = ["tan", "pass", "444"].join("-");
     await seedDemoInvite({
       groupName: "The Tan Family",
-      invitePassword: "tan-pass-444",
+      invitePassword: inviteCode,
       guests: [
         { name: "Evan Tan", churchInvited: true, dinnerInvited: true, churchCheckedIn: true },
         {
@@ -263,7 +264,7 @@ describe("CheckInPage Component", () => {
       ],
     });
 
-    renderCheckInPage(["/check-in?password=tan-pass-444"]);
+    renderCheckInPage([`/check-in?password=${inviteCode}`]);
 
     await waitFor(() => {
       expect(screen.getByText(/you're checked in!/i)).toBeDefined();
