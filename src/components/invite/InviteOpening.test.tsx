@@ -6,7 +6,7 @@ import { inviteSoundMutedKey } from "../../lib/inviteSounds";
 import type { EventDetails } from "../../types/wedding";
 import { InviteOpening, inviteLeaveFadeMs } from "./InviteOpening";
 
-const sounds = vi.hoisted(() => ({ play: vi.fn(), close: vi.fn(), create: vi.fn() }));
+const sounds = vi.hoisted(() => ({ play: vi.fn(), prime: vi.fn(), close: vi.fn(), create: vi.fn() }));
 
 vi.mock("../../lib/inviteSounds", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../lib/inviteSounds")>()),
@@ -58,8 +58,9 @@ describe("InviteOpening", () => {
         stubReducedMotion(false);
         vi.stubGlobal("scrollTo", vi.fn());
         sounds.play.mockReset();
+        sounds.prime.mockReset();
         sounds.close.mockReset();
-        sounds.create.mockReset().mockReturnValue({ play: sounds.play, close: sounds.close });
+        sounds.create.mockReset().mockReturnValue({ play: sounds.play, prime: sounds.prime, close: sounds.close });
     });
 
     afterEach(() => {
@@ -79,6 +80,22 @@ describe("InviteOpening", () => {
     it("keeps the card's buttons out of reach until it has opened", () => {
         renderOpening();
         expect(screen.getByRole("button", { name: "RSVP", hidden: true }).closest("[inert]")).not.toBeNull();
+    });
+
+    it("snaps the seal the moment it is pressed, and only once", () => {
+        renderOpening();
+        fireEvent.pointerDown(seal(), { button: 0 });
+        expect(sounds.prime).toHaveBeenCalled();
+        expect(sounds.play).toHaveBeenCalledWith("seal");
+
+        fireEvent.click(seal());
+        expect(sounds.play).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores a press with another mouse button", () => {
+        renderOpening();
+        fireEvent.pointerDown(seal(), { button: 2 });
+        expect(sounds.play).not.toHaveBeenCalled();
     });
 
     it("opens the card after the full sequence, with petals at the unfold and focus on the card", () => {

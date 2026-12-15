@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
@@ -43,6 +43,8 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
     const mutedRef = useRef(muted);
     const timersRef = useRef<number[]>([]);
     const playerRef = useRef<InviteSoundPlayer | null>(null);
+    // The seal sounds on the press, so it lands with the finger rather than on release.
+    const sealSoundedRef = useRef(false);
     const headingRef = useRef<HTMLHeadingElement | null>(null);
 
     const clearTimers = useCallback(() => {
@@ -78,6 +80,14 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
         timersRef.current.push(window.setTimeout(step, ms));
     };
 
+    /** The press on the seal: wake the audio and snap at once; the click that follows opens it. */
+    const pressSeal = (event: PointerEvent<HTMLButtonElement>) => {
+        if (event.button !== 0 || phase !== "sealed" || reducedMotion) return;
+        playerRef.current?.prime();
+        sound("seal");
+        sealSoundedRef.current = true;
+    };
+
     const openSeal = () => {
         if (reducedMotion) {
             setArrival("fade");
@@ -85,7 +95,9 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
             return;
         }
         setPhase("opening");
-        sound("seal");
+        // iOS may only let audio start on the release, so wake it again here.
+        playerRef.current?.prime();
+        if (!sealSoundedRef.current) sound("seal");
         at(openingTimeline.rise, () => sound("slide"));
         at(openingTimeline.unfold, () => {
             setPetals(true);
@@ -205,6 +217,7 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
                                     className="invite-seal"
                                     aria-label="Open your invitation"
                                     disabled={phase !== "sealed"}
+                                    onPointerDown={pressSeal}
                                     onClick={openSeal}
                                 >
                                     <span className="invite-seal-ring" />

@@ -65,9 +65,9 @@ describe("invite sounds", () => {
             const { started, contexts, Context } = stubWebAudio();
             const player = createInviteSoundPlayer(clips);
             expect(fetch).toHaveBeenCalledTimes(2);
-            expect(Context).not.toHaveBeenCalled();
-            // Let the fetches and decodes settle.
+            // Let the fetches and decodes settle, and the context warm up after the first paint.
             await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(Context).toHaveBeenCalledTimes(1);
 
             player.play("seal");
             expect(started).toEqual([{ url: "/sounds/seal.mp3" }]);
@@ -79,6 +79,18 @@ describe("invite sounds", () => {
 
             player.close();
             expect(contexts[0].close).toHaveBeenCalled();
+        });
+
+        it("wakes the audio output on prime without playing anything", () => {
+            const { started, contexts } = stubWebAudio();
+            const player = createInviteSoundPlayer(clips);
+            player.prime();
+            expect(contexts).toHaveLength(1);
+            expect(contexts[0].resume).toHaveBeenCalled();
+            expect(started).toHaveLength(0);
+
+            player.play("seal");
+            expect(contexts).toHaveLength(1);
         });
 
         it("stays silent for a moment with no clip, or one that has not loaded yet", () => {

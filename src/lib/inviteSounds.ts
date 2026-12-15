@@ -40,6 +40,8 @@ type InviteSoundClips = Record<InviteSound, string | null>;
 export type InviteSoundPlayer = {
     /** Plays a moment's clip at once. A clip that has not loaded yet stays silent rather than play late. */
     play: (sound: InviteSound) => void;
+    /** Starts the audio output ahead of the first cue. Call it from a press, which browsers count as a gesture. */
+    prime: () => void;
     /** Releases the audio context; call when the opening leaves the page. */
     close: () => void;
 };
@@ -54,7 +56,8 @@ function audioContextClass(): AudioContextClass | undefined {
 /**
  * Fetches and decodes every clip up front, so each cue sounds the moment the opening reaches it.
  * Web Audio plays a decoded buffer with no start-up lag (a fresh `new Audio()` per cue lags,
- * badly on iOS). The context is made on the first `play`, inside the seal tap, so browsers allow it.
+ * badly on iOS). The context is made just after the page paints, since the first one can block for
+ * ~200ms in Chrome; browsers hold it paused until a tap, and `prime` or `play` resume it then.
  * Browsers without Web Audio fall back to preloaded `<audio>` elements.
  */
 export function createInviteSoundPlayer(clips: InviteSoundClips = inviteSoundClips): InviteSoundPlayer {
@@ -64,7 +67,7 @@ export function createInviteSoundPlayer(clips: InviteSoundClips = inviteSoundCli
     const Context = audioContextClass();
 
     if (!Context || typeof OfflineAudioContext === "undefined" || typeof fetch === "undefined") {
-        if (typeof Audio === "undefined") return { play: () => undefined, close: () => undefined };
+        if (typeof Audio === "undefined") return { play: () => undefined, prime: () => undefined, close: () => undefined };
         const elements = new Map(
             entries.map(([sound, src]) => {
                 const audio = new Audio(src);
@@ -80,6 +83,7 @@ export function createInviteSoundPlayer(clips: InviteSoundClips = inviteSoundCli
                 audio.currentTime = 0;
                 void audio.play().catch(() => undefined);
             },
+            prime: () => undefined,
             close: () => elements.forEach((audio) => audio.pause()),
         };
     }
@@ -96,11 +100,23 @@ export function createInviteSoundPlayer(clips: InviteSoundClips = inviteSoundCli
     }
 
     let context: AudioContext | null = null;
+    let closed = false;
+    const warmUp = window.setTimeout(() => {
+        try {
+            if (!closed) context ??= new Context();
+        } catch {
+            // Made on the first tap instead.
+        }
+    }, 0);
+    const wake = () => {
+        context ??= new Context();
+        if (context.state === "suspended") void context.resume().catch(() => undefined);
+        return context;
+    };
     return {
         play: (sound) => {
             try {
-                context ??= new Context();
-                if (context.state === "suspended") void context.resume().catch(() => undefined);
+                const context = wake();
                 const buffer = buffers.get(sound);
                 if (!buffer) return;
                 const source = context.createBufferSource();
@@ -113,7 +129,16 @@ export function createInviteSoundPlayer(clips: InviteSoundClips = inviteSoundCli
                 // Sound is a nicety; the opening never waits on it.
             }
         },
+        prime: () => {
+            try {
+                wake();
+            } catch {
+                // A browser that refuses now will be asked again on the next cue.
+            }
+        },
         close: () => {
+            closed = true;
+            window.clearTimeout(warmUp);
             void context?.close().catch(() => undefined);
             context = null;
         },
