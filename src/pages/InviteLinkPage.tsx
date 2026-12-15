@@ -4,7 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "../components/Button";
 import { useAuth } from "../components/auth/AuthContext";
 import { siteContent } from "../content/wedding";
-import { readInviteLinkPassword } from "../lib/inviteLink";
+import { parseInviteLinkHash } from "../lib/inviteLink";
 import { SignInError } from "../lib/signInError";
 
 /** Router state that tells the password page an invite link did not work. */
@@ -19,7 +19,7 @@ export function InviteLinkPage() {
     const location = useLocation();
     const navigate = useNavigate();
     // Read once, before the hash is wiped. An admin who taps a guest's link stays signed in as admin.
-    const [password] = useState(() => readInviteLinkPassword(location.hash));
+    const [password] = useState(() => parseInviteLinkHash(location.hash));
     const [startedAsAdmin] = useState(role === "admin");
     const [failure, setFailure] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);

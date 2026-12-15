@@ -10,7 +10,7 @@ export function buildInviteLink(siteUrl: string, password: string | null | undef
 }
 
 /** The password carried by a personal link's hash (`#…`), or null if there is none or it is malformed. */
-export function readInviteLinkPassword(hash: string) {
+export function parseInviteLinkHash(hash: string) {
     const raw = hash.startsWith("#") ? hash.slice(1) : hash;
     try {
         const value = decodeURIComponent(raw).trim();
