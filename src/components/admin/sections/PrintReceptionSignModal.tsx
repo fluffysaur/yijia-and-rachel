@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Printer, X } from "lucide-react";
 import QRCode from "qrcode";
+import { useDialogFocus } from "../../../lib/useDialogFocus";
 import { Button } from "../../Button";
 
 export function PrintReceptionSignModal({
@@ -16,6 +17,13 @@ export function PrintReceptionSignModal({
 }) {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const printContainerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocus({
+    open,
+    containerRef: dialogRef,
+    onClose,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +59,9 @@ export function PrintReceptionSignModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="print-sign-title"

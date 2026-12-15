@@ -151,6 +151,75 @@ describe("pushToNotion", () => {
         expect(supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending).toBe(false);
     });
 
+    it("re-reads a cached page before writing Invited and skips the write if a Notion reply is now there", async () => {
+        for (const reply of ["Attending Both", "Church Only", "Dinner Only", "Not Attending", "RSVPed", "Invited"]) {
+            const supabase = seed();
+            supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending = true;
+            const fetchImpl = vi.fn(async (_url, init) => {
+                expect(init.method).toBe("GET");
+                return { ok: true, json: async () => notionPage(reply) };
+            });
+            const pages = new Map([["page-3", notionPage("Save-The-Date")]]);
+
+            const retry = await pushToNotion(supabase, { pendingOnly: true, pages, fetchImpl });
+
+            expect(retry).toEqual({ updated: 0, unchanged: 1, deferred: 0, failed: 0, errors: [] });
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+            expect(supabase.tables.invite_guests.find((guest) => guest.id === "g3").notion_sync_pending).toBe(false);
+        }
+    });
+
+    it("re-reads a cached page before writing Invited and still pushes non-RSVP edits when no conflict blocks them", async () => {
+        const supabase = seed();
+        const g3 = supabase.tables.invite_guests.find((guest) => guest.id === "g3");
+        g3.notion_sync_pending = true;
+        g3.table_name = "Table 7";
+        const writes = [];
+        const fetchImpl = vi.fn(async (_url, init) => {
+            if (init.method === "PATCH") writes.push(JSON.parse(init.body).properties);
+            return { ok: true, json: async () => notionPage("Attending Both", "Table 2") };
+        });
+        const pages = new Map([["page-3", notionPage("Save-The-Date", "Table 2")]]);
+
+        const retry = await pushToNotion(supabase, { pendingOnly: true, includeTable: true, pages, fetchImpl });
+
+        expect(retry).toEqual({ updated: 1, unchanged: 0, deferred: 0, failed: 0, errors: [] });
+        expect(writes).toEqual([{ Table: { select: { name: "Table 7" } } }]);
+        expect(g3.notion_sync_pending).toBe(false);
+    });
+
+    it("defers non-RSVP edits when re-reading before Invited reveals a newer Notion edit", async () => {
+        const supabase = seed();
+        const g3 = supabase.tables.invite_guests.find((guest) => guest.id === "g3");
+        g3.notion_sync_pending = true;
+        g3.table_name = "Table 7";
+        g3.notion_last_edited_at = "2026-11-20T09:00:00.000Z";
+        const fetchImpl = vi.fn(async (_url, init) => {
+            expect(init.method).toBe("GET");
+            return {
+                ok: true,
+                json: async () => ({
+                    ...notionPage("Attending Both", "Table 2"),
+                    last_edited_time: "2026-11-20T09:05:00.000Z",
+                }),
+            };
+        });
+        const pages = new Map([
+            [
+                "page-3",
+                {
+                    ...notionPage("Save-The-Date", "Table 2"),
+                    last_edited_time: "2026-11-20T09:00:00.000Z",
+                },
+            ],
+        ]);
+
+        const retry = await pushToNotion(supabase, { pendingOnly: true, includeTable: true, pages, fetchImpl });
+
+        expect(retry).toEqual({ updated: 0, unchanged: 0, deferred: 1, failed: 0, errors: [] });
+        expect(g3.notion_sync_pending).toBe(true);
+    });
+
     it("leaves a Notion reply untouched for an invited guest without a website RSVP", async () => {
         const supabase = seed();
         const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => notionPage("Dinner Only") }));

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
+import { useDialogFocus } from "../lib/useDialogFocus";
 import type { GalleryImage } from "../types/wedding";
 
 export function GalleryModal({
@@ -14,6 +15,7 @@ export function GalleryModal({
   onChange: (index: number) => void;
 }) {
   const activeImage = images[activeIndex];
+  const dialogRef = useRef<HTMLDivElement>(null);
   const thumbnailListRef = useRef<HTMLDivElement>(null);
   const activeThumbRef = useRef<HTMLButtonElement>(null);
 
@@ -42,12 +44,17 @@ export function GalleryModal({
     }
   }, [activeIndex]);
 
+  useDialogFocus({
+    open: true,
+    containerRef: dialogRef,
+    onClose,
+  });
+
   useEffect(() => {
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
       if (event.key === "ArrowLeft") showPrevious();
       if (event.key === "ArrowRight") showNext();
     };
@@ -57,7 +64,7 @@ export function GalleryModal({
       document.documentElement.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, showNext, showPrevious]);
+  }, [showNext, showPrevious]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchEndX.current = null;
@@ -82,7 +89,9 @@ export function GalleryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-ink/95 text-white backdrop-blur-sm select-none"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-ink/95 text-white backdrop-blur-sm select-none focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Photo Gallery"

@@ -20,7 +20,7 @@ const settledStatuses = new Set(["Attending Both", "Church Only", "Dinner Only",
 
 /** Whether an invited guest with no website RSVP still needs Notion's RSVP set to "Invited". */
 export function needsInvitedStatus(status) {
-    return !settledStatuses.has(status ?? "");
+    return !settledStatuses.has(String(status ?? "").trim());
 }
 const notionTextLimit = 2000;
 
@@ -96,7 +96,7 @@ export function sameDietary(a, b) {
  */
 export function buildNotionUpdate({ guest, hasRsvp, invited, page }) {
     const props = page?.properties ?? {};
-    const currentStatus = props.RSVP?.status?.name ?? props.RSVP?.select?.name ?? null;
+    const currentStatus = props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null;
 
     if (!hasRsvp) {
         if (!invited || !needsInvitedStatus(currentStatus)) return null;

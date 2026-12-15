@@ -7,6 +7,7 @@ import {
     buildTableUpdate,
     dietaryFromNotion,
     mergeNotes,
+    needsInvitedStatus,
     notionDietaryOptions,
     parseDietary,
     sameDietary,
@@ -111,6 +112,23 @@ describe("buildNotionUpdate", () => {
     it("writes nothing when the group is not invited", () => {
         for (const status of [null, "Not Sent", "Save-The-Date", "Invited"]) {
             expect(buildNotionUpdate({ guest, hasRsvp: false, invited: false, page: page({ status }) })).toBeNull();
+        }
+    });
+
+    it("never overwrites a padded recorded reply", () => {
+        expect(
+            buildNotionUpdate({ guest, hasRsvp: false, invited: true, page: page({ status: " Attending Both " }) }),
+        ).toBeNull();
+    });
+});
+
+describe("needsInvitedStatus", () => {
+    it("is true for blank, Not Sent, and Save-The-Date and false for replies or Invited", () => {
+        for (const status of [null, "", "  ", "Not Sent", "Save-The-Date"]) {
+            expect(needsInvitedStatus(status)).toBe(true);
+        }
+        for (const status of ["Invited", "Attending Both", "Church Only", "Dinner Only", "Not Attending", "RSVPed"]) {
+            expect(needsInvitedStatus(status)).toBe(false);
         }
     });
 });

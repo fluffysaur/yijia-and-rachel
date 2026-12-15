@@ -27,6 +27,7 @@ export function EditRsvpModal({
     editingRow,
     setEditingRow,
     saving,
+    saveError = null,
     onSave,
     onClose,
 }: {
@@ -34,6 +35,7 @@ export function EditRsvpModal({
     editingRow: AdminRsvpEditState | null;
     setEditingRow: Dispatch<SetStateAction<AdminRsvpEditState | null>>;
     saving: boolean;
+    saveError?: string | null;
     onSave: () => void;
     onClose: () => void;
 }) {
@@ -49,6 +51,12 @@ export function EditRsvpModal({
         setConfirmingDeleteRsvp(false);
     }, [open, editingRow?.id]);
 
+    useEffect(() => {
+        if (saveError) {
+            setConfirmingDeleteRsvp(false);
+        }
+    }, [saveError]);
+
     const handleClose = () => {
         setConfirmingDeleteRsvp(false);
         onClose();
@@ -59,6 +67,11 @@ export function EditRsvpModal({
             setConfirmingDeleteRsvp(true);
             return;
         }
+        onSave();
+    };
+
+    const handleConfirmDeleteSave = () => {
+        setConfirmingDeleteRsvp(false);
         onSave();
     };
 
@@ -349,6 +362,15 @@ export function EditRsvpModal({
                         </label>
                     </fieldset>
 
+                    {saveError ? (
+                        <div
+                            role="alert"
+                            className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4 text-base leading-relaxed text-ink"
+                        >
+                            {saveError}
+                        </div>
+                    ) : null}
+
                     {showDeleteConfirmation ? (
                         <div className="mt-5 rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
                             <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
@@ -358,7 +380,7 @@ export function EditRsvpModal({
                                 }, including their attendance, meal, and dietary choices.`}
                             </p>
                             <div className="mt-4 flex flex-wrap gap-2">
-                                <Button type="button" onClick={onSave} disabled={saving}>
+                                <Button type="button" onClick={handleConfirmDeleteSave} disabled={saving}>
                                     {saving ? "Saving..." : "Delete reply & save"}
                                 </Button>
                                 <Button
