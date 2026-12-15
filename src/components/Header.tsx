@@ -178,6 +178,7 @@ export function Header() {
                         className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-ink transition duration-300 hover:border-ink hover:bg-cream lg:hidden"
                         aria-label={menuOpen ? "Close navigation" : "Open navigation"}
                         aria-expanded={menuOpen}
+                        aria-controls="mobile-navigation"
                         onClick={() => setMenuOpen((value) => !value)}
                     >
                         <Menu
@@ -198,9 +199,12 @@ export function Header() {
                 </div>
             </div>
             <div
+                id="mobile-navigation"
+                aria-hidden={!menuOpen}
+                inert={!menuOpen}
                 className={clsx(
                     "overflow-hidden border-t border-taupe/10 bg-white/95 shadow-sm transition-all duration-500 ease-out lg:hidden",
-                    menuOpen ? "max-h-96 opacity-100" : "pointer-events-none max-h-0 opacity-0",
+                    menuOpen ? "visible max-h-96 opacity-100" : "invisible pointer-events-none max-h-0 opacity-0",
                 )}
             >
                 <nav className="section-shell grid gap-2 py-4 text-small">

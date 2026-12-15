@@ -70,6 +70,23 @@ async function setPending(supabase, ids, pending) {
     }
 }
 
+function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, includeTable, includePlusOneName }) {
+    const rsvpUpdate = buildNotionUpdate({
+        guest: {
+            churchAttending: Boolean(guest.church_attending),
+            dinnerAttending: Boolean(guest.dinner_attending),
+            dietaryPreference: guest.dietary_preference ?? "",
+        },
+        hasRsvp: answered.has(guest.invite_group_id),
+        invited: Boolean(groups.get(guest.invite_group_id)?.invited_at),
+        page,
+    });
+    const tableUpdate = includeTable ? buildTableUpdate(guest.table_name, page) : null;
+    const nameUpdate = includePlusOneName ? buildPlusOneNameUpdate(plusOneNames.get(guest.notion_page_id), page) : null;
+    const update = rsvpUpdate || tableUpdate || nameUpdate ? { ...rsvpUpdate, ...tableUpdate, ...nameUpdate } : null;
+    return { rsvpUpdate, update };
+}
+
 /**
  * Write the current website state of synced guests to Notion.
  * includePlusOneName also writes each host's +1 name (custom_name) to "Plus One Name": for RSVP
@@ -108,29 +125,26 @@ export async function pushToNotion(
 
     const done = [];
     const seen = [];
+    const updateContext = { answered, groups, plusOneNames, includeTable, includePlusOneName };
     for (const guest of guests) {
         try {
-            const page = pages?.get(guest.notion_page_id) ?? (await fetchNotionPage(config, guest.notion_page_id, fetchImpl));
-            const rsvpUpdate = buildNotionUpdate({
-                guest: {
-                    churchAttending: Boolean(guest.church_attending),
-                    dinnerAttending: Boolean(guest.dinner_attending),
-                    dietaryPreference: guest.dietary_preference ?? "",
-                },
-                hasRsvp: answered.has(guest.invite_group_id),
-                invited: Boolean(groups.get(guest.invite_group_id)?.invited_at),
-                page,
-            });
-            const tableUpdate = includeTable ? buildTableUpdate(guest.table_name, page) : null;
-            const nameUpdate = includePlusOneName
-                ? buildPlusOneNameUpdate(plusOneNames.get(guest.notion_page_id), page)
-                : null;
-            const update =
-                rsvpUpdate || tableUpdate || nameUpdate ? { ...rsvpUpdate, ...tableUpdate, ...nameUpdate } : null;
+            const cachedPage = pages?.get(guest.notion_page_id);
+            let page = cachedPage ?? (await fetchNotionPage(config, guest.notion_page_id, fetchImpl));
+            let { rsvpUpdate, update } = buildGuestUpdate(guest, page, updateContext);
             if (update && editedInNotionSince(page, guest)) {
                 // Left pending: the next sync review decides which side to keep.
                 result.deferred += 1;
                 continue;
+            }
+            // Cached pages come from earlier in the sync run: re-read before writing "Invited"
+            // so a Notion reply entered mid-sync is never overwritten.
+            if (cachedPage && rsvpUpdate?.RSVP?.status?.name === "Invited") {
+                page = await fetchNotionPage(config, guest.notion_page_id, fetchImpl);
+                ({ update } = buildGuestUpdate(guest, page, updateContext));
+                if (update && editedInNotionSince(page, guest)) {
+                    result.deferred += 1;
+                    continue;
+                }
             }
             if (update) {
                 const saved = await updateNotionPage(config, guest.notion_page_id, update, fetchImpl);

@@ -1,0 +1,239 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { AuthProvider } from "../components/auth/AuthContext";
+import { RsvpModalProvider } from "../components/RsvpModal";
+import * as repository from "../lib/rsvpRepository";
+import type { AdminInviteRow } from "../components/admin";
+import type { AdminSummary } from "../types/rsvp";
+import { AdminPage } from "./AdminPage";
+
+const mockPassword = ["mock", "invite", "pass"].join("-");
+
+const mockSummary: AdminSummary = {
+    totalInviteGroups: 1,
+    repliedGroups: 1,
+    declinedGroups: 0,
+    church: { invited: 1, attending: 1, declined: 0, awaiting: 0 },
+    dinner: { invited: 1, attending: 1, declined: 0, awaiting: 0 },
+    mealCounts: {
+        "Standard (Chinese Banquet)": 1,
+        Halal: 0,
+        Vegetarian: 0,
+    },
+};
+
+function makeRow({ withRsvp = true }: { withRsvp?: boolean } = {}): AdminInviteRow {
+    return {
+        id: "invite-1",
+        groupName: "Demo Family",
+        notes: "Initial note",
+        invitedAt: "2026-09-01T00:00:00.000Z",
+        invitePassword: mockPassword,
+        guests: [
+            {
+                id: "guest-1",
+                sortOrder: 0,
+                name: "Demo Guest",
+                isPlusOne: false,
+                customName: null,
+                churchInvited: true,
+                dinnerInvited: true,
+                churchAttending: withRsvp,
+                dinnerAttending: withRsvp,
+                dinnerMeal: "Standard (Chinese Banquet)",
+                dietaryPreference: "",
+                remarks: "",
+                churchCheckedIn: false,
+                dinnerCheckedIn: false,
+            },
+        ],
+        rsvp: withRsvp
+            ? {
+                  id: "rsvp-1",
+                  inviteGroupId: "invite-1",
+                  responderName: "Demo Guest",
+                  generalNotes: "Looking forward",
+                  lockedForGuestEdit: true,
+                  submittedAt: "2026-09-01T10:00:00.000Z",
+                  updatedAt: "2026-09-01T10:00:00.000Z",
+              }
+            : null,
+    };
+}
+
+function setupAdminLoad(row: AdminInviteRow = makeRow()) {
+    vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+    vi.spyOn(repository, "listAdminInvites").mockResolvedValue([row]);
+    vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+}
+
+async function renderAdminAndOpenEditModal(row: AdminInviteRow = makeRow()) {
+    setupAdminLoad(row);
+
+    render(
+        <MemoryRouter initialEntries={["/admin"]}>
+            <AuthProvider>
+                <RsvpModalProvider>
+                    <AdminPage />
+                </RsvpModalProvider>
+            </AuthProvider>
+        </MemoryRouter>,
+    );
+
+    const actionsButton = await screen.findByRole("button", { name: "Actions for Demo Family" });
+    fireEvent.click(actionsButton);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+
+    return screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+}
+
+describe("AdminPage Edit Invite & RSVP save errors", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("shows missing password error inside the modal without rendering a behind-modal banner", async () => {
+        const updateInviteSpy = vi.spyOn(repository, "updateAdminInviteGroup");
+        const dialog = await renderAdminAndOpenEditModal();
+
+        fireEvent.change(within(dialog).getByLabelText("Invite password"), { target: { value: "   " } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+        const alert = within(dialog).getByRole("alert");
+        expect(alert).toHaveTextContent("Invite password is required.");
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
+        expect(updateInviteSpy).not.toHaveBeenCalled();
+        expect(dialog).toHaveAttribute("aria-hidden", "false");
+    });
+
+    it("shows invite save errors inside the modal when updateAdminInviteGroup fails", async () => {
+        const updateInviteSpy = vi
+            .spyOn(repository, "updateAdminInviteGroup")
+            .mockRejectedValue(new Error("Invite password must be unique."));
+        const updateRsvpSpy = vi.spyOn(repository, "updateAdminRsvp");
+        const deleteRsvpSpy = vi.spyOn(repository, "deleteAdminRsvp");
+
+        const dialog = await renderAdminAndOpenEditModal();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+        await waitFor(() => {
+            expect(within(dialog).getByRole("alert")).toHaveTextContent("Invite password must be unique.");
+        });
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
+        expect(updateInviteSpy).toHaveBeenCalledTimes(1);
+        expect(updateRsvpSpy).not.toHaveBeenCalled();
+        expect(deleteRsvpSpy).not.toHaveBeenCalled();
+        expect(dialog).toHaveAttribute("aria-hidden", "false");
+    });
+
+    it("states that invite changes were saved when RSVP update fails and allows safe retry", async () => {
+        const row = makeRow({ withRsvp: true });
+        const updatedGroup = { ...row, notes: "Updated internal note" };
+        const updateInviteSpy = vi
+            .spyOn(repository, "updateAdminInviteGroup")
+            .mockResolvedValue(updatedGroup);
+        const updateRsvpSpy = vi
+            .spyOn(repository, "updateAdminRsvp")
+            .mockRejectedValueOnce(new Error("RSVP endpoint unavailable"))
+            .mockResolvedValueOnce(undefined);
+
+        const dialog = await renderAdminAndOpenEditModal(row);
+
+        fireEvent.change(within(dialog).getByLabelText("Internal notes"), {
+            target: { value: "Updated internal note" },
+        });
+        fireEvent.change(within(dialog).getByLabelText("Guest RSVP remarks"), {
+            target: { value: "Updated guest remark" },
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+        await waitFor(() => {
+            const alert = within(dialog).getByRole("alert");
+            expect(alert).toHaveTextContent(/invite changes were saved/i);
+            expect(alert).toHaveTextContent(/rsvp save failed/i);
+            expect(alert).toHaveTextContent(/RSVP endpoint unavailable/);
+            expect(alert).toHaveTextContent(/safe to retry/i);
+        });
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
+        expect(dialog).toHaveAttribute("aria-hidden", "false");
+        expect(within(dialog).getByLabelText("Guest RSVP remarks")).toHaveValue("Updated guest remark");
+
+        // Retry with preserved edits
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+        await waitFor(() => {
+            expect(updateRsvpSpy).toHaveBeenCalledTimes(2);
+            expect(dialog).toHaveAttribute("aria-hidden", "true");
+        });
+        expect(updateInviteSpy).toHaveBeenCalledTimes(2);
+        expect(updateRsvpSpy).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                id: "rsvp-1",
+                inviteGroupId: "invite-1",
+                generalNotes: "Updated guest remark",
+            }),
+        );
+    });
+
+    it("states that invite changes were saved when deleting an existing RSVP fails and unlocks retry", async () => {
+        const row = makeRow({ withRsvp: true });
+        const updateInviteSpy = vi.spyOn(repository, "updateAdminInviteGroup").mockResolvedValue({
+            ...row,
+            guests: row.guests.map((guest) => ({ ...guest, churchAttending: false, dinnerAttending: false })),
+        });
+        const deleteRsvpSpy = vi
+            .spyOn(repository, "deleteAdminRsvp")
+            .mockRejectedValueOnce(new Error("Delete failed"))
+            .mockResolvedValueOnce(undefined);
+
+        const dialog = await renderAdminAndOpenEditModal(row);
+
+        fireEvent.change(within(dialog).getByLabelText("RSVP status"), { target: { value: "pending" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
+
+        await waitFor(() => {
+            const alert = within(dialog).getByRole("alert");
+            expect(alert).toHaveTextContent(/invite changes were saved/i);
+            expect(alert).toHaveTextContent(/rsvp save failed/i);
+            expect(alert).toHaveTextContent(/Delete failed/);
+            expect(alert).toHaveTextContent(/safe to retry/i);
+        });
+        expect(dialog).toHaveAttribute("aria-hidden", "false");
+        expect(within(dialog).getByLabelText("Invite password")).not.toBeDisabled();
+
+        // Retry deleting the RSVP
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
+
+        await waitFor(() => {
+            expect(deleteRsvpSpy).toHaveBeenCalledTimes(2);
+            expect(dialog).toHaveAttribute("aria-hidden", "true");
+        });
+        expect(updateInviteSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("refreshes dashboard data when closing the modal after a partial save", async () => {
+        const row = makeRow({ withRsvp: true });
+        vi.spyOn(repository, "updateAdminInviteGroup").mockResolvedValue({ ...row, notes: "Saved note" });
+        vi.spyOn(repository, "updateAdminRsvp").mockRejectedValue(new Error("RSVP endpoint unavailable"));
+
+        const dialog = await renderAdminAndOpenEditModal(row);
+        const listInvitesSpy = vi.mocked(repository.listAdminInvites);
+        expect(listInvitesSpy).toHaveBeenCalledTimes(1);
+
+        fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Saved note" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+        await waitFor(() => {
+            expect(within(dialog).getByRole("alert")).toHaveTextContent(/invite changes were saved/i);
+        });
+
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+        await waitFor(() => {
+            expect(listInvitesSpy).toHaveBeenCalledTimes(2);
+        });
+    });
+});

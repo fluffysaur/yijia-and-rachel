@@ -67,11 +67,13 @@ function makeEditState({ withRsvp }: { withRsvp: boolean }): AdminRsvpEditState 
 function Harness({
     initialState,
     open = true,
+    saveError = null,
     onSave = vi.fn(),
     onClose = vi.fn(),
 }: {
     initialState: AdminRsvpEditState;
     open?: boolean;
+    saveError?: string | null;
     onSave?: () => void;
     onClose?: () => void;
 }) {
@@ -83,6 +85,7 @@ function Harness({
             editingRow={editingRow}
             setEditingRow={setEditingRow}
             saving={false}
+            saveError={saveError}
             onSave={onSave}
             onClose={onClose}
         />
@@ -202,5 +205,54 @@ describe("EditRsvpModal", () => {
             />,
         );
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
+    });
+
+    it("renders saveError inside a role='alert' region only when provided", () => {
+        const { rerender } = render(<Harness initialState={makeEditState({ withRsvp: true })} />);
+        expect(screen.queryByRole("alert")).toBeNull();
+
+        rerender(
+            <Harness
+                initialState={makeEditState({ withRsvp: true })}
+                saveError="Invite password is required."
+            />,
+        );
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Invite password is required.");
+    });
+
+    it("clears delete confirmation and unlocks fields when a saveError occurs", () => {
+        const onSave = vi.fn();
+        const { rerender } = render(
+            <EditRsvpModal
+                open
+                editingRow={{ ...makeEditState({ withRsvp: true }), rsvpStatus: "pending" }}
+                setEditingRow={vi.fn()}
+                saving={false}
+                saveError={null}
+                onSave={onSave}
+                onClose={vi.fn()}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
+        expect(screen.getByLabelText("Invite password")).toBeDisabled();
+
+        rerender(
+            <EditRsvpModal
+                open
+                editingRow={{ ...makeEditState({ withRsvp: true }), rsvpStatus: "pending" }}
+                setEditingRow={vi.fn()}
+                saving={false}
+                saveError="Invite changes were saved, while the RSVP save failed (Network error). Saving again is safe to retry."
+                onSave={onSave}
+                onClose={vi.fn()}
+            />,
+        );
+
+        expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
+        expect(screen.getByLabelText("Invite password")).not.toBeDisabled();
+        expect(screen.getByRole("alert")).toHaveTextContent(/invite changes were saved/i);
     });
 });

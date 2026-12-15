@@ -15,11 +15,13 @@ function TableCell({
     displayName,
     listId,
     onSave,
+    inputClassName = "h-9 w-28",
 }: {
     guest: InviteGuest;
     displayName: string;
     listId: string;
     onSave?: (guestId: string, tableName: string | null) => Promise<void>;
+    inputClassName?: string;
 }) {
     const saved = guest.tableName ?? "";
     const [draft, setDraft] = useState(saved);
@@ -44,7 +46,7 @@ function TableCell({
 
     return (
         <input
-            className="h-9 w-28 rounded-xs border border-taupe/20 bg-white px-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none disabled:opacity-60"
+            className={`${inputClassName} rounded-xs border border-taupe/20 bg-white px-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none disabled:opacity-60`}
             value={draft}
             list={listId}
             placeholder="—"
@@ -273,8 +275,128 @@ export function AdminCheckInRoster({
                 </div>
             </div>
 
+            {/* Mobile stacked cards */}
             <div
-                className={`mt-5 overflow-x-auto ${
+                className={`mt-5 md:hidden ${
+                    isFullscreen ? "min-h-0 flex-1 overflow-y-auto" : ""
+                }`}
+            >
+                {filteredAttendees.length ? (
+                    <ul aria-label="Check-in roster list" className="space-y-3">
+                        {pagination.pageItems.map(
+                            ({
+                                row,
+                                guest,
+                                displayName,
+                                checked,
+                            }: {
+                                row: AdminInviteRow;
+                                guest: InviteGuest;
+                                displayName: string;
+                                checked: boolean;
+                            }) => (
+                                <li
+                                    key={guest.id}
+                                    className={`rounded-xs border p-4 shadow-xs transition-colors ${
+                                        checked ? "border-sage/50 bg-sage/10" : "border-taupe/20 bg-cream/30"
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
+                                        <div className="flex min-w-0 items-center gap-2">
+                                            <button
+                                                className="group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                                type="button"
+                                                role="checkbox"
+                                                aria-checked={checked}
+                                                aria-label={`Check in ${displayName}`}
+                                                onClick={() => onToggleCheckIn(row, activeEvent, guest.id)}
+                                            >
+                                                <span
+                                                    className={`flex size-5 items-center justify-center rounded-xs border transition ${
+                                                        checked
+                                                            ? "border-sage bg-sage text-white shadow-xs"
+                                                            : "border-taupe/40 bg-white group-hover:border-ink"
+                                                    }`}
+                                                >
+                                                    {checked ? <Check size={12} strokeWidth={2.5} /> : null}
+                                                </span>
+                                            </button>
+                                            <div className="min-w-0">
+                                                <p className="inline-flex flex-wrap items-center gap-2 font-medium text-ink">
+                                                    <span>{displayName}</span>
+                                                    {guest.isPlusOne ? (
+                                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
+                                                            +1
+                                                        </span>
+                                                    ) : null}
+                                                </p>
+                                                <p className="text-sm text-ink/75">{getInviteName(row)}</p>
+                                            </div>
+                                        </div>
+                                        <span
+                                            className={`shrink-0 rounded-xs border px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] ${
+                                                checked
+                                                    ? "border-sage/40 bg-sage/15 text-ink"
+                                                    : "border-taupe/20 bg-white/80 text-ink/70"
+                                            }`}
+                                        >
+                                            {checked ? "Arrived" : "Pending"}
+                                        </span>
+                                    </div>
+
+                                    {activeEvent === "dinner" || guest.dietaryPreference ? (
+                                        <dl className="mt-3 space-y-2 text-sm text-ink/80">
+                                            {activeEvent === "dinner" ? (
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                                        Table
+                                                    </dt>
+                                                    <dd className="text-right text-ink">
+                                                        <TableCell
+                                                            key={guest.tableName ?? ""}
+                                                            guest={guest}
+                                                            displayName={displayName}
+                                                            listId="check-in-table-options"
+                                                            onSave={onTableChange}
+                                                            inputClassName="min-h-11 w-36"
+                                                        />
+                                                    </dd>
+                                                </div>
+                                            ) : null}
+                                            {activeEvent === "dinner" ? (
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                                        Meal
+                                                    </dt>
+                                                    <dd className="text-right text-ink">{guest.dinnerMeal}</dd>
+                                                </div>
+                                            ) : null}
+                                            <div className="flex items-start justify-between gap-3">
+                                                <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                                    Dietary
+                                                </dt>
+                                                <dd className="text-right text-ink">
+                                                    {guest.dietaryPreference || (
+                                                        <span className="text-ink/40">—</span>
+                                                    )}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    ) : null}
+                                </li>
+                            ),
+                        )}
+                    </ul>
+                ) : (
+                    <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
+                        No matching attendees for this check-in view.
+                    </div>
+                )}
+            </div>
+
+            {/* Desktop table */}
+            <div
+                className={`mt-5 hidden overflow-x-auto md:block ${
                     isFullscreen
                         ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15"
                         : "overflow-y-visible"
@@ -390,12 +512,12 @@ export function AdminCheckInRoster({
                         )}
                     </tbody>
                 </table>
-                <datalist id="check-in-table-options">
-                    {tableOptions.map((name) => (
-                        <option key={name} value={name} />
-                    ))}
-                </datalist>
             </div>
+            <datalist id="check-in-table-options">
+                {tableOptions.map((name) => (
+                    <option key={name} value={name} />
+                ))}
+            </datalist>
 
             <Pagination
                 page={pagination.page}

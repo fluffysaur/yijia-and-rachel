@@ -726,14 +726,34 @@ export async function getGuestCheckInState(input: {
   }
 
   const session = readAccessSession();
-  const params = new URLSearchParams();
-  if (input.inviteGroupId) params.set("inviteGroupId", input.inviteGroupId);
-  if (input.invitePassword) params.set("invitePassword", input.invitePassword);
-  if (input.eventType) params.set("eventType", input.eventType);
+  const authHeaders: Record<string, string> = session?.token
+    ? { Authorization: `Bearer ${session.token}` }
+    : {};
 
-  const response = await fetch(`/api/check-in?${params.toString()}`, {
-    headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
-  });
+  let response: Response;
+  if (input.invitePassword !== undefined) {
+    response = await fetch("/api/check-in", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify({
+        invitePassword: input.invitePassword,
+        ...(input.inviteGroupId ? { inviteGroupId: input.inviteGroupId } : {}),
+        ...(input.eventType ? { eventType: input.eventType } : {}),
+      }),
+    });
+  } else {
+    const params = new URLSearchParams();
+    if (input.inviteGroupId) params.set("inviteGroupId", input.inviteGroupId);
+    if (input.eventType) params.set("eventType", input.eventType);
+    const query = params.toString();
+
+    response = await fetch(query ? `/api/check-in?${query}` : "/api/check-in", {
+      headers: authHeaders,
+    });
+  }
   if (!response.ok) {
     const errorPayload = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(errorPayload?.error || "Unable to load check-in details.");

@@ -11,15 +11,23 @@ function getDisplayName(guest) {
 }
 
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["GET", "PUT"])) return;
+  if (!jsonMethod(req, res, ["GET", "POST", "PUT"])) return;
+
+  if (req.query?.invitePassword !== undefined) {
+    res.status(400).json({ error: "Invite password must not be sent in the query string." });
+    return;
+  }
 
   try {
     const supabase = getServiceClient();
     const session = readBearerSession(req);
 
-    if (req.method === "GET") {
-      const invitePassword = typeof req.query?.invitePassword === "string" ? req.query.invitePassword.trim() : "";
-      const requestedGroupId = typeof req.query?.inviteGroupId === "string" ? req.query.inviteGroupId.trim() : "";
+    if (req.method === "GET" || req.method === "POST") {
+      const isPost = req.method === "POST";
+      const body = isPost && req.body && typeof req.body === "object" ? req.body : {};
+      const invitePassword = isPost && typeof body.invitePassword === "string" ? body.invitePassword.trim() : "";
+      const rawGroupId = isPost ? body.inviteGroupId : req.query?.inviteGroupId;
+      const requestedGroupId = typeof rawGroupId === "string" ? rawGroupId.trim() : "";
       const targetGroupId = session?.inviteGroupId || requestedGroupId;
 
       let inviteGroupRow = null;
@@ -52,8 +60,9 @@ export default async function handler(req, res) {
         return;
       }
 
-      let eventType = req.query?.eventType === "dinner" || req.query?.eventType === "ceremony"
-        ? req.query.eventType
+      const rawEventType = isPost ? body.eventType : req.query?.eventType;
+      let eventType = rawEventType === "dinner" || rawEventType === "ceremony"
+        ? rawEventType
         : null;
 
       if (!eventType) {
