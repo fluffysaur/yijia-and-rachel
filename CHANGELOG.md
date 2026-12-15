@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* **admin:** add stacked mobile card layouts for invite list and roster ([#65](https://github.com/fluffysaur/yijia-and-rachel/issues/65)) ([6dc5bb6](https://github.com/fluffysaur/yijia-and-rachel/commit/6dc5bb648bf92771a889c2fac50f5eade6991372))
+* **admin:** flag Notion/website sync conflicts in the sync review ([#31](https://github.com/fluffysaur/yijia-and-rachel/issues/31)) ([6724a3b](https://github.com/fluffysaur/yijia-and-rachel/commit/6724a3b7ef2399247cf1f20bb430a4269cbcc6b4))
+* **admin:** one invite per Notion row, drop the Invite Group column ([#38](https://github.com/fluffysaur/yijia-and-rachel/issues/38)) ([8a51192](https://github.com/fluffysaur/yijia-and-rachel/commit/8a511922c1fbe1082334164c9b7f4882ba1aca92))
+* **admin:** rework overview summary cards, add Arrived % of attending ([#26](https://github.com/fluffysaur/yijia-and-rachel/issues/26)) ([b568fce](https://github.com/fluffysaur/yijia-and-rachel/commit/b568fce69b2c46df9eee8cc1d4308e56b10e0b91))
+* **admin:** send formatted invites for WhatsApp and Telegram ([#54](https://github.com/fluffysaur/yijia-and-rachel/issues/54)) ([040b8fd](https://github.com/fluffysaur/yijia-and-rachel/commit/040b8fdfe653245bcd65df39f7a5fdf85adc1815))
+* **admin:** sync named +1s via Notion checkboxes and a Plus One Name column ([#30](https://github.com/fluffysaur/yijia-and-rachel/issues/30)) ([256d28c](https://github.com/fluffysaur/yijia-and-rachel/commit/256d28c64f92225edc0de092553fcfd65233a5a5))
+* **auth:** generate simpler name-based invite passwords ([#60](https://github.com/fluffysaur/yijia-and-rachel/issues/60)) ([130a086](https://github.com/fluffysaur/yijia-and-rachel/commit/130a086a2df98a538745f3981ec669c8f2f0cbd6))
+* **auth:** personal invite links that sign guests in ([#67](https://github.com/fluffysaur/yijia-and-rachel/issues/67)) ([d3bee97](https://github.com/fluffysaur/yijia-and-rachel/commit/d3bee9788870547bf696528e717c5272fc50370e))
+* **brand:** add Y&R monogram to header and favicons ([#70](https://github.com/fluffysaur/yijia-and-rachel/issues/70)) ([93193b2](https://github.com/fluffysaur/yijia-and-rachel/commit/93193b2084fe1093c433372bf9bba1edb671acb1))
+* **invite:** open a sealed envelope from the personal invite link ([#68](https://github.com/fluffysaur/yijia-and-rachel/issues/68)) ([f5f1e83](https://github.com/fluffysaur/yijia-and-rachel/commit/f5f1e83481747b4247b9e583d6da551ffb3edf02))
+
+
+### Bug Fixes
+
+* **admin:** confirm before deleting RSVP when setting Awaiting RSVP ([#56](https://github.com/fluffysaur/yijia-and-rachel/issues/56)) ([6fcb8c1](https://github.com/fluffysaur/yijia-and-rachel/commit/6fcb8c124812bf943016618bb3db2591691d1c55))
+* **admin:** re-read Notion page before writing Invited status ([#59](https://github.com/fluffysaur/yijia-and-rachel/issues/59)) ([9d04d27](https://github.com/fluffysaur/yijia-and-rachel/commit/9d04d2785b8129c5f24011556a8a4c6b322723f3))
+* **admin:** show save errors inside Edit Invite & RSVP modal ([#61](https://github.com/fluffysaur/yijia-and-rachel/issues/61)) ([77b5c63](https://github.com/fluffysaur/yijia-and-rachel/commit/77b5c63a057a8f3956b41fb979787818d8d83bb5))
+* **admin:** sync invite status with Notion's Invited option ([#52](https://github.com/fluffysaur/yijia-and-rachel/issues/52)) ([b67fca7](https://github.com/fluffysaur/yijia-and-rachel/commit/b67fca7cf618bd5ac05bcd71246fd1892f2d8bc0))
+* **auth:** send dinner details only to dinner guests at login ([#53](https://github.com/fluffysaur/yijia-and-rachel/issues/53)) ([450639d](https://github.com/fluffysaur/yijia-and-rachel/commit/450639da67fd1988f903aad008b099635ccffaf0))
+* **check-in:** guard empty first check-in and restore state on clear or cancel ([#55](https://github.com/fluffysaur/yijia-and-rachel/issues/55)) ([d2c1fd3](https://github.com/fluffysaur/yijia-and-rachel/commit/d2c1fd3dfe8523f7517077411267608eb98e61cd))
+* **check-in:** send invite password in request body instead of query ([#58](https://github.com/fluffysaur/yijia-and-rachel/issues/58)) ([19d0bc2](https://github.com/fluffysaur/yijia-and-rachel/commit/19d0bc20e06a6f0844273f014b69f73ca5aae658))
+* **check-in:** stack mobile header and enforce 44px tap targets ([#62](https://github.com/fluffysaur/yijia-and-rachel/issues/62)) ([3d35683](https://github.com/fluffysaur/yijia-and-rachel/commit/3d35683de948d49094eb735bd5250cdcc466d288))
+* **rsvp:** add explicit accept/decline choices and clear feedback states ([#57](https://github.com/fluffysaur/yijia-and-rachel/issues/57)) ([f668edd](https://github.com/fluffysaur/yijia-and-rachel/commit/f668eddc3fdafb7dcde879b329a814baafab9c1a))
+* **ui:** meet 4.5:1 contrast for rose/sage text and announce feedback ([#63](https://github.com/fluffysaur/yijia-and-rachel/issues/63)) ([ca0bc5d](https://github.com/fluffysaur/yijia-and-rachel/commit/ca0bc5d9acb872bdeb852924cc2069fd2a2f7e05))
+* **ui:** unify modal focus trapping and remove closed-menu tab stops ([#64](https://github.com/fluffysaur/yijia-and-rachel/issues/64)) ([78881c2](https://github.com/fluffysaur/yijia-and-rachel/commit/78881c2286e3d4c18ec4ed9911adc0ec78580edc))
+
 ## [0.4.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.3.2...v0.4.0) (2026-11-23)
 
 
