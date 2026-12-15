@@ -271,7 +271,12 @@ describe("CheckInPage Component", () => {
       ],
     });
 
-    renderCheckInPage([`/check-in?password=${inviteCode}`]);
+    renderCheckInPage();
+
+    fireEvent.change(screen.getByLabelText(/invitation password/i), {
+      target: { value: inviteCode },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check-in$/i }));
 
     const heading = await screen.findByRole("heading", {
       name: /The Tan-Fitzgerald Extended Family Celebration Party/i,

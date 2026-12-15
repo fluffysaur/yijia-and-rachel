@@ -7,20 +7,41 @@ const state = vi.hoisted(() => ({
     insertedFailures: 0,
     inviteGroup: null,
     inviteGroupQueries: 0,
+    updatedGuests: [],
 }));
 
 const defaultInviteGroup = {
     id: "invite-1",
-    group_name: "Group",
-    invite_password: "secret",
+    group_name: "Marcus Lee",
+    invite_password: ["marcus", "lee", "maple"].join("-"),
     notes: "admin only",
     notion_group_key: "group:secret",
 };
 
+const guestRows = [
+    {
+        id: "guest-1",
+        invite_group_id: "invite-1",
+        name: "Marcus Lee",
+        remarks: "admin only",
+        table_name: "Table 9",
+        notion_page_id: "notion-page-1",
+        church_invited: true,
+        dinner_invited: true,
+    },
+];
+
 function query(table) {
     const ops = [];
-    const filters = {};
-    const resolve = () => {
+    const filters = [];
+    let updatePayload = null;
+
+    const matchInvite = () => {
+        if (!state.inviteGroup) return false;
+        return filters.every((fn) => fn(state.inviteGroup));
+    };
+
+    const resolveMany = () => {
         if (table === "login_attempts") {
             if (ops.includes("insert")) {
                 state.insertedFailures += 1;
@@ -30,33 +51,16 @@ function query(table) {
         }
         if (table === "invite_groups") {
             state.inviteGroupQueries += 1;
-            if (ops.includes("select")) {
-                if (filters.invite_password !== undefined && state.inviteGroup?.invite_password !== filters.invite_password) {
-                    return { data: null, error: null };
-                }
-                if (filters.id !== undefined && state.inviteGroup?.id !== filters.id) {
-                    return { data: null, error: null };
-                }
-                return { data: state.inviteGroup, error: null };
-            }
-            return { data: null, error: null };
+            return { data: matchInvite() ? [state.inviteGroup] : [], error: null };
         }
         if (table === "invite_guests") {
-            return {
-                data: [
-                    {
-                        id: "guest-1",
-                        name: "Guest",
-                        remarks: "admin only",
-                        table_name: "Table 9",
-                        notion_page_id: "notion-page-1",
-                        dinner_invited: true,
-                    },
-                ],
-                error: null,
-            };
+            if (ops.includes("update")) {
+                state.updatedGuests.push(updatePayload);
+                return { error: null };
+            }
+            return { data: guestRows, error: null };
         }
-        return { data: null, error: null };
+        return { data: [], error: null };
     };
 
     const builder = {
@@ -68,8 +72,9 @@ function query(table) {
             ops.push("insert");
             return builder;
         },
-        update: () => {
+        update: (payload) => {
             ops.push("update");
+            updatePayload = payload;
             return builder;
         },
         delete: () => {
@@ -77,15 +82,22 @@ function query(table) {
             return builder;
         },
         order: () => builder,
+        range: () => builder,
         eq: (column, value) => {
-            filters[column] = value;
+            filters.push((row) => row[column] === value);
             return builder;
         },
         in: () => builder,
         gte: () => builder,
         lt: () => builder,
-        maybeSingle: async () => resolve(),
-        then: (onFulfilled, onRejected) => Promise.resolve(resolve()).then(onFulfilled, onRejected),
+        maybeSingle: async () => {
+            if (table === "invite_groups") {
+                state.inviteGroupQueries += 1;
+                return { data: matchInvite() ? state.inviteGroup : null, error: null };
+            }
+            return { data: null, error: null };
+        },
+        then: (onFulfilled, onRejected) => Promise.resolve(resolveMany()).then(onFulfilled, onRejected),
     };
     return builder;
 }
@@ -130,11 +142,14 @@ describe("/api/check-in", () => {
             insertedFailures: 0,
             inviteGroup: defaultInviteGroup,
             inviteGroupQueries: 0,
+            updatedGuests: [],
         });
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
     });
 
     afterEach(() => {
         vi.unstubAllEnvs();
+        vi.restoreAllMocks();
     });
 
     it("returns the invite without admin notes, remarks, table or Notion ids for authenticated GET", async () => {
@@ -153,45 +168,48 @@ describe("/api/check-in", () => {
             notionPageId: null,
             tableName: null,
         });
-        expect(JSON.stringify(res.body)).not.toMatch(/admin only|secret|notion-page-1|Table 9/);
+        expect(JSON.stringify(res.body)).not.toMatch(/admin only|marcus-lee-maple|notion-page-1|Table 9/);
         expect(res.body.attendees).toHaveLength(1);
     });
 
     it("rejects invitePassword in the query string on GET and POST", async () => {
         const { token } = createSessionToken("full", "invite-1");
+        const pw = defaultInviteGroup.invite_password;
 
-        const getRes = await call({ method: "GET", query: { invitePassword: "secret" } });
+        const getRes = await call({ method: "GET", query: { invitePassword: pw } });
         expect(getRes.statusCode).toBe(400);
 
-        const getWithTokenRes = await call({ method: "GET", token, query: { invitePassword: "secret" } });
+        const getWithTokenRes = await call({ method: "GET", token, query: { invitePassword: pw } });
         expect(getWithTokenRes.statusCode).toBe(400);
 
         const postQueryRes = await call({
             method: "POST",
-            query: { invitePassword: "secret" },
-            body: { invitePassword: "secret" },
+            query: { invitePassword: pw },
+            body: { invitePassword: pw },
         });
         expect(postQueryRes.statusCode).toBe(400);
 
         expect(state.inviteGroupQueries).toBe(0);
     });
 
-    it("authenticates check-in lookup via POST body without sending the password in the URL", async () => {
-        const res = await call({
-            method: "POST",
-            body: { invitePassword: "secret", eventType: "dinner" },
-        });
+    it("authenticates check-in lookup via POST body ignoring case, spaces, and hyphens", async () => {
+        for (const variant of ["Marcus Lee Maple", "marcusleemaple", defaultInviteGroup.invite_password]) {
+            const res = await call({
+                method: "POST",
+                body: { invitePassword: variant, eventType: "dinner" },
+            });
 
-        expect(res.statusCode).toBe(200);
-        expect(res.body.inviteGroup).toMatchObject({
-            id: "invite-1",
-            invitePassword: null,
-            notes: null,
-            notionGroupKey: null,
-        });
-        expect(res.body.eventType).toBe("dinner");
-        expect(res.body.attendees).toHaveLength(1);
-        expect(JSON.stringify(res.body)).not.toMatch(/admin only|secret|notion-page-1|Table 9/);
+            expect(res.statusCode).toBe(200);
+            expect(res.body.inviteGroup).toMatchObject({
+                id: "invite-1",
+                invitePassword: null,
+                notes: null,
+                notionGroupKey: null,
+            });
+            expect(res.body.eventType).toBe("dinner");
+            expect(res.body.attendees).toHaveLength(1);
+            expect(JSON.stringify(res.body)).not.toMatch(/admin only|marcus-lee-maple|notion-page-1|Table 9/);
+        }
     });
 
     it("records a failed attempt when POST lookup receives an invalid password", async () => {
@@ -204,17 +222,55 @@ describe("/api/check-in", () => {
         expect(state.insertedFailures).toBe(1);
     });
 
-    it("enforces rate limiting on POST check-in lookup", async () => {
+    it("enforces rate limiting on POST and PUT check-in password attempts", async () => {
         state.failures = maxFailuresPerWindow;
 
-        const res = await call({
+        const postRes = await call({
             method: "POST",
-            body: { invitePassword: "secret" },
+            body: { invitePassword: "Marcus Lee Maple" },
         });
 
-        expect(res.statusCode).toBe(429);
-        expect(res.headers["Retry-After"]).toBe("900");
+        expect(postRes.statusCode).toBe(429);
+        expect(postRes.headers["Retry-After"]).toBe("900");
         expect(state.inviteGroupQueries).toBe(0);
+
+        const putRes = await call({
+            method: "PUT",
+            body: {
+                inviteGroupId: "invite-1",
+                eventType: "ceremony",
+                checkedInGuestIds: [],
+                invitePassword: "Marcus Lee Maple",
+            },
+        });
+        expect(putRes.statusCode).toBe(429);
+    });
+
+    it("authorizes PUT check-in via invitePassword ignoring case, spaces, and hyphens", async () => {
+        const res = await call({
+            method: "PUT",
+            body: {
+                inviteGroupId: "invite-1",
+                eventType: "ceremony",
+                checkedInGuestIds: ["guest-1"],
+                invitePassword: "Marcus Lee Maple",
+            },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.body).toEqual({ ok: true });
+        expect(state.updatedGuests).toHaveLength(1);
+
+        const bad = await call({
+            method: "PUT",
+            body: {
+                inviteGroupId: "invite-1",
+                eventType: "ceremony",
+                checkedInGuestIds: ["guest-1"],
+                invitePassword: "wrong-password",
+            },
+        });
+        expect(bad.statusCode).toBe(403);
+        expect(state.insertedFailures).toBe(1);
     });
 
     it("rejects PUT without a matching session or password, and succeeds with a valid session", async () => {

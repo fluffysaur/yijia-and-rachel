@@ -83,7 +83,7 @@ async function renderAdminAndOpenEditModal(row: AdminInviteRow = makeRow()) {
 
     const actionsButton = await screen.findByRole("button", { name: "Actions for Demo Family" });
     fireEvent.click(actionsButton);
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
 
     return screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
 }

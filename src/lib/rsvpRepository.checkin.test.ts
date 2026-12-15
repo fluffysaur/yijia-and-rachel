@@ -38,6 +38,12 @@ describe("Check-in repository functions", () => {
     const state = await getGuestCheckInState({ invitePassword: "smith-pass-123" });
     expect(state.inviteGroup.id).toBe(group.id);
     expect(state.eventType).toBe("ceremony");
+
+    const spacedState = await getGuestCheckInState({ invitePassword: "Smith Pass 123" });
+    expect(spacedState.inviteGroup.id).toBe(group.id);
+
+    const compactState = await getGuestCheckInState({ invitePassword: "smithpass123" });
+    expect(compactState.inviteGroup.id).toBe(group.id);
     expect(state.hasRsvp).toBe(false);
     expect(state.attendees).toEqual([
       { guestId: group.guests[0].id, name: "Alice Smith", isPlusOne: false, checkedIn: false },

@@ -22,7 +22,7 @@ test.describe("Entry Gate & Navigation Smoke", () => {
     test("signs in with an invite password and displays the wedding site", async ({ page }) => {
         await page.goto("/");
 
-        await page.getByPlaceholder("Password").fill("demo-family-tan");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
 
         await expect(page.getByRole("main")).toBeVisible();
@@ -34,7 +34,7 @@ test.describe("Entry Gate & Navigation Smoke", () => {
 
     test("keeps a guest signed in across a new tab and a reload", async ({ page, context }) => {
         await page.goto("/");
-        await page.getByPlaceholder("Password").fill("demo-family-tan");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -61,7 +61,7 @@ test.describe("Entry Gate & Navigation Smoke", () => {
 test.describe("Dinner details visibility", () => {
     test("dinner invitees see the dinner card after signing in", async ({ page }) => {
         await page.goto("/");
-        await page.getByPlaceholder("Password").fill("demo-family-tan");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
 
         await expect(page.getByText("Demo Banquet Hall")).toBeVisible();
@@ -69,7 +69,7 @@ test.describe("Dinner details visibility", () => {
 
     test("lunch-only guests see no dinner card or dinner copy", async ({ page }) => {
         await page.goto("/");
-        await page.getByPlaceholder("Password").fill("demo-lee-and-partner");
+        await page.getByPlaceholder("Password").fill("Marcus Lee River");
         await page.getByRole("button", { name: "Enter" }).click();
 
         await expect(page.getByText("Church Wedding Ceremony & Lunch Buffet")).toBeVisible();

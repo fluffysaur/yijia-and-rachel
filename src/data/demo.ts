@@ -50,10 +50,15 @@ function makeGuest(
 const plusOne = { isPlusOne: true, slotType: "plus_one" } as const;
 const child = { isPlusOne: true, slotType: "child" } as const;
 
+function demoInviteCode(slug: string, word: string): string {
+  return `${slug}-${word}`;
+}
+
 export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-family-tan",
     groupName: "Daniel Tan",
+    invitePassword: demoInviteCode("daniel-tan", "maple"),
     notes: "Named +1 and two kids, church only for the kids. Invited, no reply yet",
     invitedAt: submittedAt,
     guests: [
@@ -74,6 +79,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-lee-and-partner",
     groupName: "Marcus Lee",
+    invitePassword: demoInviteCode("marcus-lee", "river"),
     notes: "Church ceremony and lunch only, includes +1 slot",
     guests: [
       makeGuest("demo-guest-lee-1", 0, "Marcus Lee"),
@@ -83,6 +89,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-ong-family",
     groupName: "Andrew Ong",
+    invitePassword: demoInviteCode("andrew-ong", "cedar"),
     notes: "Submitted partial attendance with mixed meal choices",
     guests: [
       makeGuest("demo-guest-ong-1", 0, "Andrew Ong", {
@@ -132,6 +139,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-chen-parents",
     groupName: "Robert Chen",
+    invitePassword: demoInviteCode("robert-chen", "amber"),
     notes: "Submitted full attendance",
     guests: [
       makeGuest("demo-guest-chen-1", 0, "Robert Chen", {
@@ -154,6 +162,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-single-jasmine",
     groupName: "Jasmine Teo",
+    invitePassword: demoInviteCode("jasmine-teo", "pearl"),
     notes: "Single guest with +1 invited to both Church & Dinner, declined by text (marked in Notion)",
     invitedAt: submittedAt,
     guests: [
@@ -173,6 +182,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-nur-and-aziz",
     groupName: "Nur Aisyah",
+    invitePassword: demoInviteCode("nur-aisyah", "lotus"),
     notes: "Submitted halal meals with named +1",
     guests: [
       makeGuest("demo-guest-nur-1", 0, "Nur Aisyah", {
@@ -198,6 +208,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-priya-family",
     groupName: "Priya Nair",
+    invitePassword: demoInviteCode("priya-nair", "clover"),
     notes: "Submitted vegetarian meals",
     guests: [
       makeGuest("demo-guest-priya-1", 0, "Priya Nair", {
@@ -231,6 +242,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-goh-colleagues",
     groupName: "Benjamin Goh",
+    invitePassword: demoInviteCode("benjamin-goh", "willow"),
     notes: "Church only, submitted decline",
     guests: [
       makeGuest("demo-guest-goh-1", 0, "Benjamin Goh"),
@@ -240,6 +252,7 @@ export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-grandparents-lim",
     groupName: "Ah Gong Lim",
+    invitePassword: demoInviteCode("ah-gong-lim", "oak"),
     notes: "Submitted ceremony only, no dinner attendance",
     guests: [
       makeGuest("demo-guest-lim-1", 0, "Ah Gong Lim", {
