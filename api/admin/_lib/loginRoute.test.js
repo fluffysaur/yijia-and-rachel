@@ -48,7 +48,7 @@ vi.mock("./supabase.js", async (importOriginal) => ({
 
 const { default: login } = await import("../../auth/login.js");
 
-function call(password, headers = {}) {
+function call(password, headers = {}, extraBody = {}) {
   const res = {
     statusCode: 200,
     body: null,
@@ -65,7 +65,7 @@ function call(password, headers = {}) {
       this.headers[name] = value;
     },
   };
-  return login({ method: "POST", body: { password }, headers: { "x-forwarded-for": "203.0.113.7", ...headers } }, res).then(
+  return login({ method: "POST", body: { password, ...extraBody }, headers: { "x-forwarded-for": "203.0.113.7", ...headers } }, res).then(
     () => res,
   );
 }
@@ -172,6 +172,20 @@ describe("POST /api/auth/login", () => {
     for (const value of Object.values(full.body.dinnerEvent).filter((field) => String(field).length > 8)) {
       expect(serialized.includes(String(value))).toBe(false);
     }
+  });
+
+  it("never signs in the admin from an invite link", async () => {
+    const res = await call("correct-admin-password", {}, { via: "link" });
+    expect(res.statusCode).toBe(401);
+    expect(res.body.token).toBeUndefined();
+    expect(state.inserted).toBe(1);
+  });
+
+  it("signs a guest in from an invite link", async () => {
+    state.invites = [{ id: "invite-1", invite_password: "marcus-lee-maple" }];
+    const res = await call("marcus-lee-maple", {}, { via: "link" });
+    expect(res.statusCode).toBe(200);
+    expect(verifySessionToken(res.body.token)).toMatchObject({ role: "lunch", inviteGroupId: "invite-1" });
   });
 
   it("locks out an IP after too many failures, even for the right password", async () => {

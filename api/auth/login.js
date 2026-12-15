@@ -41,7 +41,9 @@ export default async function handler(req, res) {
     return;
   }
 
-  if (safeEqual(password, adminPassword)) {
+  // An invite link is for guests only, so a link carrying the admin password never signs the admin in.
+  const viaLink = req.body?.via === "link";
+  if (!viaLink && safeEqual(password, adminPassword)) {
     res.status(200).json(sessionResponse(createSessionToken("admin")));
     return;
   }

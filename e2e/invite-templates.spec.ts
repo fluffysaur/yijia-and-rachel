@@ -49,7 +49,8 @@ test.describe("Invite templates and send flow", () => {
 
         const copied = await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
         expect(copied).toHaveLength(1);
-        expect(copied[0]).toContain("Your password is");
+        expect(copied[0]).toMatch(/\/invite#\S+/);
+        expect(copied[0]).toContain("enter the password");
 
         // Try again leaves the guest unmarked.
         await dialog.getByRole("button", { name: "Try again" }).click();

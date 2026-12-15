@@ -4,7 +4,7 @@ export function getTemplatePlaceholders(eventToken: "{lunchDetails}" | "{eventDe
     return [
         { token: "{inviteName}", label: "Invite name" },
         { token: "{rsvpDeadline}", label: "RSVP deadline" },
-        { token: "{siteUrl}", label: "Site link" },
+        { token: "{inviteLink}", label: "Invite link" },
         { token: "{password}", label: "Password" },
         { token: eventToken, label: "Event details" },
     ];

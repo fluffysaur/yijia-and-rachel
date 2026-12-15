@@ -9,24 +9,30 @@ import {
   type AccessSession,
 } from "../../lib/access";
 import { createDemoSessionForPassword } from "../../lib/rsvpRepository";
+import { SignInError, type SignInSource } from "../../lib/signInError";
 import { isDemoMode } from "../../lib/supabase";
 
 type AuthContextValue = {
   session: AccessSession | null;
   role: AccessRole | null;
   token: string | null;
-  signIn: (password: string) => Promise<AccessSession>;
+  signIn: (password: string, options?: { via?: SignInSource }) => Promise<AccessSession>;
   signOut: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function requestSession(password: string): Promise<AccessSession> {
-  const response = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
+async function requestSession(password: string, via: SignInSource): Promise<AccessSession> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(via === "link" ? { password, via } : { password }),
+    });
+  } catch {
+    throw new SignInError("unavailable", "We couldn't reach the site. Check your connection and try again.");
+  }
   const payload = (await response.json().catch(() => null)) as
     | {
           role: AccessRole;
@@ -39,7 +45,8 @@ async function requestSession(password: string): Promise<AccessSession> {
     | null;
 
   if (!response.ok || !payload?.token) {
-    throw new Error(payload?.error || "Invalid password.");
+    const kind = response.status === 401 ? "invalid" : "unavailable";
+    throw new SignInError(kind, payload?.error || (kind === "invalid" ? "Invalid password." : "Sign-in is temporarily unavailable."));
   }
 
   return {
@@ -76,14 +83,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const signIn = useCallback(async (password: string) => {
+  const signIn = useCallback(async (password: string, options?: { via?: SignInSource }) => {
+    const via = options?.via ?? "form";
     let nextSession: AccessSession;
 
     if (isDemoMode()) {
       const demoSession = createDemoSessionForPassword(password);
-      nextSession = demoSession ?? await requestSession(password);
+      nextSession = demoSession ?? await requestSession(password, via);
     } else {
-      nextSession = await requestSession(password);
+      nextSession = await requestSession(password, via);
+    }
+
+    // Invite links are for guests only (the server enforces this too).
+    if (via === "link" && nextSession.role === "admin") {
+      throw new SignInError("invalid", "Invalid password.");
     }
 
     saveAccessSession(nextSession);

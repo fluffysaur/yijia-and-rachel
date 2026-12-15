@@ -9,6 +9,7 @@ import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RsvpPage } from "./pages/RsvpPage";
 import { CheckInPage } from "./pages/CheckInPage";
+import { InviteLinkPage } from "./pages/InviteLinkPage";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -19,6 +20,7 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/" element={<EntryGate><HomePage /></EntryGate>} />
             <Route path="/rsvp" element={<EntryGate><RsvpPage /></EntryGate>} />
+            <Route path="/invite" element={<InviteLinkPage />} />
             <Route path="/check-in" element={<CheckInPage />} />
             <Route path="/admin" element={<EntryGate requireAdmin><AdminPage /></EntryGate>} />
             <Route path="*" element={<NotFoundPage />} />

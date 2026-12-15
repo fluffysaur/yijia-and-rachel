@@ -23,9 +23,9 @@ function LiveLocation() {
     return <p data-testid="live">{`${location.pathname}${location.search}${location.hash}`}</p>;
 }
 
-function renderAt(url: string) {
+function renderAt(url: string, state?: unknown) {
     return render(
-        <MemoryRouter initialEntries={[url]}>
+        <MemoryRouter initialEntries={[{ pathname: new URL(url, "http://x").pathname, search: new URL(url, "http://x").search, hash: new URL(url, "http://x").hash, state }]}>
             <Routes>
                 <Route
                     path="/admin"
@@ -98,5 +98,11 @@ describe("EntryGate", () => {
         const alert = await screen.findByRole("alert");
         expect(alert).toHaveTextContent("Invalid invite password.");
         expect(alert.className).toContain("text-rose-text");
+    });
+
+    it("explains when a personal invite link did not work", () => {
+        renderAt("/", { inviteLink: "invalid" });
+        expect(screen.getByRole("alert")).toHaveTextContent("That invite link didn't work.");
+        expect(screen.getByPlaceholderText("Password")).toBeVisible();
     });
 });
