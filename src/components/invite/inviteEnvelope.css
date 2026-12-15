@@ -10,6 +10,22 @@
     animation: invite-fade-in 800ms ease-out both;
 }
 
+/*
+ * `html` keeps a stable scrollbar gutter, which shows the root background. While the stage is up,
+ * darken the root and its scrollbar so no ivory strip runs down the edge; fade back as the page leaves.
+ */
+html:has(.invite-stage) {
+    background-color: #1a1412;
+    color-scheme: dark;
+    transition: background-color 800ms ease-out;
+}
+
+html:has(.invite-leave) {
+    background-color: var(--color-ivory);
+    color-scheme: light;
+    transition: background-color 1100ms ease-in-out;
+}
+
 /* While the envelope glides off the bottom, nothing may scroll. */
 .invite-stage:not([data-phase="open"]) {
     overflow: clip;
