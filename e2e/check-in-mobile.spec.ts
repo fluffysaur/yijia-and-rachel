@@ -6,7 +6,7 @@ test.describe("Check-In Mobile Layout & Tap Targets", () => {
     }) => {
         await page.setViewportSize({ width: 320, height: 640 });
         await page.goto("/check-in");
-        await page.getByLabel(/invitation password/i).fill("demo-family-tan");
+        await page.getByLabel(/invitation password/i).fill("daniel-tan-maple");
         await page.getByRole("button", { name: /^check-in$/i }).click();
 
         const heading = page.getByRole("heading", { name: /Daniel Tan/i });
@@ -72,7 +72,7 @@ test.describe("Check-In Mobile Layout & Tap Targets", () => {
     }) => {
         await page.setViewportSize({ width: 768, height: 800 });
         await page.goto("/check-in");
-        await page.getByLabel(/invitation password/i).fill("demo-family-tan");
+        await page.getByLabel(/invitation password/i).fill("daniel-tan-maple");
         await page.getByRole("button", { name: /^check-in$/i }).click();
 
         const heading = page.getByRole("heading", { name: /Daniel Tan/i });

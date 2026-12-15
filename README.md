@@ -24,7 +24,7 @@ Vite development uses demo mode by default. Demo mode loads sample invites from 
 Demo passwords:
 
 - Admin dashboard: `admin` or `VITE_DEMO_ADMIN_PASSWORD`
-- Guest access: use an invite password from the admin dashboard, such as `demo-family-tan` (dinner invite) or `demo-lee-and-partner`. There are no shared guest passwords; the invite decides whether dinner details show.
+- Guest access: use an invite password from the admin dashboard, such as `daniel-tan-maple` (dinner invite) or `marcus-lee-river`. There are no shared guest passwords; the invite decides whether dinner details show.
 
 To use Supabase locally, set `VITE_ENABLE_SUPABASE_IN_DEV=true` and provide the Supabase env vars below.
 

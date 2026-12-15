@@ -1,16 +1,29 @@
-// POST rotates every invite password to a fresh crypto-random one. Notion never stores
+// POST rotates every invite password to a fresh guest-name + word password. Notion never stores
 // passwords, so nothing needs re-syncing; guests simply get the new password in their invite.
-import { createInvitePassword } from "../invitePassword.js";
+import { createInvitePassword, createUniquePasswordForName } from "../invitePassword.js";
 import { forEachConcurrent, selectAll } from "../paged.js";
 import { jsonMethod, requireAdmin } from "../session.js";
 import { getServiceClient } from "../supabase.js";
 
-export function createDistinctPasswords(count, generate = createInvitePassword) {
-  const passwords = new Set();
-  while (passwords.size < count) {
-    passwords.add(generate());
+export function createDistinctPasswords(namesOrCount, generate = createInvitePassword) {
+  const names = typeof namesOrCount === "number"
+    ? Array.from({ length: Math.max(0, namesOrCount) }, () => "")
+    : Array.from(namesOrCount ?? []);
+  const taken = new Set();
+  return names.map((name) => createUniquePasswordForName(name, taken, generate));
+}
+
+function mainGuestNameByGroup(groups, guests) {
+  const firstGuestByGroup = new Map();
+  const sortedGuests = [...guests]
+    .filter((guest) => !guest.is_plus_one)
+    .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+  for (const guest of sortedGuests) {
+    if (!firstGuestByGroup.has(guest.invite_group_id) && guest.name?.trim()) {
+      firstGuestByGroup.set(guest.invite_group_id, guest.name.trim());
+    }
   }
-  return [...passwords];
+  return groups.map((group) => firstGuestByGroup.get(group.id) || group.group_name || "");
 }
 
 export default async function handler(req, res) {
@@ -19,9 +32,12 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
-    const groups = await selectAll(supabase, "invite_groups", "id");
+    const [groups, guests] = await Promise.all([
+      selectAll(supabase, "invite_groups", "id,group_name"),
+      selectAll(supabase, "invite_guests", "invite_group_id,name,is_plus_one,sort_order"),
+    ]);
     const ids = groups.map((group) => group.id);
-    const passwords = createDistinctPasswords(ids.length);
+    const passwords = createDistinctPasswords(mainGuestNameByGroup(groups, guests));
     const now = new Date().toISOString();
 
     // Passwords are unique per row, so update row by row (a few at a time) rather than a bulk upsert.
