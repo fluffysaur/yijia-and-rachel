@@ -9,7 +9,12 @@ export function EntryGate({ children, requireAdmin = false }: { children: ReactN
     const location = useLocation();
     const navigate = useNavigate();
     const [password, setPassword] = useState("");
-    const [message, setMessage] = useState<string | null>(null);
+    // Set by /invite when a personal invite link did not work.
+    const [message, setMessage] = useState<string | null>(() =>
+        (location.state as { inviteLink?: string } | null)?.inviteLink === "invalid"
+            ? "That invite link didn't work. Enter the password from your invitation instead."
+            : null,
+    );
     const [submitting, setSubmitting] = useState(false);
 
     if (requireAdmin && role && role !== "admin") {

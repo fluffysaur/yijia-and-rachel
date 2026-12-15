@@ -1,5 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { resolveSiteUrl } from "./src/lib/siteUrl";
@@ -71,7 +72,8 @@ function localApiPlugin(mode: string): Plugin {
             const tokenFor = (role: "admin") => `${role}:${expiresAt}:local-dev`;
 
             const adminPassword = env.ADMIN_PASSWORD || "admin";
-            if (password === adminPassword) {
+            // Invite links never sign the admin in (matches api/auth/login.js).
+            if (password === adminPassword && body.via !== "link") {
               sendJson(res, 200, {
                 role: "admin",
                 expiresAt,
@@ -126,6 +128,15 @@ function localApiPlugin(mode: string): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [localApiPlugin(mode), siteUrlPlugin(), react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      // invite.html is the same app with the invite link preview; vercel.json serves it at /invite.
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        invite: fileURLToPath(new URL("./invite.html", import.meta.url)),
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

@@ -87,7 +87,9 @@ describe("invite message generator", () => {
       ...common,
     });
 
-    expect(message).toContain("Tan Family|Tan Family|rose-gold-1234|https://wedding.test|1 May 2027|");
+    expect(message).toContain(
+      "Tan Family|Tan Family|rose-gold-1234|https://wedding.test/invite#rose-gold-1234|1 May 2027|",
+    );
     expect(message).toContain("Church Wedding Ceremony");
   });
 
@@ -100,11 +102,30 @@ describe("invite message generator", () => {
       ...common,
     };
 
-    expect(buildInviteMessage(input)).toBe("*Hi* _*Tan* _Co__ `a_b_c-$&-{password}` https://wedding.test");
-    expect(buildInviteMessage(input, "telegram")).toBe(
-      "**Hi** __*Tan* _Co___ `a_b_c-$&-{password}` https://wedding.test",
-    );
-    expect(buildInviteMessage(input, "plain")).toBe("Hi *Tan* _Co_ a_b_c-$&-{password} https://wedding.test");
+    const link = "https://wedding.test/invite#a_b_c-%24%26-%7Bpassword%7D";
+    expect(buildInviteMessage(input)).toBe(`*Hi* _*Tan* _Co__ \`a_b_c-$&-{password}\` ${link}`);
+    expect(buildInviteMessage(input, "telegram")).toBe(`**Hi** __*Tan* _Co___ \`a_b_c-$&-{password}\` ${link}`);
+    expect(buildInviteMessage(input, "plain")).toBe(`Hi *Tan* _Co_ a_b_c-$&-{password} ${link}`);
+  });
+
+  it("gives each guest their personal link through {inviteLink} and {siteUrl}", () => {
+    const message = buildInviteMessage({
+      invite: { ...baseInvite, invitePassword: " daniel-tan-maple " },
+      templates: { lunchTemplate: "{inviteLink} {siteUrl}", dinnerTemplate: "x" },
+      ...common,
+      siteUrl: "https://wedding.test/",
+    });
+
+    expect(message).toBe("https://wedding.test/invite#daniel-tan-maple https://wedding.test/invite#daniel-tan-maple");
+  });
+
+  it("default templates lead with the personal link and keep the password as a fallback", () => {
+    for (const invite of [baseInvite, dinnerInvite]) {
+      const message = buildInviteMessage({ invite, templates: defaultInviteMessageTemplates, ...common });
+      expect(message).toContain("https://wedding.test/invite#rose-gold-1234");
+      expect(message).toContain("enter the password `rose-gold-1234`");
+      expect(message.indexOf("/invite#")).toBeLessThan(message.indexOf("enter the password"));
+    }
   });
 
   it("uses a per-message template override when given", () => {

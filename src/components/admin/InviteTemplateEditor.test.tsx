@@ -41,7 +41,7 @@ describe("InviteTemplateEditor", () => {
     it("offers every placeholder as a button", () => {
         render(<Harness initial="x" />);
 
-        for (const name of ["Invite name", "RSVP deadline", "Site link", "Password", "Event details"]) {
+        for (const name of ["Invite name", "RSVP deadline", "Invite link", "Password", "Event details"]) {
             expect(screen.getByRole("button", { name })).toBeInTheDocument();
         }
     });

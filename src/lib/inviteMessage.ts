@@ -1,4 +1,5 @@
 import { siteContent } from "../content/wedding";
+import { buildInviteLink } from "./inviteLink";
 import { getInviteName, type InviteGroup, type InviteMessageTemplates } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
 import {
@@ -18,10 +19,10 @@ export const defaultInviteMessageTemplates: InviteMessageTemplates = {
         "",
         "{lunchDetails}",
         "",
-        "Please let us know if you can make it by {rsvpDeadline}, on our wedding site:",
-        "{siteUrl}",
+        "Please let us know if you can make it by {rsvpDeadline}. Open your invitation here:",
+        "{inviteLink}",
         "",
-        "Your password is `{password}`",
+        "If the link doesn't open, enter the password `{password}` on our wedding site.",
         "",
         "If you have any questions, just reply here. We hope to see you there!",
         "",
@@ -34,10 +35,10 @@ export const defaultInviteMessageTemplates: InviteMessageTemplates = {
         "",
         "{eventDetails}",
         "",
-        "Please let us know if you can make it by {rsvpDeadline}, on our wedding site:",
-        "{siteUrl}",
+        "Please let us know if you can make it by {rsvpDeadline}. Open your invitation here:",
+        "{inviteLink}",
         "",
-        "Your password is `{password}`",
+        "If the link doesn't open, enter the password `{password}` on our wedding site.",
         "",
         "If you have any questions, just reply here. We hope to see you there!",
         "",
@@ -102,6 +103,7 @@ export function getSendBlockers(input: {
 export type InviteMessageInput = {
     invite: InviteGroup;
     templates: InviteMessageTemplates;
+    /** Site origin, e.g. https://example.com. Each guest's personal link is built from it. */
     siteUrl: string;
     rsvpDeadline: string | null;
     /** Dinner details (from the login session). Needed when the guest is invited to dinner. */
@@ -130,12 +132,16 @@ export function buildInviteSegments(input: InviteMessageInput): InviteSegment[] 
     );
 
     const inviteName = getInviteName(input.invite);
+    const password = input.invite.invitePassword?.trim() ?? "";
+    const inviteLink = buildInviteLink(input.siteUrl, password);
     return fillInviteSegments(parseInviteTemplate(withBlocks), {
         inviteName,
         // The old name for {inviteName}; saved templates still use it.
         groupName: inviteName,
-        password: input.invite.invitePassword?.trim() ?? "",
-        siteUrl: input.siteUrl,
+        password,
+        inviteLink,
+        // Saved templates use {siteUrl}; it now gives the personal link too.
+        siteUrl: inviteLink,
         rsvpDeadline: formatRsvpDeadline(input.rsvpDeadline) ?? "(RSVP deadline not set)",
     });
 }
