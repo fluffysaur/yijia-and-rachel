@@ -25,7 +25,7 @@ describe("invite sounds", () => {
     it("stays silent while a moment has no clip", () => {
         const audio = vi.fn();
         vi.stubGlobal("Audio", audio);
-        playInviteSound("seal");
+        playInviteSound("seal", { ...inviteSoundClips, seal: null });
         expect(audio).not.toHaveBeenCalled();
     });
 

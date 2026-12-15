@@ -3,12 +3,15 @@ export type InviteSound = "seal" | "slide" | "lift";
 
 /**
  * Sound files under `public/sounds/`, one per moment. `null` stays silent.
- * Placeholders until the couple pick CC0 clips by ear (2-3 clips, under 60 KB in all).
+ * CC0 clips from Freesound, trimmed to mono 48 kbps (keep the set under 60 KB):
+ * seal: "Soft Two-Finger Snap" by jackieAZ (freesound.org/s/388958),
+ * slide: "Sliding Envelope" by MTJohnson (freesound.org/s/444431),
+ * lift: "flipCard.wav" by Splashdust (freesound.org/s/84322).
  */
 export const inviteSoundClips: Record<InviteSound, string | null> = {
-    seal: null,
-    slide: null,
-    lift: null,
+    seal: "/sounds/invite-seal.mp3",
+    slide: "/sounds/invite-slide.mp3",
+    lift: "/sounds/invite-lift.mp3",
 };
 
 export const inviteSoundMutedKey = "wedding-invite-sound-muted";
