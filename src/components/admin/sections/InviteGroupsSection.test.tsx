@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render as rtlRender, screen, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { InviteGroupsSection } from "./InviteGroupsSection";
@@ -111,19 +111,20 @@ describe("InviteGroupsSection", () => {
     const churchTab = screen.getByRole("button", { name: /church/i });
     fireEvent.click(churchTab);
 
-    expect(screen.getByRole("columnheader", { name: /check-in/i })).toBeDefined();
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: /check-in/i })).toBeDefined();
     expect(screen.getByText("1 of 2 checked in")).toBeDefined();
-    expect(screen.getByText("+1")).toBeDefined();
+    expect(within(table).getByText("+1")).toBeDefined();
 
-    const aliceCheckbox = screen.getByRole("checkbox", { name: "Check in Alice Tan" });
-    const bobCheckbox = screen.getByRole("checkbox", { name: "Check in Bob Tan" });
+    const aliceCheckbox = within(table).getByRole("checkbox", { name: "Check in Alice Tan" });
+    const bobCheckbox = within(table).getByRole("checkbox", { name: "Check in Bob Tan" });
     expect(aliceCheckbox.getAttribute("aria-checked")).toBe("true");
     expect(bobCheckbox.getAttribute("aria-checked")).toBe("false");
 
     fireEvent.click(bobCheckbox);
     expect(handleToggleCheckIn).toHaveBeenCalledWith(mockRows[0], "ceremony", "guest-bob");
 
-    const actionsHeader = screen.getByText("Actions");
+    const actionsHeader = within(table).getByText("Actions");
     expect(actionsHeader.classList.contains("sr-only")).toBe(true);
   });
 
@@ -177,16 +178,125 @@ describe("InviteGroupsSection", () => {
         onEditRsvp={vi.fn()}
       />,
     );
+    const table = screen.getByRole("table");
     expect(screen.queryByRole("button", { name: /add invite/i })).toBeNull();
     expect(screen.getByText(/managed in Notion/i)).toBeDefined();
-    expect(screen.getByText("Alice Tan & Bob Tan")).toBeDefined();
+    expect(within(table).getByText("Alice Tan & Bob Tan")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
-    expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
+    fireEvent.click(within(table).getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
+    const editButtons = screen.getAllByRole("button", { name: "Edit" });
+    expect(editButtons.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /sync from notion/i }));
     expect(handleSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders stacked mobile cards with actions and tap targets across views", () => {
+    const handleInviteMessage = vi.fn();
+    const handleEditRsvp = vi.fn();
+    const handleToggleCheckIn = vi.fn();
+
+    const pendingRow: AdminInviteRow = {
+      ...mockRows[0],
+      id: "invite-pending",
+      groupName: "Claire Lim",
+      invitedAt: null,
+      guests: [
+        {
+          ...mockRows[0].guests[0],
+          id: "guest-claire",
+          name: "Claire Lim",
+          churchCheckedIn: false,
+          dinnerCheckedIn: false,
+        },
+      ],
+      rsvp: null,
+    };
+
+    render(
+      <InviteGroupsSection
+        rows={[mockRows[0], pendingRow]}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={handleToggleCheckIn}
+        onInviteMessage={handleInviteMessage}
+        onEditRsvp={handleEditRsvp}
+      />,
+    );
+
+    const mobileMasterList = screen.getByRole("list", { name: "Invites list" });
+    expect(mobileMasterList.parentElement?.className).toContain("lg:hidden");
+    expect(screen.getByRole("table").parentElement?.className).toContain("hidden");
+    expect(screen.getByRole("table").parentElement?.className).toContain("lg:block");
+
+    const cards = within(mobileMasterList).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+
+    const firstCard = cards[0];
+    expect(within(firstCard).getByText("Alice Tan & Bob Tan")).toBeInTheDocument();
+    expect(within(firstCard).getByText(/Looking forward!/)).toBeInTheDocument();
+
+    const inviteMsgBtn = within(firstCard).getByRole("button", { name: "Invite message" });
+    const editBtn = within(firstCard).getByRole("button", { name: "Edit" });
+    expect(inviteMsgBtn.className).toContain("min-h-11");
+    expect(editBtn.className).toContain("min-h-11");
+
+    fireEvent.click(inviteMsgBtn);
+    expect(handleInviteMessage).toHaveBeenCalledWith(mockRows[0]);
+
+    fireEvent.click(editBtn);
+    expect(handleEditRsvp).toHaveBeenCalledWith(mockRows[0]);
+
+    const notInvitedBtn = within(cards[1]).getByRole("button", { name: "Not invited" });
+    expect(notInvitedBtn.className).toContain("min-h-11");
+    fireEvent.click(notInvitedBtn);
+    expect(handleInviteMessage).toHaveBeenCalledWith(pendingRow);
+
+    // Switch to Dinner view and verify check-in toggle and meal/dietary details on mobile cards
+    fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
+    const mobileDinnerList = screen.getByRole("list", { name: "Dinner attendees list" });
+    const dinnerCards = within(mobileDinnerList).getAllByRole("listitem");
+    expect(dinnerCards).toHaveLength(2);
+    expect(within(dinnerCards[0]).getByText("Standard (Chinese Banquet)")).toBeInTheDocument();
+    expect(within(dinnerCards[0]).getByText("No seafood")).toBeInTheDocument();
+
+    const aliceMobileCheck = within(dinnerCards[0]).getByRole("checkbox", { name: "Check in Alice Tan" });
+    expect(aliceMobileCheck.className).toContain("size-11");
+    fireEvent.click(aliceMobileCheck);
+    expect(handleToggleCheckIn).toHaveBeenCalledWith(mockRows[0], "dinner", "guest-alice");
+  });
+
+  it("renders mobile empty-state message outside the desktop-only table when no records match", () => {
+    render(
+      <InviteGroupsSection
+        rows={mockRows}
+        filter="nonexistent-guest-xyz"
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+      />,
+    );
+
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("No matching records found.")).toBeInTheDocument();
+
+    const emptyStates = screen.getAllByText("No matching records found.");
+    expect(emptyStates).toHaveLength(2);
+    const mobileEmptyState = emptyStates.find((el) => !table.contains(el));
+    expect(mobileEmptyState).toBeDefined();
+    expect(mobileEmptyState?.closest(".lg\\:hidden")).not.toBeNull();
   });
 });
 
@@ -224,20 +334,22 @@ describe("InviteGroupsSection pagination", () => {
 
   it("renders 50 master rows per page and navigates with Next", () => {
     render(<Harness />);
-    expect(screen.getAllByRole("row")).toHaveLength(51);
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(51);
     expect(screen.getByText("Showing 1–50 of 120")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(screen.getByText("Showing 51–100 of 120")).toBeDefined();
-    expect(screen.getByText("Family 050")).toBeDefined();
-    expect(screen.queryByText("Family 000")).toBeNull();
+    expect(within(table).getByText("Family 050")).toBeDefined();
+    expect(within(table).queryByText("Family 000")).toBeNull();
   });
 
   it("keeps summary counts over all rows and resets the page on search or view change", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /church/i }));
+    const table = screen.getByRole("table");
     expect(screen.getByText("3 of 120 checked in")).toBeDefined();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(50);
+    expect(within(table).getAllByRole("checkbox")).toHaveLength(50);
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(screen.getByText("3 of 120 checked in")).toBeDefined();

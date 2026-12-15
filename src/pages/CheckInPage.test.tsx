@@ -259,4 +259,62 @@ describe("CheckInPage Component", () => {
       );
     });
   });
+
+  it("stacks the event switch below the party name on phones and enforces 44px tap target classes", async () => {
+    const inviteCode = ["tan", "mobile", "444"].join("-");
+    await seedDemoInvite({
+      groupName: "The Tan-Fitzgerald Extended Family Celebration Party",
+      invitePassword: inviteCode,
+      guests: [
+        { name: "Alexandra Tan-Fitzgerald", churchInvited: true, dinnerInvited: true },
+        { name: "Benjamin Tan-Fitzgerald", churchInvited: true, dinnerInvited: true },
+      ],
+    });
+
+    renderCheckInPage();
+
+    fireEvent.change(screen.getByLabelText(/invitation password/i), {
+      target: { value: inviteCode },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check-in$/i }));
+
+    const heading = await screen.findByRole("heading", {
+      name: /The Tan-Fitzgerald Extended Family Celebration Party/i,
+    });
+    const eventSwitch = screen.getByRole("group", { name: /event switch/i });
+    const headerRow = heading.closest("div")?.parentElement;
+
+    expect(headerRow).not.toBeNull();
+    expect(headerRow?.className).toContain("flex-col");
+    expect(headerRow?.className).toContain("sm:flex-row");
+    expect(heading.className).toContain("break-words");
+
+    const churchBtn = screen.getByRole("button", { name: /^church$/i });
+    const dinnerBtn = screen.getByRole("button", { name: /^dinner$/i });
+    const selectAllBtn = screen.getByRole("button", { name: /select all/i });
+    const clearAllBtn = screen.getByRole("button", { name: /clear all/i });
+    const editAnotherBtn = screen.getByRole("button", { name: /check in another group/i });
+
+    expect(eventSwitch.className).toContain("w-full");
+    expect(eventSwitch.className).toContain("sm:w-auto");
+    expect(churchBtn.className).toContain("min-h-11");
+    expect(dinnerBtn.className).toContain("min-h-11");
+    expect(selectAllBtn.className).toContain("min-h-11");
+    expect(clearAllBtn.className).toContain("min-h-11");
+    expect(editAnotherBtn.className).toContain("min-h-11");
+
+    const selectionBar = selectAllBtn.closest("div")?.parentElement;
+    expect(selectionBar?.className).toContain("flex-wrap");
+
+    fireEvent.click(selectAllBtn);
+    fireEvent.click(screen.getByRole("button", { name: /confirm check-in \(2\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/you're checked in!/i)).toBeDefined();
+    });
+
+    const summaryAnotherBtn = screen.getByRole("button", { name: /check in another group/i });
+    expect(summaryAnotherBtn.className).toContain("min-h-11");
+    expect(summaryAnotherBtn.parentElement?.className).toContain("flex-wrap");
+  });
 });
