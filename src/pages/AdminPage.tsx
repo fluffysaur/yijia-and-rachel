@@ -6,7 +6,6 @@ import {
     AdminCheckInRoster,
     AdminHeader,
     AdminInviteMessageSettings,
-    AdminMealCounts,
     AdminPasswordSettings,
     AdminRsvpDeadlineSettings,
     AdminSummaryCards,
@@ -480,11 +479,6 @@ export function AdminPage() {
                                 ) : (
                                     <AdminSummaryCardsSkeleton />
                                 )}
-                                {summary && !adminDataRefreshing ? (
-                                    <AdminMealCounts summary={summary} />
-                                ) : (
-                                    <AdminMealCountsSkeleton />
-                                )}
                                 <InviteGroupsSection
                                     rows={rows}
                                     filter={filter}
@@ -563,26 +557,6 @@ function AdminSummaryCardsSkeleton() {
                     <div className="mt-6 h-0.5 bg-taupe/15" />
                 </article>
             ))}
-        </section>
-    );
-}
-
-function AdminMealCountsSkeleton() {
-    return (
-        <section
-            id="meals"
-            className="relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8 scroll-mt-24"
-            aria-label="Loading meal counts"
-        >
-            <div className="h-6 w-56 animate-pulse rounded-xs bg-taupe/15" />
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                {Array.from({ length: 3 }).map((_, index) => (
-                    <div key={index}>
-                        <div className="h-3 w-24 animate-pulse rounded-xs bg-taupe/15" />
-                        <div className="mt-2 h-10 w-12 animate-pulse rounded-xs bg-taupe/15" />
-                    </div>
-                ))}
-            </div>
         </section>
     );
 }

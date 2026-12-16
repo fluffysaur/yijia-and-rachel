@@ -68,3 +68,26 @@ export function eventReplyRatio(event: AdminEventSummary) {
 export function arrivedPercent(arrived: number, attending: number) {
     return attending === 0 ? null : Math.round((arrived / attending) * 100);
 }
+
+export type ResponseTally = { responded: number; total: number; coming: number; declined: number };
+
+/** Invites tally: a group has responded once it replied, and is coming unless every guest declined. */
+export function inviteResponseTally(summary: Pick<AdminSummary, "totalInviteGroups" | "repliedGroups" | "declinedGroups">): ResponseTally {
+    const { totalInviteGroups, repliedGroups, declinedGroups } = summary;
+    return {
+        responded: repliedGroups,
+        total: totalInviteGroups,
+        coming: Math.max(0, repliedGroups - declinedGroups),
+        declined: declinedGroups,
+    };
+}
+
+/** Church or dinner tally: responses are yes plus no, out of everyone invited. */
+export function eventResponseTally(event: AdminEventSummary): ResponseTally {
+    return {
+        responded: event.attending + event.declined,
+        total: event.invited,
+        coming: event.attending,
+        declined: event.declined,
+    };
+}
