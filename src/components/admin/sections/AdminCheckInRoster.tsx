@@ -16,7 +16,7 @@ function TableCell({
     displayName,
     listId,
     onSave,
-    inputClassName = "h-9 w-28",
+    inputClassName = "h-11 w-28",
 }: {
     guest: InviteGuest;
     displayName: string;
@@ -189,7 +189,7 @@ export function AdminCheckInRoster({
                                 disabled={savingEvent}
                                 aria-pressed={activeEvent === "ceremony"}
                                 onClick={() => void onEventChange("ceremony")}
-                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "ceremony"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -202,7 +202,7 @@ export function AdminCheckInRoster({
                                 disabled={savingEvent}
                                 aria-pressed={activeEvent === "dinner"}
                                 onClick={() => void onEventChange("dinner")}
-                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "dinner"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -278,7 +278,7 @@ export function AdminCheckInRoster({
                             type="button"
                             aria-pressed={statusFilter === option.value}
                             onClick={() => setStatusFilter(option.value)}
-                            className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 statusFilter === option.value
                                     ? "bg-white text-ink shadow-xs"
                                     : "text-ink/75 hover:text-ink"

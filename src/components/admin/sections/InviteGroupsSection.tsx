@@ -10,10 +10,11 @@ import {
     Minimize2,
     MoreHorizontal,
     RefreshCw,
+    SlidersHorizontal,
     Utensils,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Button } from "../../Button";
@@ -30,6 +31,7 @@ import {
 } from "../../../types/rsvp";
 import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
 import { inviteTemplatesPath } from "../adminPaths";
+import { countActiveFilters } from "../../../lib/activeFilterCount";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -181,7 +183,7 @@ function FilterSelect({
     return (
         <div className="relative">
             <select
-                className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-sm text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="min-h-11 w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-sm text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 aria-label={ariaLabel}
@@ -251,6 +253,86 @@ export function InviteGroupsSection({
     const [toolbarMenuPosition, setToolbarMenuPosition] = useState({ left: 0, top: 0, width: 180 });
     const [rowMenuPosition, setRowMenuPosition] = useState({ left: 0, top: 0, width: 176 });
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+    const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+    const moreMenuRef = useRef<HTMLDivElement | null>(null);
+    const moreMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+    const activeFilterCount = countActiveFilters({
+        rsvp: rsvpFilter,
+        checkIn: checkInFilter,
+        dietary: dietaryFilter,
+        meal: mealFilter,
+    });
+    const hasActiveFilters = activeFilterCount > 0 || filter.trim() !== "";
+
+    const clearFilters = () => {
+        setRsvpFilter("all");
+        setCheckInFilter("all");
+        setDietaryFilter("all");
+        setMealFilter("all");
+        onFilterChange("");
+    };
+
+    const closeMoreMenu = (returnFocus: boolean) => {
+        setMoreMenuOpen(false);
+        if (returnFocus) moreMenuTriggerRef.current?.focus();
+    };
+
+    const handleMoreMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+        const items = Array.from(
+            event.currentTarget.querySelectorAll<HTMLButtonElement>("[role='menuitem']:not(:disabled)"),
+        );
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            items[(index + 1) % items.length]?.focus();
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            items[(index - 1 + items.length) % items.length]?.focus();
+        } else if (event.key === "Home") {
+            event.preventDefault();
+            items[0]?.focus();
+        } else if (event.key === "End") {
+            event.preventDefault();
+            items[items.length - 1]?.focus();
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            closeMoreMenu(true);
+        } else if (event.key === "Tab") {
+            setMoreMenuOpen(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!moreMenuOpen) return;
+
+        moreMenuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']:not(:disabled)")?.focus();
+
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!moreMenuRef.current?.contains(event.target as Node)) setMoreMenuOpen(false);
+        };
+
+        document.addEventListener("mousedown", handlePointerDown);
+        return () => document.removeEventListener("mousedown", handlePointerDown);
+    }, [moreMenuOpen]);
+
+    useEffect(() => {
+        if (!filtersOpen) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setFiltersOpen(false);
+                filterButtonRef.current?.focus();
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [filtersOpen]);
 
     useEffect(() => {
         if (!isFullscreen) return;
@@ -539,7 +621,7 @@ export function InviteGroupsSection({
                 ref={(node) => {
                     rowActionTriggerRefs.current[rowKey] = node;
                 }}
-                className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream"
                 aria-label={`Actions for ${getInviteName(row)}`}
                 title="Actions"
                 type="button"
@@ -799,10 +881,10 @@ export function InviteGroupsSection({
                         Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in.
                     </p>
                 </div>
-                <div className="ml-auto flex w-full flex-wrap justify-end gap-2 md:w-auto">
+                <div className="ml-auto hidden w-full flex-wrap justify-end gap-2 md:w-auto lg:flex">
                     <Button onClick={onSyncNotion}>
                         <CloudDownload size={16} />
-                        Sync from Notion
+                        Notion Sync
                     </Button>
                     <Button
                         variant="secondary"
@@ -844,78 +926,155 @@ export function InviteGroupsSection({
                 </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-                {[
-                    { value: "master", label: "Master", icon: List },
-                    { value: "church", label: "Church", icon: Church },
-                    { value: "dinner", label: "Dinner", icon: Utensils },
-                ].map(({ value, label, icon: Icon }) => (
+            <div className="sticky top-16 z-30 -mx-2 mt-3 border-b border-taupe/15 bg-white px-2 py-3 lg:static lg:mx-0 lg:mt-5 lg:border-0 lg:p-0">
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+                    {[
+                        { value: "master", label: "Master", icon: List },
+                        { value: "church", label: "Church", icon: Church },
+                        { value: "dinner", label: "Dinner", icon: Utensils },
+                    ].map(({ value, label, icon: Icon }) => (
+                        <button
+                            key={value}
+                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                view === value
+                                    ? "border-ink bg-ink text-white shadow-xs"
+                                    : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                            }`}
+                            type="button"
+                            aria-pressed={view === value}
+                            onClick={() => setView(value as TableView)}
+                        >
+                            <Icon size={16} />
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="mt-3 flex gap-2 lg:mt-4">
+                    <input
+                        className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        value={filter}
+                        onChange={(event) => onFilterChange(event.target.value)}
+                        placeholder="Filter by name, meal, dietary, remarks"
+                        aria-label="Filter invites"
+                    />
                     <button
-                        key={value}
-                        className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                            view === value
-                                ? "border-ink bg-ink text-white shadow-xs"
-                                : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                        ref={filterButtonRef}
+                        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden ${
+                            activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
                         }`}
                         type="button"
-                        aria-pressed={view === value}
-                        onClick={() => setView(value as TableView)}
+                        aria-expanded={filtersOpen}
+                        aria-controls="invite-filters"
+                        aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
+                        onClick={() => setFiltersOpen((value) => !value)}
                     >
-                        <Icon size={16} />
-                        {label}
+                        <SlidersHorizontal size={16} />
+                        {activeFilterCount > 0 ? (
+                            <span className="text-xs font-semibold" data-testid="active-filter-count">
+                                {activeFilterCount}
+                            </span>
+                        ) : null}
                     </button>
-                ))}
-            </div>
+                    <div ref={moreMenuRef} className="relative lg:hidden">
+                        <button
+                            ref={moreMenuTriggerRef}
+                            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={moreMenuOpen}
+                            aria-label="More actions"
+                            onClick={() => setMoreMenuOpen((value) => !value)}
+                        >
+                            <MoreHorizontal size={16} />
+                        </button>
+                        {moreMenuOpen ? (
+                            <div
+                                role="menu"
+                                aria-label="More actions"
+                                className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
+                                onKeyDown={handleMoreMenuKeyDown}
+                            >
+                                {[
+                                    { label: "Notion Sync", icon: CloudDownload, onSelect: onSyncNotion, disabled: false },
+                                    { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
+                                    {
+                                        label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
+                                        icon: isFullscreen ? Minimize2 : Maximize2,
+                                        onSelect: () => setIsFullscreen((prev) => !prev),
+                                        disabled: false,
+                                    },
+                                    {
+                                        label: "Export CSV",
+                                        icon: Download,
+                                        onSelect: () => onExport(visibleMasterRows),
+                                        disabled: false,
+                                    },
+                                ].map(({ label, icon: Icon, onSelect, disabled }) => (
+                                    <button
+                                        key={label}
+                                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                                        type="button"
+                                        role="menuitem"
+                                        disabled={disabled}
+                                        onClick={() => {
+                                            closeMoreMenu(false);
+                                            onSelect();
+                                        }}
+                                    >
+                                        <Icon size={16} />
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
 
-            <div className="mt-4">
-                <input
-                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    value={filter}
-                    onChange={(event) => onFilterChange(event.target.value)}
-                    placeholder="Filter by name, meal, dietary, remarks"
-                />
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-                <FilterSelect
-                    value={rsvpFilter}
-                    onChange={(value) => setRsvpFilter(value as RsvpFilter)}
-                    ariaLabel="Filter RSVP status"
+                <div
+                    id="invite-filters"
+                    className={`mt-3 grid-cols-2 gap-3 md:grid-cols-4 lg:grid ${filtersOpen ? "grid" : "hidden"}`}
                 >
-                    <option value="all">All RSVPs</option>
-                    <option value="rsvped">RSVPed</option>
-                    <option value="pending">Pending</option>
-                </FilterSelect>
-                <FilterSelect
-                    value={checkInFilter}
-                    onChange={(value) => setCheckInFilter(value as CheckInFilter)}
-                    ariaLabel="Filter check-in status"
-                >
-                    <option value="all">All check-ins</option>
-                    <option value="checked">Checked in</option>
-                    <option value="not_checked">Not checked in</option>
-                </FilterSelect>
-                <FilterSelect
-                    value={dietaryFilter}
-                    onChange={(value) => setDietaryFilter(value as DietaryFilter)}
-                    ariaLabel="Filter dietary preference"
-                >
-                    <option value="all">All dietary</option>
-                    <option value="none">No dietary</option>
-                    <option value="present">Dietary present</option>
-                </FilterSelect>
-                <FilterSelect
-                    value={mealFilter}
-                    onChange={(value) => setMealFilter(value as MealFilter)}
-                    ariaLabel="Filter meal option"
-                >
-                    <option value="all">All meals</option>
-                    {dinnerMealOptions.map((option) => (
-                        <option key={option} value={option}>
-                            {option}
-                        </option>
-                    ))}
-                </FilterSelect>
+                    <FilterSelect
+                        value={rsvpFilter}
+                        onChange={(value) => setRsvpFilter(value as RsvpFilter)}
+                        ariaLabel="Filter RSVP status"
+                    >
+                        <option value="all">All RSVPs</option>
+                        <option value="rsvped">RSVPed</option>
+                        <option value="pending">Pending</option>
+                    </FilterSelect>
+                    <FilterSelect
+                        value={checkInFilter}
+                        onChange={(value) => setCheckInFilter(value as CheckInFilter)}
+                        ariaLabel="Filter check-in status"
+                    >
+                        <option value="all">All check-ins</option>
+                        <option value="checked">Checked in</option>
+                        <option value="not_checked">Not checked in</option>
+                    </FilterSelect>
+                    <FilterSelect
+                        value={dietaryFilter}
+                        onChange={(value) => setDietaryFilter(value as DietaryFilter)}
+                        ariaLabel="Filter dietary preference"
+                    >
+                        <option value="all">All dietary</option>
+                        <option value="none">No dietary</option>
+                        <option value="present">Dietary present</option>
+                    </FilterSelect>
+                    <FilterSelect
+                        value={mealFilter}
+                        onChange={(value) => setMealFilter(value as MealFilter)}
+                        ariaLabel="Filter meal option"
+                    >
+                        <option value="all">All meals</option>
+                        {dinnerMealOptions.map((option) => (
+                            <option key={option} value={option}>
+                                {option}
+                            </option>
+                        ))}
+                    </FilterSelect>
+                </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -972,6 +1131,13 @@ export function InviteGroupsSection({
                 ) : visibleRowCount === 0 ? (
                     <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
                         No matching records found.
+                        {hasActiveFilters ? (
+                            <div className="mt-4 not-italic">
+                                <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                    Clear filters
+                                </Button>
+                            </div>
+                        ) : null}
                     </div>
                 ) : view === "master" ? (
                     renderMasterCards()
@@ -1068,6 +1234,13 @@ export function InviteGroupsSection({
                                     colSpan={tableColSpan}
                                 >
                                     No matching records found.
+                                    {hasActiveFilters ? (
+                                        <div className="mt-4 not-italic">
+                                            <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                                Clear filters
+                                            </Button>
+                                        </div>
+                                    ) : null}
                                 </td>
                             </tr>
                         ) : null}

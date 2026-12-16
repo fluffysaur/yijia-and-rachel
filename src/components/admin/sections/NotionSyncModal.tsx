@@ -302,7 +302,7 @@ export function NotionSyncModal({
     const busy = loading || applying;
 
     return (
-        <FadeModal open={open} title="Sync from Notion" onClose={onClose} closeDisabled={applying}>
+        <FadeModal open={open} title="Notion Sync" onClose={onClose} closeDisabled={applying}>
             <div className="space-y-6">
                 {loading ? <p className="text-base text-ink/80">Reading the Notion Guest List...</p> : null}
 
