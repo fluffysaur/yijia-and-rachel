@@ -76,4 +76,22 @@ describe("Header brand link", () => {
         const monogram = brandLink.querySelector("svg[data-monogram]");
         expect(monogram).not.toBeNull();
     });
+
+    it("hides the couple's names on phones so the menu button always fits", () => {
+        renderHeader("/");
+
+        const brandLink = screen.getByRole("link", { name: "Yi Jia & Rachel" });
+        const name = brandLink.querySelector("[data-brand-name]");
+        expect(name).toHaveClass("hidden", "truncate", "sm:block");
+    });
+
+    it("keeps a short Admin label on phones on /admin", () => {
+        renderHeader("/admin");
+
+        const brandLink = screen.getByRole("link", { name: "Yi Jia & Rachel Admin" });
+        const name = brandLink.querySelector("[data-brand-name]");
+        expect(name).toHaveClass("hidden", "sm:block");
+        const mobileLabel = Array.from(brandLink.querySelectorAll("span")).find((span) => span.textContent === "Admin");
+        expect(mobileLabel).toHaveClass("sm:hidden");
+    });
 });
