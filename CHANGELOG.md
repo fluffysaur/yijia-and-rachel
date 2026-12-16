@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.6.0...v0.7.0) (2026-12-16)
+
+
+### Features
+
+* **invite:** use random 4-digit number for invite passwords ([#88](https://github.com/fluffysaur/yijia-and-rachel/issues/88)) ([40b39a1](https://github.com/fluffysaur/yijia-and-rachel/commit/40b39a149efc2f0dba9c85359ab98bddfd7f387e))
+
 ## [0.6.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
