@@ -181,7 +181,7 @@ function FilterSelect({
     return (
         <div className="relative">
             <select
-                className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-sm text-ink focus:border-ink focus:outline-none"
+                className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-sm text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 aria-label={ariaLabel}
@@ -852,12 +852,13 @@ export function InviteGroupsSection({
                 ].map(({ value, label, icon: Icon }) => (
                     <button
                         key={value}
-                        className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 ${
+                        className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                             view === value
                                 ? "border-ink bg-ink text-white shadow-xs"
                                 : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
                         }`}
                         type="button"
+                        aria-pressed={view === value}
                         onClick={() => setView(value as TableView)}
                     >
                         <Icon size={16} />
@@ -868,7 +869,7 @@ export function InviteGroupsSection({
 
             <div className="mt-4">
                 <input
-                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     value={filter}
                     onChange={(event) => onFilterChange(event.target.value)}
                     placeholder="Filter by name, meal, dietary, remarks"

@@ -42,7 +42,7 @@ export function InviteTemplateEditor({
                 <textarea
                     ref={textareaRef}
                     autoFocus={autoFocus}
-                    className="mt-2 min-h-64 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 font-mono text-sm leading-6 text-ink focus:border-ink focus:outline-none"
+                    className="mt-2 min-h-64 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 font-mono text-sm leading-6 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     disabled={disabled}
