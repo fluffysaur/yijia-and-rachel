@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { arrivedPercent, buildAdminSummary, eventReplyRatio, type SummaryRow } from "./adminSummary";
+import {
+    arrivedPercent,
+    buildAdminSummary,
+    eventReplyRatio,
+    eventResponseTally,
+    inviteResponseTally,
+    type SummaryRow,
+} from "./adminSummary";
 
 type Guest = SummaryRow["guests"][number];
 
@@ -88,5 +95,31 @@ describe("arrivedPercent", () => {
         expect(arrivedPercent(42, 60)).toBe(70);
         expect(arrivedPercent(1, 3)).toBe(33);
         expect(arrivedPercent(63, 60)).toBe(105);
+    });
+});
+
+describe("inviteResponseTally", () => {
+    it("counts replied groups as responses and subtracts declined groups for coming", () => {
+        expect(inviteResponseTally({ totalInviteGroups: 10, repliedGroups: 6, declinedGroups: 2 })).toEqual({
+            responded: 6,
+            total: 10,
+            coming: 4,
+            declined: 2,
+        });
+    });
+
+    it("never reports a negative coming count", () => {
+        expect(inviteResponseTally({ totalInviteGroups: 3, repliedGroups: 1, declinedGroups: 2 }).coming).toBe(0);
+    });
+});
+
+describe("eventResponseTally", () => {
+    it("counts attending plus declined as responses out of invited", () => {
+        expect(eventResponseTally({ invited: 12, attending: 5, declined: 3, awaiting: 4 })).toEqual({
+            responded: 8,
+            total: 12,
+            coming: 5,
+            declined: 3,
+        });
     });
 });
