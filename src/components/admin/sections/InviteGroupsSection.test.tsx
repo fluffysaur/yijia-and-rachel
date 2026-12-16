@@ -188,7 +188,7 @@ describe("InviteGroupsSection", () => {
     expect(editButtons.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /sync from notion/i }));
+    fireEvent.click(screen.getByRole("button", { name: /notion sync/i }));
     expect(handleSync).toHaveBeenCalledTimes(1);
   });
 
@@ -361,5 +361,68 @@ describe("InviteGroupsSection pagination", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
     expect(screen.getByText("Showing 1–50 of 100")).toBeDefined();
+  });
+});
+
+describe("InviteGroupsSection mobile bar", () => {
+  const baseProps = {
+    onSyncNotion: vi.fn(),
+    onRefresh: vi.fn(),
+    loading: false,
+    refreshing: false,
+    onExport: vi.fn(),
+    onToggleCheckIn: vi.fn(),
+    onInviteMessage: vi.fn(),
+    onEditRsvp: vi.fn(),
+  };
+
+  function Harness() {
+    const [filter, setFilter] = useState("");
+    return <InviteGroupsSection {...baseProps} rows={mockRows} filter={filter} onFilterChange={setFilter} />;
+  }
+
+  it("shows the number of active filters on the filter button", () => {
+    render(<Harness />);
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter RSVP status"), { target: { value: "pending" } });
+    fireEvent.change(screen.getByLabelText("Filter dietary preference"), { target: { value: "present" } });
+
+    const button = screen.getByRole("button", { name: "Filters, 2 active" });
+    expect(within(button).getByTestId("active-filter-count")).toHaveTextContent("2");
+  });
+
+  it("clears the selects and search from the empty state", () => {
+    render(<Harness />);
+    fireEvent.change(screen.getByLabelText("Filter RSVP status"), { target: { value: "pending" } });
+    fireEvent.change(screen.getByLabelText("Filter invites"), { target: { value: "nonexistent-guest-xyz" } });
+    expect(screen.getAllByText("No matching records found.").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter invites")).toHaveValue("");
+    expect(screen.getByLabelText("Filter RSVP status")).toHaveValue("all");
+    expect(screen.queryByText("No matching records found.")).toBeNull();
+  });
+
+  it("opens the more menu with Notion Sync, closes on Escape and returns focus", () => {
+    const onSyncNotion = vi.fn();
+    render(<InviteGroupsSection {...baseProps} onSyncNotion={onSyncNotion} rows={mockRows} filter="" onFilterChange={vi.fn()} />);
+
+    const trigger = screen.getByRole("button", { name: "More actions" });
+    fireEvent.click(trigger);
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(items).toEqual(["Notion Sync", "Refresh", "Fullscreen", "Export CSV"]);
+    expect(screen.getByRole("menuitem", { name: "Notion Sync" })).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Notion Sync" }));
+    expect(onSyncNotion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
