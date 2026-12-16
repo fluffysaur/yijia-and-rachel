@@ -228,7 +228,7 @@ export function CheckInPage() {
                     autoComplete="off"
                     autoCapitalize="none"
                     autoFocus
-                    className="h-11 w-full rounded-xs border border-taupe/30 bg-white px-4 font-mono text-base tracking-wider text-ink shadow-xs transition placeholder:text-taupe/50 focus:border-ink focus:outline-none"
+                    className="h-11 w-full rounded-xs border border-taupe/30 bg-white px-4 font-mono text-base tracking-wider text-ink shadow-xs transition placeholder:text-taupe/50 focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   />
                 </div>
 

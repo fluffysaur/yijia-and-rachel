@@ -6,7 +6,7 @@ import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpRespo
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
 
 const inputClass =
-    "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none";
+    "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 function createEmptyRsvp(inviteGroupId: string, responderName: string): RsvpResponse {
     const now = new Date().toISOString();
@@ -131,7 +131,7 @@ export function EditRsvpModal({
                                 </span>
                                 <span className="relative mt-2 block">
                                     <select
-                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
+                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                         value={editingRow.rsvpStatus}
                                         onChange={(event) => {
                                             setConfirmingDeleteRsvp(false);
@@ -297,7 +297,7 @@ export function EditRsvpModal({
                                                                 </span>
                                                                 <span className="relative mt-2 block">
                                                                     <select
-                                                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
+                                                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                                                         value={guest.dinnerMeal}
                                                                         onChange={(event) =>
                                                                             updateGuest(guest.id, {
@@ -352,7 +352,7 @@ export function EditRsvpModal({
                                 Internal notes
                             </span>
                             <textarea
-                                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                 value={editingRow.notes ?? ""}
                                 onChange={(event) =>
                                     setEditingRow((value) => (value ? { ...value, notes: event.target.value } : value))

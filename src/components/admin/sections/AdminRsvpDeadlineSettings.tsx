@@ -88,7 +88,7 @@ export function AdminRsvpDeadlineSettings() {
                 <label className="block">
                     <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">Deadline</span>
                     <input
-                        className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                        className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                         value={deadlineValue}
                         onChange={(event) => setDeadlineValue(event.target.value)}
                         type="datetime-local"

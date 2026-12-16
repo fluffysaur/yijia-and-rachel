@@ -46,7 +46,7 @@ function TableCell({
 
     return (
         <input
-            className={`${inputClassName} rounded-xs border border-taupe/20 bg-white px-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus:outline-none disabled:opacity-60`}
+            className={`${inputClassName} rounded-xs border border-taupe/20 bg-white px-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60`}
             value={draft}
             list={listId}
             placeholder="—"
@@ -184,8 +184,9 @@ export function AdminCheckInRoster({
                             <button
                                 type="button"
                                 disabled={savingEvent}
+                                aria-pressed={activeEvent === "ceremony"}
                                 onClick={() => void onEventChange("ceremony")}
-                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition ${
+                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "ceremony"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -196,8 +197,9 @@ export function AdminCheckInRoster({
                             <button
                                 type="button"
                                 disabled={savingEvent}
+                                aria-pressed={activeEvent === "dinner"}
                                 onClick={() => void onEventChange("dinner")}
-                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition ${
+                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "dinner"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -246,7 +248,7 @@ export function AdminCheckInRoster({
 
             <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                 <input
-                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder={activeEvent === "dinner" ? "Search guest, invite or table..." : "Search guest or invite name..."}
@@ -262,8 +264,9 @@ export function AdminCheckInRoster({
                         <button
                             key={option.value}
                             type="button"
+                            aria-pressed={statusFilter === option.value}
                             onClick={() => setStatusFilter(option.value)}
-                            className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition ${
+                            className={`inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 statusFilter === option.value
                                     ? "bg-white text-ink shadow-xs"
                                     : "text-ink/75 hover:text-ink"

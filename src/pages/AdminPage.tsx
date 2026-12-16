@@ -399,8 +399,9 @@ export function AdminPage() {
                                         <button
                                             type="button"
                                             disabled={savingActiveEvent}
+                                            aria-pressed={activeCheckInEvent === "ceremony"}
                                             onClick={() => void handleActiveEventChange("ceremony")}
-                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition ${
+                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                                 activeCheckInEvent === "ceremony"
                                                     ? "bg-white text-ink shadow-xs"
                                                     : "text-ink/75 hover:text-ink"
@@ -411,8 +412,9 @@ export function AdminPage() {
                                         <button
                                             type="button"
                                             disabled={savingActiveEvent}
+                                            aria-pressed={activeCheckInEvent === "dinner"}
                                             onClick={() => void handleActiveEventChange("dinner")}
-                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition ${
+                                            className={`inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                                 activeCheckInEvent === "dinner"
                                                     ? "bg-white text-ink shadow-xs"
                                                     : "text-ink/75 hover:text-ink"
