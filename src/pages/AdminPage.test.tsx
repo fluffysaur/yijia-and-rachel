@@ -237,3 +237,34 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         });
     });
 });
+
+describe("AdminPage active event toggle", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("exposes the selected event through aria-pressed", async () => {
+        setupAdminLoad();
+        vi.spyOn(repository, "setActiveCheckInEvent").mockResolvedValue("dinner");
+
+        render(
+            <MemoryRouter initialEntries={["/admin?tab=check-in"]}>
+                <AuthProvider>
+                    <RsvpModalProvider>
+                        <AdminPage />
+                    </RsvpModalProvider>
+                </AuthProvider>
+            </MemoryRouter>,
+        );
+
+        const church = await screen.findByRole("button", { name: "Church" });
+        const dinner = screen.getByRole("button", { name: "Dinner" });
+        await waitFor(() => expect(church).toHaveAttribute("aria-pressed", "true"));
+        expect(dinner).toHaveAttribute("aria-pressed", "false");
+
+        fireEvent.click(dinner);
+
+        await waitFor(() => expect(dinner).toHaveAttribute("aria-pressed", "true"));
+        expect(church).toHaveAttribute("aria-pressed", "false");
+    });
+});

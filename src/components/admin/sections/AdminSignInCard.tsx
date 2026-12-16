@@ -28,7 +28,7 @@ export function AdminSignInCard({
                     </p>
                 ) : (
                     <input
-                        className="rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                        className="rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                         value={email}
                         onChange={(event) => onEmailChange(event.target.value)}
                         placeholder="Admin email"
@@ -36,7 +36,7 @@ export function AdminSignInCard({
                     />
                 )}
                 <input
-                    className="rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                    className="rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     value={password}
                     onChange={(event) => onPasswordChange(event.target.value)}
                     placeholder="Password"

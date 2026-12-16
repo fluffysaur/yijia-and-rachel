@@ -8,10 +8,10 @@ import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpRespo
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
 
 const inputClass =
-    "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none";
+    "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const labelClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe";
 const selectClass =
-    "w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none";
+    "w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const headingClass = "font-display text-2xl text-ink focus:outline-none";
 const phoneQuery = "(width < 48rem)";
 
@@ -185,7 +185,7 @@ function NotesField({
         <label className="mt-4 block">
             <span className={labelClass}>Internal notes</span>
             <textarea
-                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 value={editingRow.notes ?? ""}
                 onChange={(event) =>
                     setEditingRow((value) => (value ? { ...value, notes: event.target.value } : value))
