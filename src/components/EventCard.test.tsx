@@ -43,7 +43,7 @@ describe("EventCard calendar menu", () => {
 
         const link = screen.getByRole("link", { name: /Apple, Outlook & others/ });
         expect(link.getAttribute("href")).toMatch(/^data:text\/calendar/);
-        expect(link).toHaveAttribute("download", `${event.id}.ics`);
+        expect(link).toHaveAttribute("download", `yijia-rachel-${event.id}.ics`);
     });
 
     it("closes on Escape and returns focus to the button", () => {
