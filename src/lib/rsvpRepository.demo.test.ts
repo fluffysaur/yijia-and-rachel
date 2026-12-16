@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
-import { formatInviteNameSlug, invitePasswordWords, normalizeInvitePassword } from "./invitePassword";
+import { formatInviteNameSlug, normalizeInvitePassword } from "./invitePassword";
 import {
   createDemoSessionForPassword,
   getAdminSummary,
@@ -243,7 +243,7 @@ describe("demo RSVP repository", () => {
     });
   });
 
-  it("regenerates every invite password to <name>-<word> and keeps same-name invites distinct", async () => {
+  it("regenerates every invite password to <name>-<number> and keeps same-name invites distinct", async () => {
     await seedDemoInvite({
       groupName: "Marcus Lee",
       invitePassword: "legacy-pass-1",
@@ -260,9 +260,7 @@ describe("demo RSVP repository", () => {
       const mainGuest = row.guests.find((guest) => !guest.isPlusOne)?.name || row.groupName;
       const slug = formatInviteNameSlug(mainGuest);
       const pw = row.invitePassword ?? "";
-      expect(pw.startsWith(`${slug}-`)).toBe(true);
-      const word = pw.slice(slug.length + 1);
-      expect((invitePasswordWords as readonly string[]).includes(word)).toBe(true);
+      expect(pw).toMatch(new RegExp(`^${slug}-\\d{4}$`));
     }
     const marcusPasswords = after
       .filter((row) => row.groupName === "Marcus Lee")

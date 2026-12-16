@@ -1,23 +1,6 @@
 // Keep in sync with api/admin/_lib/invitePassword.js (the server generates the same shape).
-// 128 short, common, easy-to-spell words appended to the main guest's name.
-export const invitePasswordWords = [
-    "rose", "gold", "sage", "ivory", "dove", "pearl", "bloom", "vow",
-    "joy", "lace", "ring", "toast", "amber", "apple", "arch", "bay",
-    "bell", "berry", "birch", "brook", "cake", "calm", "candle", "cape",
-    "cedar", "cherry", "clay", "clover", "coral", "cotton", "cove", "crane",
-    "cream", "daisy", "dawn", "dew", "dune", "elm", "ember", "fawn",
-    "fern", "field", "fig", "finch", "flame", "flora", "foam", "frost",
-    "garden", "glen", "glow", "grace", "grove", "hazel", "heart", "hill",
-    "honey", "hope", "iris", "jade", "kite", "lake", "leaf", "lemon",
-    "light", "lily", "lime", "linen", "lotus", "maple", "marble", "mint",
-    "mist", "moon", "moss", "nest", "noon", "oak", "ocean", "olive",
-    "palm", "park", "path", "peach", "petal", "pine", "plum", "pond",
-    "poppy", "rain", "raven", "reed", "river", "robin", "ruby", "sail",
-    "sand", "satin", "shell", "silk", "sky", "snow", "spring", "star",
-    "stone", "summer", "sun", "swan", "tide", "tulip", "velvet", "violet",
-    "wave", "willow", "wind", "cloud", "forest", "acorn", "basil", "comet",
-    "gem", "lark", "mango", "opal", "pebble", "spruce", "sugar", "twig",
-] as const;
+const NUMBER_MIN = 1000;
+const NUMBER_RANGE = 9000;
 
 function randomInt(max: number) {
     // Rejection sampling keeps every value equally likely.
@@ -53,8 +36,8 @@ export function formatInviteNameSlug(guestName = ""): string {
 
 export function createInvitePassword(guestName = ""): string {
     const slug = formatInviteNameSlug(guestName);
-    const word = invitePasswordWords[randomInt(invitePasswordWords.length)];
-    return `${slug}-${word}`;
+    const num = NUMBER_MIN + randomInt(NUMBER_RANGE);
+    return `${slug}-${num}`;
 }
 
 /** Generate one password for `guestName` that does not collide with `takenNormalized` (mutates the set). */
@@ -84,10 +67,10 @@ export function createUniquePasswordForName(
     }
 
     const slug = formatInviteNameSlug(guestName);
-    const start = randomInt(invitePasswordWords.length);
-    for (let offset = 0; offset < invitePasswordWords.length; offset += 1) {
-        const word = invitePasswordWords[(start + offset) % invitePasswordWords.length];
-        const candidate = `${slug}-${word}`;
+    const start = randomInt(NUMBER_RANGE);
+    for (let offset = 0; offset < NUMBER_RANGE; offset += 1) {
+        const num = NUMBER_MIN + ((start + offset) % NUMBER_RANGE);
+        const candidate = `${slug}-${num}`;
         const normalized = normalizeInvitePassword(candidate);
         if (!takenNormalized.has(normalized)) {
             takenNormalized.add(normalized);
@@ -96,8 +79,8 @@ export function createUniquePasswordForName(
     }
 
     for (let suffix = 2; ; suffix += 1) {
-        const word = invitePasswordWords[randomInt(invitePasswordWords.length)];
-        const candidate = `${slug}-${word}-${suffix}`;
+        const num = NUMBER_MIN + randomInt(NUMBER_RANGE);
+        const candidate = `${slug}-${num}-${suffix}`;
         const normalized = normalizeInvitePassword(candidate);
         if (!takenNormalized.has(normalized)) {
             takenNormalized.add(normalized);
