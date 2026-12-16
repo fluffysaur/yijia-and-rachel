@@ -27,6 +27,19 @@ export function AdminRsvpDeadlineSettings() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [hasSavedDeadline, setHasSavedDeadline] = useState(false);
+    const [loadAttempt, setLoadAttempt] = useState(0);
+
+    const locked = loading || Boolean(loadError);
+    const removingDeadline = hasSavedDeadline && !deadlineValue;
+
+    const retryLoad = () => {
+        setLoading(true);
+        setLoadError(null);
+        setMessage(null);
+        setLoadAttempt((attempt) => attempt + 1);
+    };
 
     const saveDeadline = async () => {
         setSaving(true);
@@ -34,7 +47,8 @@ export function AdminRsvpDeadlineSettings() {
         try {
             const settings = await updateRsvpSettings({ rsvpDeadline: localInputValueToIso(deadlineValue) });
             setDeadlineValue(isoToLocalInputValue(settings.rsvpDeadline));
-            setMessage(settings.rsvpDeadline ? "RSVP deadline saved." : "RSVP deadline cleared.");
+            setHasSavedDeadline(Boolean(settings.rsvpDeadline));
+            setMessage(settings.rsvpDeadline ? "RSVP deadline saved." : "RSVP deadline removed.");
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to save RSVP deadline.");
         } finally {
@@ -49,10 +63,11 @@ export function AdminRsvpDeadlineSettings() {
             .then((settings) => {
                 if (!active) return;
                 setDeadlineValue(isoToLocalInputValue(settings.rsvpDeadline));
+                setHasSavedDeadline(Boolean(settings.rsvpDeadline));
             })
             .catch((error) => {
                 if (!active) return;
-                setMessage(error instanceof Error ? error.message : "Unable to load RSVP deadline.");
+                setLoadError(error instanceof Error ? error.message : "Unable to load RSVP deadline.");
             })
             .finally(() => {
                 if (active) {
@@ -63,7 +78,7 @@ export function AdminRsvpDeadlineSettings() {
         return () => {
             active = false;
         };
-    }, []);
+    }, [loadAttempt]);
 
     return (
         <section
@@ -84,6 +99,27 @@ export function AdminRsvpDeadlineSettings() {
                 />
             </div>
 
+            {loadError ? (
+                <div
+                    role="alert"
+                    className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4"
+                >
+                    <p className="text-base font-medium text-rose-text">Couldn&apos;t load the RSVP deadline.</p>
+                    <p className="mt-1 text-sm text-ink/80">{loadError}</p>
+                    <p className="mt-1 text-sm text-ink/80">
+                        Saving is off until it loads, so the live deadline is not cleared by mistake.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className="mt-3"
+                        onClick={retryLoad}
+                    >
+                        Try again
+                    </Button>
+                </div>
+            ) : null}
+
             <div className="mt-5 grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                 <label className="block">
                     <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">Deadline</span>
@@ -92,14 +128,14 @@ export function AdminRsvpDeadlineSettings() {
                         value={deadlineValue}
                         onChange={(event) => setDeadlineValue(event.target.value)}
                         type="datetime-local"
-                        disabled={loading}
+                        disabled={locked}
                     />
                 </label>
                 <Button
                     type="button"
                     variant="secondary"
                     onClick={() => setDeadlineValue("")}
-                    disabled={loading || saving || !deadlineValue}
+                    disabled={locked || saving || !deadlineValue}
                 >
                     <X size={16} />
                     Clear
@@ -110,11 +146,16 @@ export function AdminRsvpDeadlineSettings() {
                 <Button
                     type="button"
                     onClick={() => void saveDeadline()}
-                    disabled={loading || saving}
+                    disabled={locked || saving}
                 >
                     <Save size={16} />
-                    {saving ? "Saving..." : "Save deadline"}
+                    {saving ? "Saving..." : removingDeadline ? "Remove deadline" : "Save deadline"}
                 </Button>
+                {removingDeadline && !saving ? (
+                    <p className="text-base text-ink/80">
+                        Save to remove the deadline. Guests will be able to RSVP with no cut-off.
+                    </p>
+                ) : null}
                 {message ? <p className="text-base text-ink/80">{message}</p> : null}
             </div>
         </section>
