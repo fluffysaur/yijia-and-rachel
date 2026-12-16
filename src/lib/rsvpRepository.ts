@@ -22,7 +22,6 @@ import { normalizeDinnerMealOption } from "./rsvpValidation";
 import {
   createUniquePasswordForName,
   formatInviteNameSlug,
-  invitePasswordWords,
   normalizeInvitePassword,
 } from "./invitePassword";
 import type { NotionConflictSide, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
@@ -37,19 +36,18 @@ function mainGuestName(invite: Pick<InviteGroup, "groupName" | "guests">) {
   return invite.guests.find((guest) => !guest.isPlusOne)?.name || invite.groupName;
 }
 
-function deterministicWordIndex(seed: string) {
+function deterministicNumber(seed: string) {
   let hash = 0;
   for (let index = 0; index < seed.length; index += 1) {
     hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   }
-  return hash % invitePasswordWords.length;
+  return 1000 + (hash % 9000);
 }
 
 function demoInvitePassword(invite: InviteGroup) {
   if (invite.invitePassword?.trim()) return invite.invitePassword.trim();
   const slug = formatInviteNameSlug(mainGuestName(invite));
-  const word = invitePasswordWords[deterministicWordIndex(invite.id || slug)];
-  return `${slug}-${word}`;
+  return `${slug}-${deterministicNumber(invite.id || slug)}`;
 }
 
 function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest {

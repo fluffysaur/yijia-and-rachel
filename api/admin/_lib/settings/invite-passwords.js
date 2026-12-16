@@ -1,4 +1,4 @@
-// POST rotates every invite password to a fresh guest-name + word password. Notion never stores
+// POST rotates every invite password to a fresh guest-name + number password. Notion never stores
 // passwords, so nothing needs re-syncing; guests simply get the new password in their invite.
 import { createInvitePassword, createUniquePasswordForName } from "../invitePassword.js";
 import { forEachConcurrent, selectAll } from "../paged.js";

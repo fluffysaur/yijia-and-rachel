@@ -2,7 +2,7 @@
 // existing guests (unique violation) and the admin list showed groups with no guests.
 import { describe, expect, it } from "vitest";
 import { applyDiff, loadExisting } from "../notion-sync.js";
-import { invitePasswordWords, normalizeInvitePassword } from "./invitePassword.js";
+import { normalizeInvitePassword } from "./invitePassword.js";
 import { buildPlannedGroups, diffNotionSync } from "./notionSync.js";
 import { cappedSupabase } from "./testing/cappedSupabase.js";
 
@@ -47,8 +47,7 @@ describe("Notion sync with more than 1,000 guest rows", () => {
 
     const passwords = supabase.tables.invite_groups.map((group) => group.invite_password);
     expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(passwords.length);
-    expect(passwords[0]).toMatch(/^guest-0-[a-z]+$/);
-    expect(invitePasswordWords).toContain(passwords[0].split("-").at(-1));
+    expect(passwords[0]).toMatch(/^guest-0-\d{4}$/);
 
     const inserts = supabase.requests.filter((request) => request.op === "insert");
     expect(inserts.length).toBeLessThanOrEqual(10);
@@ -81,7 +80,7 @@ describe("Notion sync with more than 1,000 guest rows", () => {
     expect(new Set(supabase.tables.invite_guests.map((guest) => guest.notion_page_id)).size).toBe(totalGuests);
   });
 
-  it("gives same-name Notion guests distinct words and keeps existing passwords when names change", async () => {
+  it("gives same-name Notion guests distinct numbers and keeps existing passwords when names change", async () => {
     const supabase = cappedSupabase({
       invite_groups: [
         {
@@ -124,8 +123,8 @@ describe("Notion sync with more than 1,000 guest rows", () => {
       .filter((g) => g.group_name === "Marcus Lee")
       .map((g) => g.invite_password);
     expect(marcusPasswords).toHaveLength(2);
-    expect(marcusPasswords[0]).toMatch(/^marcus-lee-[a-z]+$/);
-    expect(marcusPasswords[1]).toMatch(/^marcus-lee-[a-z]+$/);
+    expect(marcusPasswords[0]).toMatch(/^marcus-lee-\d{4}$/);
+    expect(marcusPasswords[1]).toMatch(/^marcus-lee-\d{4}$/);
     expect(marcusPasswords[0]).not.toBe(marcusPasswords[1]);
   });
 });
