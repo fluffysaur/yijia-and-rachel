@@ -76,6 +76,7 @@ export function AdminPage() {
     const [rows, setRows] = useState<AdminInviteRow[]>([]);
     const [filter, setFilter] = useState("");
     const [message, setMessage] = useState<string | null>(null);
+    const [checkInError, setCheckInError] = useState<string | null>(null);
     const [adminDataLoading, setAdminDataLoading] = useState(true);
     const [adminDataRefreshing, setAdminDataRefreshing] = useState(false);
     const [editingRow, setEditingRow] = useState<AdminRsvpEditState | null>(null);
@@ -212,6 +213,7 @@ export function AdminPage() {
             : [...currentIds, guestId];
 
         const nextSet = new Set(nextIds);
+        setCheckInError(null);
 
         // Optimistic update
         setRows((currentRows) =>
@@ -232,7 +234,7 @@ export function AdminPage() {
         try {
             await setAdminCheckIn(row.id, eventType, nextIds);
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to update check-in.");
+            setCheckInError(error instanceof Error ? error.message : "Unable to update check-in.");
             await loadAdminData();
         }
     };
@@ -525,6 +527,7 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onTableChange={changeGuestTable}
+                                    checkInError={checkInError}
                                 />
                                 <AdminCheckInQrCard activeEvent={activeCheckInEvent} />
                             </div>

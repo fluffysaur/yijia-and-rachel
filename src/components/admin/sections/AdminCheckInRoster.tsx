@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../Button";
 import { getGuestDisplayName, getInviteName, type CheckInEventType, type InviteGuest } from "../../../types/rsvp";
 import type { AdminInviteRow } from "../types";
+import { AdminInlineStatus } from "../AdminInlineStatus";
 import { Pagination } from "../Pagination";
 import { usePagination } from "../../../lib/usePagination";
 
@@ -75,6 +76,7 @@ export function AdminCheckInRoster({
     onRefresh,
     onToggleCheckIn,
     onTableChange,
+    checkInError,
 }: {
     rows: AdminInviteRow[];
     activeEvent: CheckInEventType;
@@ -84,6 +86,7 @@ export function AdminCheckInRoster({
     onRefresh: () => void;
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onTableChange?: (guestId: string, tableName: string | null) => Promise<void>;
+    checkInError?: string | null;
 }) {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<CheckInStatusFilter>("all");
@@ -245,6 +248,15 @@ export function AdminCheckInRoster({
                     </button>
                 </div>
             </div>
+
+            {checkInError ? (
+                <AdminInlineStatus
+                    variant="error"
+                    className="mt-5"
+                >
+                    {checkInError}
+                </AdminInlineStatus>
+            ) : null}
 
             <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                 <input

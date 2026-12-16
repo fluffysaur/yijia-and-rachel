@@ -53,4 +53,20 @@ describe("AdminRsvpDeadlineSettings", () => {
         expect(await screen.findByText("RSVP deadline removed.")).toBeVisible();
         expect(updateSettings).toHaveBeenCalledWith({ rsvpDeadline: null });
     });
+
+    it("announces a failed save as an alert and a successful save as a status", async () => {
+        getSettings.mockResolvedValue({ rsvpDeadline: liveDeadline });
+        updateSettings.mockRejectedValueOnce(new Error("Unable to save RSVP deadline.")).mockResolvedValue({
+            rsvpDeadline: liveDeadline,
+        });
+        render(<AdminRsvpDeadlineSettings />);
+
+        await waitFor(() => expect(screen.getByLabelText("Deadline")).toBeEnabled());
+        fireEvent.click(screen.getByRole("button", { name: "Save deadline" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Unable to save RSVP deadline.");
+
+        fireEvent.click(screen.getByRole("button", { name: "Save deadline" }));
+        expect(await screen.findByRole("status")).toHaveTextContent("RSVP deadline saved.");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
 });

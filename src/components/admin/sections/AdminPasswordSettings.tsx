@@ -1,22 +1,29 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../Button";
+import { AdminInlineStatus } from "../AdminInlineStatus";
 import { regenerateInvitePasswords } from "../../../lib/rsvpRepository";
 
 export function AdminPasswordSettings({ onRegenerated }: { onRegenerated?: () => void }) {
     const [confirming, setConfirming] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState<string | null>(null);
+    const [message, setMessage] = useState<{ variant: "success" | "error"; text: string } | null>(null);
 
     const regenerate = async () => {
         setSaving(true);
         setMessage(null);
         try {
             const { updated } = await regenerateInvitePasswords();
-            setMessage(`Regenerated ${updated} invite password${updated === 1 ? "" : "s"}.`);
+            setMessage({
+                variant: "success",
+                text: `Regenerated ${updated} invite password${updated === 1 ? "" : "s"}.`,
+            });
             onRegenerated?.();
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to regenerate invite passwords.");
+            setMessage({
+                variant: "error",
+                text: error instanceof Error ? error.message : "Unable to regenerate invite passwords.",
+            });
         } finally {
             setSaving(false);
             setConfirming(false);
@@ -67,7 +74,7 @@ export function AdminPasswordSettings({ onRegenerated }: { onRegenerated?: () =>
                         Regenerate all passwords
                     </Button>
                 )}
-                {message ? <p className="text-base text-ink/80">{message}</p> : null}
+                {message ? <AdminInlineStatus variant={message.variant}>{message.text}</AdminInlineStatus> : null}
             </div>
         </section>
     );
