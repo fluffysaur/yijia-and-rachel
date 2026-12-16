@@ -10,7 +10,11 @@ const rows: AdminInviteRow[] = demoInviteGroups.map((group) => ({
     rsvp: demoResponses.find((response) => response.inviteGroupId === group.id) ?? null,
 }));
 
-function renderRoster(activeEvent: CheckInEventType, onTableChange?: (guestId: string, table: string | null) => Promise<void>) {
+function renderRoster(
+    activeEvent: CheckInEventType,
+    onTableChange?: (guestId: string, table: string | null) => Promise<void>,
+    checkInError?: string | null,
+) {
     return render(
         <AdminCheckInRoster
             rows={rows}
@@ -19,6 +23,7 @@ function renderRoster(activeEvent: CheckInEventType, onTableChange?: (guestId: s
             onRefresh={() => {}}
             onToggleCheckIn={() => {}}
             onTableChange={onTableChange}
+            checkInError={checkInError}
         />,
     );
 }
@@ -204,5 +209,17 @@ describe("AdminCheckInRoster pagination", () => {
         renderRoster("ceremony");
         expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
         expect(screen.getByText(/^Showing 1–\d+ of \d+$/)).toBeInTheDocument();
+    });
+});
+
+describe("AdminCheckInRoster check-in error", () => {
+    it("shows a failed check-in as an alert inside the roster", () => {
+        renderRoster("ceremony", undefined, "Unable to update check-in.");
+        expect(screen.getByRole("alert")).toHaveTextContent("Unable to update check-in.");
+    });
+
+    it("renders no alert when there is no error", () => {
+        renderRoster("ceremony");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 });

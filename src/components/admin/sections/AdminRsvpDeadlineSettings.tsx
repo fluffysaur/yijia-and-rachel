@@ -1,6 +1,7 @@
 import { CalendarClock, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../Button";
+import { AdminInlineStatus } from "../AdminInlineStatus";
 import { getRsvpSettings, updateRsvpSettings } from "../../../lib/rsvpRepository";
 
 function isoToLocalInputValue(value: string | null) {
@@ -26,7 +27,7 @@ export function AdminRsvpDeadlineSettings() {
     const [deadlineValue, setDeadlineValue] = useState("");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState<string | null>(null);
+    const [message, setMessage] = useState<{ variant: "success" | "error"; text: string } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [hasSavedDeadline, setHasSavedDeadline] = useState(false);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -48,9 +49,15 @@ export function AdminRsvpDeadlineSettings() {
             const settings = await updateRsvpSettings({ rsvpDeadline: localInputValueToIso(deadlineValue) });
             setDeadlineValue(isoToLocalInputValue(settings.rsvpDeadline));
             setHasSavedDeadline(Boolean(settings.rsvpDeadline));
-            setMessage(settings.rsvpDeadline ? "RSVP deadline saved." : "RSVP deadline removed.");
+            setMessage({
+                variant: "success",
+                text: settings.rsvpDeadline ? "RSVP deadline saved." : "RSVP deadline removed.",
+            });
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to save RSVP deadline.");
+            setMessage({
+                variant: "error",
+                text: error instanceof Error ? error.message : "Unable to save RSVP deadline.",
+            });
         } finally {
             setSaving(false);
         }
@@ -156,7 +163,7 @@ export function AdminRsvpDeadlineSettings() {
                         Save to remove the deadline. Guests will be able to RSVP with no cut-off.
                     </p>
                 ) : null}
-                {message ? <p className="text-base text-ink/80">{message}</p> : null}
+                {message ? <AdminInlineStatus variant={message.variant}>{message.text}</AdminInlineStatus> : null}
             </div>
         </section>
     );
