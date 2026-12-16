@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, AnchorHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, AnchorHTMLAttributes, ReactNode, Ref } from "react";
 import { Link } from "react-router";
 import { clsx } from "clsx";
 
@@ -13,6 +13,7 @@ const variants = {
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: keyof typeof variants;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

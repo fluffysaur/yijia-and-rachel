@@ -67,6 +67,25 @@ test.describe("Dinner details visibility", () => {
         await expect(page.getByText("Demo Banquet Hall")).toBeVisible();
     });
 
+    test("an event card's Add to calendar menu opens, lists both options and closes on Escape", async ({
+        page,
+    }) => {
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
+        await page.getByRole("button", { name: "Enter" }).click();
+
+        const trigger = page.getByRole("button", { name: /add to calendar/i }).first();
+        await trigger.scrollIntoViewIfNeeded();
+        await trigger.click();
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+        await expect(page.getByRole("link", { name: "Google Calendar" }).first()).toBeVisible();
+        await expect(page.getByRole("link", { name: /Apple, Outlook/ }).first()).toBeVisible();
+
+        await page.keyboard.press("Escape");
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+        await expect(trigger).toBeFocused();
+    });
+
     test("lunch-only guests see no dinner card or dinner copy", async ({ page }) => {
         await page.goto("/");
         await page.getByPlaceholder("Password").fill("Marcus Lee River");
