@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditRsvpModal } from "./EditRsvpModal";
 import type { AdminRsvpEditState } from "../types";
 
@@ -254,5 +254,130 @@ describe("EditRsvpModal", () => {
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
         expect(screen.getByLabelText("Invite password")).not.toBeDisabled();
         expect(screen.getByRole("alert")).toHaveTextContent(/invite changes were saved/i);
+    });
+});
+
+function makeTwoGuestState(): AdminRsvpEditState {
+    const base = makeEditState({ withRsvp: true });
+    const first = base.editGuests[0];
+
+    return {
+        ...base,
+        editGuests: [
+            { ...first, dietaryPreference: "No shellfish" },
+            { ...first, id: "guest-2", fullName: "Demo Partner", church: false, churchAttending: false },
+        ],
+    };
+}
+
+function mockPhone(matches: boolean) {
+    vi.stubGlobal(
+        "matchMedia",
+        vi.fn().mockImplementation((query: string) => ({
+            matches,
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        })),
+    );
+}
+
+describe("EditRsvpModal attending toggles", () => {
+    it("shows 44px toggle tiles instead of checkboxes and flips attendance", () => {
+        render(<Harness initialState={makeEditState({ withRsvp: true })} />);
+
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        const church = screen.getByRole("button", { name: "Church" });
+        expect(church).toHaveAttribute("aria-pressed", "true");
+        expect(church.className).toContain("min-h-11");
+
+        fireEvent.click(church);
+        expect(screen.getByRole("button", { name: "Church" })).toHaveAttribute("aria-pressed", "false");
+    });
+});
+
+describe("EditRsvpModal on phones", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("opens on a review summary with one row per guest", () => {
+        mockPhone(true);
+        render(<Harness initialState={makeTwoGuestState()} />);
+
+        expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Edit invite/ })).toBeInTheDocument();
+        const rows = within(screen.getByRole("list", { name: "Guests" })).getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent("Church ✓ · Dinner ✓ · Standard (Chinese Banquet) · No shellfish");
+        expect(rows[1]).toHaveTextContent("Dinner ✓");
+        expect(screen.queryByLabelText("Invite password")).toBeNull();
+    });
+
+    it("goes summary -> edit guest -> Done -> Save, keeping edits and moving focus", () => {
+        mockPhone(true);
+        const onSave = vi.fn();
+        render(<Harness initialState={makeTwoGuestState()} onSave={onSave} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit Demo Partner" }));
+        const heading = screen.getByRole("heading", { name: "Guest 2 of 2" });
+        expect(heading).toHaveFocus();
+        expect(screen.getByRole("button", { name: /Demo Guest/ })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+        expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Edit Demo Partner" })).toHaveFocus();
+        const rows = within(screen.getByRole("list", { name: "Guests" })).getAllByRole("listitem");
+        expect(rows[1]).toHaveTextContent("Dinner ✗");
+
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    it("steps between guests by name without losing edits", () => {
+        mockPhone(true);
+        render(<Harness initialState={makeTwoGuestState()} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit Demo Guest" }));
+        expect(screen.getByRole("heading", { name: "Guest 1 of 2" })).toHaveFocus();
+        fireEvent.change(screen.getByLabelText("Admin remarks"), { target: { value: "Table 4" } });
+
+        fireEvent.click(screen.getByRole("button", { name: /Demo Partner/ }));
+        expect(screen.getByRole("heading", { name: "Guest 2 of 2" })).toHaveFocus();
+        fireEvent.click(screen.getByRole("button", { name: /Demo Guest/ }));
+        expect(screen.getByLabelText("Admin remarks")).toHaveValue("Table 4");
+    });
+
+    it("edits the invite fields from the summary and returns focus to its Edit button", () => {
+        mockPhone(true);
+        render(<Harness initialState={makeTwoGuestState()} />);
+
+        fireEvent.click(screen.getByRole("button", { name: /Edit invite/ }));
+        expect(screen.getByRole("heading", { name: "Invite details" })).toHaveFocus();
+        expect(screen.getByLabelText("Invite password")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+        expect(screen.getByRole("button", { name: /Edit invite/ })).toHaveFocus();
+    });
+
+    it("shows a save error and the delete confirmation on the summary", () => {
+        mockPhone(true);
+        const state: AdminRsvpEditState = { ...makeTwoGuestState(), rsvpStatus: "pending" };
+        const { rerender } = render(<Harness initialState={state} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
+        expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name: "Edit Demo Guest" }));
+        rerender(<Harness initialState={state} saveError="Invite password is required." />);
+
+        expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
+        expect(screen.getByRole("alert")).toHaveTextContent("Invite password is required.");
+        expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
     });
 });

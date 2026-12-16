@@ -1,5 +1,7 @@
-import { ChevronDown } from "lucide-react";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { clsx } from "clsx";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
@@ -7,6 +9,13 @@ import type { AdminRsvpEditState, EditableGuestRow } from "../types";
 
 const inputClass =
     "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none";
+const labelClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe";
+const selectClass =
+    "w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none";
+const headingClass = "font-display text-2xl text-ink focus:outline-none";
+const phoneQuery = "(width < 48rem)";
+
+type Screen = { kind: "summary" } | { kind: "invite" } | { kind: "guest"; index: number };
 
 function createEmptyRsvp(inviteGroupId: string, responderName: string): RsvpResponse {
     const now = new Date().toISOString();
@@ -20,6 +29,294 @@ function createEmptyRsvp(inviteGroupId: string, responderName: string): RsvpResp
         submittedAt: now,
         updatedAt: now,
     };
+}
+
+function guestLabel(guest: EditableGuestRow): string {
+    return guest.customName.trim() ? `${guest.customName.trim()} (${guest.fullName})` : guest.fullName;
+}
+
+function guestSummaryLine(guest: EditableGuestRow, submitted: boolean): string {
+    if (!submitted) {
+        return "Awaiting RSVP";
+    }
+
+    const parts: string[] = [];
+    if (guest.church) parts.push(`Church ${guest.churchAttending ? "✓" : "✗"}`);
+    if (guest.dinner) parts.push(`Dinner ${guest.dinnerAttending ? "✓" : "✗"}`);
+    if (guest.dinner && guest.dinnerAttending) parts.push(guest.dinnerMeal);
+    if (guest.dietaryPreference.trim()) parts.push(guest.dietaryPreference.trim());
+
+    return parts.length > 0 ? parts.join(" · ") : "Not invited to any event";
+}
+
+function SelectChevron() {
+    return (
+        <ChevronDown
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
+            size={16}
+            aria-hidden="true"
+        />
+    );
+}
+
+function AttendToggle({
+    label,
+    pressed,
+    onToggle,
+}: {
+    label: string;
+    pressed: boolean;
+    onToggle: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            aria-pressed={pressed}
+            aria-label={label}
+            onClick={onToggle}
+            className={clsx(
+                "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 py-2 text-sm font-medium text-ink transition disabled:cursor-not-allowed disabled:opacity-50",
+                pressed
+                    ? "border-sage bg-sage/15"
+                    : "border-taupe/20 bg-white text-ink/70 hover:border-ink hover:bg-cream/60",
+            )}
+        >
+            <span aria-hidden="true" className="inline-flex size-4 items-center justify-center">
+                {pressed ? <Check size={16} /> : null}
+            </span>
+            <span aria-hidden="true">{label}</span>
+            <span aria-hidden="true" className="text-xs font-normal text-ink/70">
+                {pressed ? "Yes" : "No"}
+            </span>
+        </button>
+    );
+}
+
+function InviteFields({
+    editingRow,
+    setEditingRow,
+    onStatusChange,
+    updateRsvp,
+}: {
+    editingRow: AdminRsvpEditState;
+    setEditingRow: Dispatch<SetStateAction<AdminRsvpEditState | null>>;
+    onStatusChange: () => void;
+    updateRsvp: (changes: Partial<RsvpResponse>) => void;
+}) {
+    return (
+        <>
+            <div className="grid gap-3 md:grid-cols-2">
+                <label className="block">
+                    <span className={labelClass}>Invite password</span>
+                    <input
+                        className={`mt-2 ${inputClass}`}
+                        value={editingRow.invitePassword ?? ""}
+                        onChange={(event) =>
+                            setEditingRow((value) =>
+                                value ? { ...value, invitePassword: event.target.value } : value,
+                            )
+                        }
+                    />
+                </label>
+                <label className="block">
+                    <span className={labelClass}>RSVP status</span>
+                    <span className="relative mt-2 block">
+                        <select
+                            className={selectClass}
+                            value={editingRow.rsvpStatus}
+                            onChange={(event) => {
+                                onStatusChange();
+                                setEditingRow((value) => {
+                                    if (!value) return value;
+                                    const rsvpStatus = event.target.value as AdminRsvpEditState["rsvpStatus"];
+
+                                    return {
+                                        ...value,
+                                        rsvpStatus,
+                                        rsvp:
+                                            rsvpStatus === "submitted"
+                                                ? (value.rsvp ?? createEmptyRsvp(value.id, value.groupName))
+                                                : value.rsvp,
+                                    };
+                                });
+                            }}
+                        >
+                            <option value="submitted">RSVPed</option>
+                            <option value="pending">Awaiting RSVP</option>
+                        </select>
+                        <SelectChevron />
+                    </span>
+                </label>
+            </div>
+
+            {editingRow.rsvpStatus === "submitted" && editingRow.rsvp ? (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    <label className="block">
+                        <span className={labelClass}>Responder name</span>
+                        <input
+                            className={`mt-2 ${inputClass}`}
+                            value={editingRow.rsvp.responderName}
+                            onChange={(event) => updateRsvp({ responderName: event.target.value })}
+                        />
+                    </label>
+                    <label className="block">
+                        <span className={labelClass}>Guest RSVP remarks</span>
+                        <input
+                            className={`mt-2 ${inputClass}`}
+                            value={editingRow.rsvp.generalNotes}
+                            onChange={(event) => updateRsvp({ generalNotes: event.target.value })}
+                            placeholder="Optional"
+                        />
+                    </label>
+                </div>
+            ) : null}
+        </>
+    );
+}
+
+function NotesField({
+    editingRow,
+    setEditingRow,
+}: {
+    editingRow: AdminRsvpEditState;
+    setEditingRow: Dispatch<SetStateAction<AdminRsvpEditState | null>>;
+}) {
+    return (
+        <label className="mt-4 block">
+            <span className={labelClass}>Internal notes</span>
+            <textarea
+                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                value={editingRow.notes ?? ""}
+                onChange={(event) =>
+                    setEditingRow((value) => (value ? { ...value, notes: event.target.value } : value))
+                }
+                placeholder="Optional"
+            />
+        </label>
+    );
+}
+
+function GuestCard({
+    guest,
+    submitted,
+    updateGuest,
+}: {
+    guest: EditableGuestRow;
+    submitted: boolean;
+    updateGuest: (guestId: string, changes: Partial<EditableGuestRow>) => void;
+}) {
+    return (
+        <div className="space-y-3 rounded-xs border border-taupe/15 bg-cream/30 p-4">
+            <div className="grid gap-3 md:grid-cols-2 md:items-end">
+                <div>
+                    <p className="font-medium text-ink">{guestLabel(guest)}</p>
+                    <p className="mt-1 text-sm text-ink/70">
+                        Invited to{" "}
+                        {[guest.church && "church", guest.dinner && "dinner"].filter(Boolean).join(" and ") ||
+                            "no events"}
+                    </p>
+                </div>
+
+                <label className="block">
+                    <span className={labelClass}>Admin remarks</span>
+                    <input
+                        className={`mt-2 ${inputClass}`}
+                        value={guest.remarks}
+                        onChange={(event) => updateGuest(guest.id, { remarks: event.target.value })}
+                        placeholder="Optional"
+                    />
+                </label>
+            </div>
+
+            {submitted ? (
+                <div className="space-y-3 border-t border-taupe/15 pt-3">
+                    {guest.church || guest.dinner ? (
+                        <div className="space-y-2">
+                            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                Attending
+                            </span>
+                            <div className="flex gap-2">
+                                {guest.church ? (
+                                    <AttendToggle
+                                        label="Church"
+                                        pressed={guest.churchAttending}
+                                        onToggle={() =>
+                                            updateGuest(guest.id, { churchAttending: !guest.churchAttending })
+                                        }
+                                    />
+                                ) : null}
+                                {guest.dinner ? (
+                                    <AttendToggle
+                                        label="Dinner"
+                                        pressed={guest.dinnerAttending}
+                                        onToggle={() =>
+                                            updateGuest(guest.id, { dinnerAttending: !guest.dinnerAttending })
+                                        }
+                                    />
+                                ) : null}
+                            </div>
+                        </div>
+                    ) : null}
+
+                    {guest.churchAttending || guest.dinnerAttending || guest.isPlusOne ? (
+                        <div className="grid gap-3 md:grid-cols-3">
+                            {guest.isPlusOne ? (
+                                <label className="block">
+                                    <span className={labelClass}>+1 Custom name</span>
+                                    <input
+                                        className={`mt-2 ${inputClass}`}
+                                        value={guest.customName}
+                                        onChange={(event) =>
+                                            updateGuest(guest.id, { customName: event.target.value })
+                                        }
+                                        placeholder="Guest's +1 name"
+                                    />
+                                </label>
+                            ) : null}
+
+                            {guest.dinnerAttending ? (
+                                <label className="block">
+                                    <span className={labelClass}>Dinner meal</span>
+                                    <span className="relative mt-2 block">
+                                        <select
+                                            className={selectClass}
+                                            value={guest.dinnerMeal}
+                                            onChange={(event) =>
+                                                updateGuest(guest.id, {
+                                                    dinnerMeal: event.target.value as DinnerMealOption,
+                                                })
+                                            }
+                                        >
+                                            {dinnerMealOptions.map((option) => (
+                                                <option key={option} value={option}>
+                                                    {option}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <SelectChevron />
+                                    </span>
+                                </label>
+                            ) : null}
+
+                            {guest.churchAttending || guest.dinnerAttending ? (
+                                <label className="block">
+                                    <span className={labelClass}>Dietary preference</span>
+                                    <input
+                                        className={`mt-2 ${inputClass}`}
+                                        value={guest.dietaryPreference}
+                                        onChange={(event) =>
+                                            updateGuest(guest.id, { dietaryPreference: event.target.value })
+                                        }
+                                        placeholder="Optional"
+                                    />
+                                </label>
+                            ) : null}
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+        </div>
+    );
 }
 
 export function EditRsvpModal({
@@ -40,6 +337,12 @@ export function EditRsvpModal({
     onClose: () => void;
 }) {
     const [confirmingDeleteRsvp, setConfirmingDeleteRsvp] = useState(false);
+    const [screen, setScreen] = useState<Screen>({ kind: "summary" });
+    const isPhone = useMediaQuery(phoneQuery);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const returnTargetRef = useRef<string | null>(null);
+    const navigatedRef = useRef(false);
 
     const hasExistingRsvp = editingRow ? (editingRow.hasExistingRsvp ?? Boolean(editingRow.rsvp)) : false;
     const willDeleteExistingRsvp = Boolean(
@@ -49,13 +352,39 @@ export function EditRsvpModal({
 
     useEffect(() => {
         setConfirmingDeleteRsvp(false);
+        setScreen({ kind: "summary" });
+        navigatedRef.current = false;
+        returnTargetRef.current = null;
     }, [open, editingRow?.id]);
 
     useEffect(() => {
         if (saveError) {
             setConfirmingDeleteRsvp(false);
+            // Errors live on the summary, next to Save.
+            setScreen({ kind: "summary" });
         }
     }, [saveError]);
+
+    // Move focus to the new screen's heading, or back to the Edit button we left from.
+    useEffect(() => {
+        if (!navigatedRef.current) {
+            return;
+        }
+
+        const returnTarget = returnTargetRef.current;
+        if (screen.kind === "summary" && returnTarget) {
+            returnTargetRef.current = null;
+            const button = Array.from(
+                rootRef.current?.querySelectorAll<HTMLElement>("[data-edit-target]") ?? [],
+            ).find((element) => element.dataset.editTarget === returnTarget);
+            if (button) {
+                button.focus();
+                return;
+            }
+        }
+
+        headingRef.current?.focus();
+    }, [screen]);
 
     const handleClose = () => {
         setConfirmingDeleteRsvp(false);
@@ -73,6 +402,12 @@ export function EditRsvpModal({
     const handleConfirmDeleteSave = () => {
         setConfirmingDeleteRsvp(false);
         onSave();
+    };
+
+    const goTo = (next: Screen, returnTo?: string) => {
+        navigatedRef.current = true;
+        returnTargetRef.current = returnTo ?? null;
+        setScreen(next);
     };
 
     const updateGuest = (guestId: string, changes: Partial<EditableGuestRow>) => {
@@ -99,311 +434,231 @@ export function EditRsvpModal({
         );
     };
 
+    const submitted = editingRow?.rsvpStatus === "submitted";
+    const guests = editingRow?.editGuests ?? [];
+    const guestScreen = screen.kind === "guest" ? (guests[screen.index] ?? null) : null;
+    const onSubScreen = isPhone && screen.kind !== "summary";
+    const doneTarget = guestScreen?.id ?? "invite";
+
+    const footer = editingRow ? (
+        onSubScreen ? (
+            <Button type="button" className="w-full" onClick={() => goTo({ kind: "summary" }, doneTarget)}>
+                Done
+            </Button>
+        ) : (
+            <>
+                {saveError ? (
+                    <div
+                        role="alert"
+                        className="mb-3 rounded-xs border border-rose/30 bg-rose/10 p-4 text-base leading-relaxed text-ink"
+                    >
+                        {saveError}
+                    </div>
+                ) : null}
+
+                {showDeleteConfirmation ? (
+                    <div className="rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
+                        <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
+                        <p className="mt-1 text-base leading-relaxed text-ink/80">
+                            {`Saving this invite as Awaiting RSVP will delete the guest's reply${
+                                editingRow.rsvp?.responderName ? ` from ${editingRow.rsvp.responderName}` : ""
+                            }, including their attendance, meal, and dietary choices.`}
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            <Button type="button" onClick={handleConfirmDeleteSave} disabled={saving}>
+                                {saving ? "Saving..." : "Delete reply & save"}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setConfirmingDeleteRsvp(false)}
+                                disabled={saving}
+                            >
+                                Cancel
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex gap-2">
+                        <Button
+                            type="button"
+                            className="flex-1 md:flex-none"
+                            onClick={handleSaveClick}
+                            disabled={saving}
+                        >
+                            {saving ? "Saving..." : "Save changes"}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            className="flex-1 md:flex-none"
+                            onClick={handleClose}
+                            disabled={saving}
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                )}
+            </>
+        )
+    ) : null;
+
+    const renderPhoneBody = (row: AdminRsvpEditState) => {
+        if (screen.kind === "invite") {
+            return (
+                <>
+                    <h3 ref={headingRef} tabIndex={-1} className={`mb-4 ${headingClass}`}>
+                        Invite details
+                    </h3>
+                    <InviteFields
+                        editingRow={row}
+                        setEditingRow={setEditingRow}
+                        onStatusChange={() => setConfirmingDeleteRsvp(false)}
+                        updateRsvp={updateRsvp}
+                    />
+                    <NotesField editingRow={row} setEditingRow={setEditingRow} />
+                </>
+            );
+        }
+
+        if (screen.kind === "guest" && guestScreen) {
+            const previous = guests[screen.index - 1];
+            const next = guests[screen.index + 1];
+
+            return (
+                <>
+                    <h3 ref={headingRef} tabIndex={-1} className={headingClass}>
+                        {`Guest ${screen.index + 1} of ${guests.length}`}
+                    </h3>
+                    <div className="mt-4">
+                        <GuestCard guest={guestScreen} submitted={submitted} updateGuest={updateGuest} />
+                    </div>
+                    <div className="mt-4 grid gap-2">
+                        {previous ? (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="justify-start px-3"
+                                onClick={() => goTo({ kind: "guest", index: screen.index - 1 })}
+                            >
+                                <span aria-hidden="true">←</span>
+                                <span className="truncate">{previous.fullName}</span>
+                            </Button>
+                        ) : null}
+                        {next ? (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="justify-end px-3"
+                                onClick={() => goTo({ kind: "guest", index: screen.index + 1 })}
+                            >
+                                <span className="truncate">{next.fullName}</span>
+                                <span aria-hidden="true">→</span>
+                            </Button>
+                        ) : null}
+                    </div>
+                </>
+            );
+        }
+
+        return (
+            <>
+                <h3 ref={headingRef} tabIndex={-1} className={`mb-4 ${headingClass}`}>
+                    Review invite
+                </h3>
+                <div className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-cream/30 p-4">
+                    <div className="min-w-0">
+                        <p className="font-display text-xl text-ink">{getInviteName(row)}</p>
+                        <p className="mt-1 text-sm text-ink/70">{submitted ? "RSVPed" : "Awaiting RSVP"}</p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className="shrink-0 px-4"
+                        data-edit-target="invite"
+                        aria-label={`Edit invite ${getInviteName(row)}`}
+                        onClick={() => goTo({ kind: "invite" })}
+                    >
+                        Edit
+                    </Button>
+                </div>
+
+                <ul className="mt-3 space-y-3" aria-label="Guests">
+                    {guests.map((guest, index) => (
+                        <li
+                            key={guest.id}
+                            className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-cream/30 p-4"
+                        >
+                            <div className="min-w-0">
+                                <p className="font-medium text-ink">{guestLabel(guest)}</p>
+                                <p className="mt-1 text-sm text-ink/70">{guestSummaryLine(guest, submitted)}</p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="shrink-0 px-4"
+                                data-edit-target={guest.id}
+                                aria-label={`Edit ${guestLabel(guest)}`}
+                                onClick={() => goTo({ kind: "guest", index })}
+                            >
+                                Edit
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            </>
+        );
+    };
+
     return (
         <FadeModal
             open={open && Boolean(editingRow)}
             title="Edit Invite & RSVP"
             onClose={handleClose}
             closeDisabled={saving}
+            sheet
+            footer={footer}
         >
             {editingRow ? (
-                <>
+                <div ref={rootRef}>
                     <fieldset className="contents" disabled={saving || showDeleteConfirmation}>
-                        <p className="mb-4 font-display text-2xl text-ink">{getInviteName(editingRow)}</p>
-                        <div className="grid gap-3 md:grid-cols-2">
-                            <label className="block">
-                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                    Invite password
-                                </span>
-                                <input
-                                    className={`mt-2 ${inputClass}`}
-                                    value={editingRow.invitePassword ?? ""}
-                                    onChange={(event) =>
-                                        setEditingRow((value) =>
-                                            value ? { ...value, invitePassword: event.target.value } : value,
-                                        )
-                                    }
+                        {isPhone ? (
+                            renderPhoneBody(editingRow)
+                        ) : (
+                            <>
+                                <p className="mb-4 font-display text-2xl text-ink">{getInviteName(editingRow)}</p>
+                                <InviteFields
+                                    editingRow={editingRow}
+                                    setEditingRow={setEditingRow}
+                                    onStatusChange={() => setConfirmingDeleteRsvp(false)}
+                                    updateRsvp={updateRsvp}
                                 />
-                            </label>
-                            <label className="block">
-                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                    RSVP status
-                                </span>
-                                <span className="relative mt-2 block">
-                                    <select
-                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
-                                        value={editingRow.rsvpStatus}
-                                        onChange={(event) => {
-                                            setConfirmingDeleteRsvp(false);
-                                            setEditingRow((value) => {
-                                                if (!value) return value;
-                                                const rsvpStatus = event.target.value as AdminRsvpEditState["rsvpStatus"];
 
-                                                return {
-                                                    ...value,
-                                                    rsvpStatus,
-                                                    rsvp:
-                                                        rsvpStatus === "submitted"
-                                                            ? (value.rsvp ?? createEmptyRsvp(value.id, value.groupName))
-                                                            : value.rsvp,
-                                                };
-                                            });
-                                        }}
-                                    >
-                                        <option value="submitted">RSVPed</option>
-                                        <option value="pending">Awaiting RSVP</option>
-                                    </select>
-                                    <ChevronDown
-                                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                            </label>
-                        </div>
-
-                        {editingRow.rsvpStatus === "submitted" && editingRow.rsvp ? (
-                            <div className="mt-4 grid gap-3 md:grid-cols-2">
-                                <label className="block">
-                                    <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                        Responder name
-                                    </span>
-                                    <input
-                                        className={`mt-2 ${inputClass}`}
-                                        value={editingRow.rsvp.responderName}
-                                        onChange={(event) => updateRsvp({ responderName: event.target.value })}
-                                    />
-                                </label>
-                                <label className="block">
-                                    <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                        Guest RSVP remarks
-                                    </span>
-                                    <input
-                                        className={`mt-2 ${inputClass}`}
-                                        value={editingRow.rsvp.generalNotes}
-                                        onChange={(event) => updateRsvp({ generalNotes: event.target.value })}
-                                        placeholder="Optional"
-                                    />
-                                </label>
-                            </div>
-                        ) : null}
-
-                        <div className="mt-6 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="font-display text-2xl text-ink">Guests &amp; Attendance</h3>
-                                <p className="text-sm text-ink/70">
-                                    Names, guests, and invites come from Notion. Edit them there, then sync.
-                                </p>
-                            </div>
-
-                            <div className="space-y-3">
-                                {editingRow.editGuests.map((guest) => (
-                                    <div
-                                        key={guest.id}
-                                        className="rounded-xs border border-taupe/15 bg-cream/30 p-4 space-y-3"
-                                    >
-                                        <div className="grid gap-3 md:grid-cols-2 md:items-end">
-                                            <div>
-                                                <p className="font-medium text-ink">
-                                                    {guest.customName.trim()
-                                                        ? `${guest.customName.trim()} (${guest.fullName})`
-                                                        : guest.fullName}
-                                                </p>
-                                                <p className="mt-1 text-sm text-ink/70">
-                                                    Invited to{" "}
-                                                    {[guest.church && "church", guest.dinner && "dinner"]
-                                                        .filter(Boolean)
-                                                        .join(" and ") || "no events"}
-                                                </p>
-                                            </div>
-
-                                            <label className="block">
-                                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                                    Admin remarks
-                                                </span>
-                                                <input
-                                                    className={`mt-2 ${inputClass}`}
-                                                    value={guest.remarks}
-                                                    onChange={(event) =>
-                                                        updateGuest(guest.id, { remarks: event.target.value })
-                                                    }
-                                                    placeholder="Optional"
-                                                />
-                                            </label>
-                                        </div>
-
-                                        {editingRow.rsvpStatus === "submitted" ? (
-                                            <div className="border-t border-taupe/15 pt-3 space-y-3">
-                                                <div className="flex flex-wrap items-center gap-4 text-sm">
-                                                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                        Attending:
-                                                    </span>
-                                                    {guest.church ? (
-                                                        <label className="flex cursor-pointer items-center gap-2 text-ink">
-                                                            <input
-                                                                className="size-4 accent-sage"
-                                                                type="checkbox"
-                                                                checked={guest.churchAttending}
-                                                                onChange={(event) =>
-                                                                    updateGuest(guest.id, {
-                                                                        churchAttending: event.target.checked,
-                                                                    })
-                                                                }
-                                                            />
-                                                            <span>Church</span>
-                                                        </label>
-                                                    ) : null}
-                                                    {guest.dinner ? (
-                                                        <label className="flex cursor-pointer items-center gap-2 text-ink">
-                                                            <input
-                                                                className="size-4 accent-sage"
-                                                                type="checkbox"
-                                                                checked={guest.dinnerAttending}
-                                                                onChange={(event) =>
-                                                                    updateGuest(guest.id, {
-                                                                        dinnerAttending: event.target.checked,
-                                                                    })
-                                                                }
-                                                            />
-                                                            <span>Dinner</span>
-                                                        </label>
-                                                    ) : null}
-                                                </div>
-
-                                                {(guest.churchAttending || guest.dinnerAttending || guest.isPlusOne) ? (
-                                                    <div className="grid gap-3 md:grid-cols-3">
-                                                        {guest.isPlusOne ? (
-                                                            <label className="block">
-                                                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                                                    +1 Custom name
-                                                                </span>
-                                                                <input
-                                                                    className={`mt-2 ${inputClass}`}
-                                                                    value={guest.customName}
-                                                                    onChange={(event) =>
-                                                                        updateGuest(guest.id, {
-                                                                            customName: event.target.value,
-                                                                        })
-                                                                    }
-                                                                    placeholder="Guest's +1 name"
-                                                                />
-                                                            </label>
-                                                        ) : null}
-
-                                                        {guest.dinnerAttending ? (
-                                                            <label className="block">
-                                                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                                                    Dinner meal
-                                                                </span>
-                                                                <span className="relative mt-2 block">
-                                                                    <select
-                                                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
-                                                                        value={guest.dinnerMeal}
-                                                                        onChange={(event) =>
-                                                                            updateGuest(guest.id, {
-                                                                                dinnerMeal: event.target
-                                                                                    .value as DinnerMealOption,
-                                                                            })
-                                                                        }
-                                                                    >
-                                                                        {dinnerMealOptions.map((option) => (
-                                                                            <option key={option} value={option}>
-                                                                                {option}
-                                                                            </option>
-                                                                        ))}
-                                                                    </select>
-                                                                    <ChevronDown
-                                                                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
-                                                                        size={16}
-                                                                        aria-hidden="true"
-                                                                    />
-                                                                </span>
-                                                            </label>
-                                                        ) : null}
-
-                                                        {(guest.churchAttending || guest.dinnerAttending) ? (
-                                                            <label className="block">
-                                                                <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                                                    Dietary preference
-                                                                </span>
-                                                                <input
-                                                                    className={`mt-2 ${inputClass}`}
-                                                                    value={guest.dietaryPreference}
-                                                                    onChange={(event) =>
-                                                                        updateGuest(guest.id, {
-                                                                            dietaryPreference: event.target.value,
-                                                                        })
-                                                                    }
-                                                                    placeholder="Optional"
-                                                                />
-                                                            </label>
-                                                        ) : null}
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        ) : null}
+                                <div className="mt-6 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="font-display text-2xl text-ink">Guests &amp; Attendance</h3>
+                                        <p className="text-sm text-ink/70">
+                                            Names, guests, and invites come from Notion. Edit them there, then sync.
+                                        </p>
                                     </div>
-                                ))}
-                            </div>
-                        </div>
 
-                        <label className="mt-4 block">
-                            <span className="text-xs font-medium uppercase tracking-[0.16em] text-taupe">
-                                Internal notes
-                            </span>
-                            <textarea
-                                className="mt-2 min-h-20 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
-                                value={editingRow.notes ?? ""}
-                                onChange={(event) =>
-                                    setEditingRow((value) => (value ? { ...value, notes: event.target.value } : value))
-                                }
-                                placeholder="Optional"
-                            />
-                        </label>
+                                    <div className="space-y-3">
+                                        {guests.map((guest) => (
+                                            <GuestCard
+                                                key={guest.id}
+                                                guest={guest}
+                                                submitted={submitted}
+                                                updateGuest={updateGuest}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <NotesField editingRow={editingRow} setEditingRow={setEditingRow} />
+                            </>
+                        )}
                     </fieldset>
-
-                    {saveError ? (
-                        <div
-                            role="alert"
-                            className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4 text-base leading-relaxed text-ink"
-                        >
-                            {saveError}
-                        </div>
-                    ) : null}
-
-                    {showDeleteConfirmation ? (
-                        <div className="mt-5 rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
-                            <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
-                            <p className="mt-1 text-base leading-relaxed text-ink/80">
-                                {`Saving this invite as Awaiting RSVP will delete the guest's reply${
-                                    editingRow.rsvp?.responderName ? ` from ${editingRow.rsvp.responderName}` : ""
-                                }, including their attendance, meal, and dietary choices.`}
-                            </p>
-                            <div className="mt-4 flex flex-wrap gap-2">
-                                <Button type="button" onClick={handleConfirmDeleteSave} disabled={saving}>
-                                    {saving ? "Saving..." : "Delete reply & save"}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={() => setConfirmingDeleteRsvp(false)}
-                                    disabled={saving}
-                                >
-                                    Cancel
-                                </Button>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="mt-5 flex gap-2">
-                            <Button type="button" onClick={handleSaveClick} disabled={saving}>
-                                {saving ? "Saving..." : "Save changes"}
-                            </Button>
-                            <Button type="button" variant="secondary" onClick={handleClose} disabled={saving}>
-                                Cancel
-                            </Button>
-                        </div>
-                    )}
-                </>
+                </div>
             ) : null}
         </FadeModal>
     );
