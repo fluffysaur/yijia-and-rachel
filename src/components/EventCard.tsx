@@ -82,7 +82,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                     <li className="border-t border-taupe/15">
                         <a
                             href={icsCalendarDataUrl(event)}
-                            download={`${event.id}.ics`}
+                            download={`yijia-rachel-${event.id}.ics`}
                             className={menuRowClass}
                             onClick={closeAndRefocus}
                         >
