@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.5.0...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* **admin:** review-first Edit Invite & RSVP sheet on phones ([#80](https://github.com/fluffysaur/yijia-and-rachel/issues/80)) ([0acf8d0](https://github.com/fluffysaur/yijia-and-rachel/commit/0acf8d050a52ff7aaaf2e4e4a3eca3441535667d))
+* **admin:** sticky invite list bar on phones with Notion Sync in a more menu ([#85](https://github.com/fluffysaur/yijia-and-rachel/issues/85)) ([b90ec71](https://github.com/fluffysaur/yijia-and-rachel/commit/b90ec71571b1a5755b66069b84f536791a89c33a)), closes [#76](https://github.com/fluffysaur/yijia-and-rachel/issues/76)
+* **admin:** swipeable summary cards framed as responses, with a meal breakdown bar ([#83](https://github.com/fluffysaur/yijia-and-rachel/issues/83)) ([c12487f](https://github.com/fluffysaur/yijia-and-rachel/commit/c12487f6927cc1d48d7c4add54ab5ec0e4922635))
+* **home:** split event card with an Add to calendar menu ([#81](https://github.com/fluffysaur/yijia-and-rachel/issues/81)) ([e03cf2b](https://github.com/fluffysaur/yijia-and-rachel/commit/e03cf2bc87ce8186f749a7551c8e634177224b88)), closes [#74](https://github.com/fluffysaur/yijia-and-rachel/issues/74)
+
+
+### Bug Fixes
+
+* **admin:** lock RSVP deadline settings when the load fails ([#79](https://github.com/fluffysaur/yijia-and-rachel/issues/79)) ([09b1998](https://github.com/fluffysaur/yijia-and-rachel/commit/09b19984bc23679ffa1177fd03bf695dc89e4a2b))
+* **admin:** show success and error messages as announced inline status ([#84](https://github.com/fluffysaur/yijia-and-rachel/issues/84)) ([78353d6](https://github.com/fluffysaur/yijia-and-rachel/commit/78353d66e0a5287a3d05c59c8fc70a09d8b5b448))
+* **home:** prefix calendar .ics filenames with yijia-rachel- ([#87](https://github.com/fluffysaur/yijia-and-rachel/issues/87)) ([e430adb](https://github.com/fluffysaur/yijia-and-rachel/commit/e430adbbf79188e631081b75be2e2d518df98412))
+* **ui:** expose admin toggle state and show focus rings ([#78](https://github.com/fluffysaur/yijia-and-rachel/issues/78)) ([b68b30e](https://github.com/fluffysaur/yijia-and-rachel/commit/b68b30ec6685c2adde775d404bb69da1caa607ca))
+* **ui:** keep the header menu button on screen on phones ([#86](https://github.com/fluffysaur/yijia-and-rachel/issues/86)) ([748a4bf](https://github.com/fluffysaur/yijia-and-rachel/commit/748a4bf127d49f52663e838c554ad40662d2b11b))
+
 ## [0.5.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
