@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.8.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.7.0...v0.8.0) (2026-12-17)
+
+
+### Features
+
+* **admin:** category and manual order for invite groups, site owns the guest list ([#101](https://github.com/fluffysaur/yijia-and-rachel/issues/101)) ([ef6b32f](https://github.com/fluffysaur/yijia-and-rachel/commit/ef6b32f8e53a9caaaf8f6f6ce9b2c1cb0542fc19)), closes [#90](https://github.com/fluffysaur/yijia-and-rachel/issues/90)
+* **admin:** guest list editor with drag reorder, inline add and per-person events ([#113](https://github.com/fluffysaur/yijia-and-rachel/issues/113)) ([14d4c82](https://github.com/fluffysaur/yijia-and-rachel/commit/14d4c825a7ae46cbfcde687d1c03081380a944f3))
+* **admin:** push every guest list change to Notion on save ([#91](https://github.com/fluffysaur/yijia-and-rachel/issues/91)) ([#106](https://github.com/fluffysaur/yijia-and-rachel/issues/106)) ([dc601a8](https://github.com/fluffysaur/yijia-and-rachel/commit/dc601a8d099587cb95d7287d18c8ef9a55e7fa52))
+* **admin:** review Notion edits to site-owned fields in the sync ([#93](https://github.com/fluffysaur/yijia-and-rachel/issues/93)) ([#105](https://github.com/fluffysaur/yijia-and-rachel/issues/105)) ([69a590f](https://github.com/fluffysaur/yijia-and-rachel/commit/69a590f50c8a4f55cbfb6892b9adda467b4f6320))
+* **content:** admin Content tab with review and Ceremony and Dinner editors ([#96](https://github.com/fluffysaur/yijia-and-rachel/issues/96) PR 2 of 3) ([#107](https://github.com/fluffysaur/yijia-and-rachel/issues/107)) ([c47c83d](https://github.com/fluffysaur/yijia-and-rachel/commit/c47c83d5999c41f205a698e0be0eff448903eb60))
+* **content:** Hero, Story, FAQ, Q&A and Contact editors with a Versions panel ([#96](https://github.com/fluffysaur/yijia-and-rachel/issues/96) PR 3 of 3) ([#110](https://github.com/fluffysaur/yijia-and-rachel/issues/110)) ([8b1813d](https://github.com/fluffysaur/yijia-and-rachel/commit/8b1813d9bd36230e2ad0a0cf421cd1fd28d6ac6d))
+* **content:** site copy served from the site_content table ([#96](https://github.com/fluffysaur/yijia-and-rachel/issues/96) PR 1 of 3) ([#99](https://github.com/fluffysaur/yijia-and-rachel/issues/99)) ([6a81a4e](https://github.com/fluffysaur/yijia-and-rachel/commit/6a81a4ea7f01250a23e3da6270e25165e176aa6e))
+* **invite:** refine invite card layout, typography, and botanical accents ([#102](https://github.com/fluffysaur/yijia-and-rachel/issues/102)) ([4b32840](https://github.com/fluffysaur/yijia-and-rachel/commit/4b3284020cba6f38541e9bc864290bed369ca247))
+
+
+### Bug Fixes
+
+* **admin:** roomy phone fullscreen invite list with a slim auto-hiding bar ([#98](https://github.com/fluffysaur/yijia-and-rachel/issues/98)) ([67844b2](https://github.com/fluffysaur/yijia-and-rachel/commit/67844b243ae7b109ec8aad7f05f67225ba473db5)), closes [#94](https://github.com/fluffysaur/yijia-and-rachel/issues/94)
+* **admin:** stop Notion guest list edits being overwritten or dropped after the cutover ([#117](https://github.com/fluffysaur/yijia-and-rachel/issues/117)) ([80e0a9e](https://github.com/fluffysaur/yijia-and-rachel/commit/80e0a9eab83bec2384d4dafacc8df8f6b2336e56))
+* **content:** hide the FAQ and Q&A header links while those sections are empty ([#116](https://github.com/fluffysaur/yijia-and-rachel/issues/116)) ([00047a1](https://github.com/fluffysaur/yijia-and-rachel/commit/00047a14b59dcb02a4aa076a3d51022ada08525f))
+
 ## [0.7.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.6.0...v0.7.0) (2026-12-16)
 
 
