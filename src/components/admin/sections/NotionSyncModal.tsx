@@ -4,9 +4,11 @@ import { FadeModal } from "../../FadeModal";
 import { applyNotionSync, previewNotionSync } from "../../../lib/rsvpRepository";
 import type {
     NotionConflictSide,
+    NotionRemovalChoice,
     NotionSyncApplied,
     NotionSyncConflict,
     NotionSyncPreview,
+    NotionSyncRemoval,
 } from "../../../types/notionSync";
 
 type ChangeItem = { key: string; title: string; detail: string; flagged: boolean };
@@ -73,7 +75,7 @@ function ConflictList({
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-ink/70">
                 {websiteOwned
-                    ? "The website owns names, invites, category and order. These were edited in Notion since the last sync, so the website value is selected. Choose Keep Notion to take Notion's instead."
+                    ? "The website owns names, invites, category, order and +1 / kid slots. These were edited in Notion since the last sync. Notion is selected when only Notion changed, and the newer edit when both sides did. Keep website writes the website value back to Notion."
                     : "These guests changed in Notion and on the website since the last sync. The newer edit is selected."}
             </p>
             <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
@@ -109,6 +111,11 @@ function ConflictList({
                                 ))}
                             </tbody>
                         </table>
+                        {conflict.blocked ? (
+                            <p role="note" className="rounded-xs border border-rose/20 bg-rose/10 px-3 py-2 text-sm text-rose-text">
+                                {conflict.blocked}
+                            </p>
+                        ) : null}
                         <div className="flex flex-wrap gap-2" role="group" aria-label={`Which edit to keep for ${conflict.name}`}>
                             {(["notion", "website"] as const).map((side) => {
                                 const selected = choices[conflict.guestId] === side;
@@ -118,7 +125,7 @@ function ConflictList({
                                         key={side}
                                         type="button"
                                         aria-pressed={selected}
-                                        disabled={disabled}
+                                        disabled={disabled || (side === "notion" && Boolean(conflict.blocked))}
                                         onClick={() => onChoose(conflict.guestId, side)}
                                         className={`min-h-11 rounded-xs border px-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
                                             selected
@@ -130,6 +137,70 @@ function ConflictList({
                                         <span className={`block text-xs ${selected ? "text-ivory/80" : "text-ink/60"}`}>
                                             Edited {formatEditTime(editedAt)}
                                         </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+const removalLabels: Record<NotionRemovalChoice, string> = {
+    remove: "Remove on website",
+    restore: "Restore in Notion",
+};
+
+function RemovalList({
+    removals,
+    choices,
+    onChoose,
+    disabled,
+}: {
+    removals: NotionSyncRemoval[];
+    choices: Record<string, NotionRemovalChoice>;
+    onChoose: (groupId: string, choice: NotionRemovalChoice) => void;
+    disabled: boolean;
+}) {
+    if (!removals.length) return null;
+    return (
+        <div>
+            <h3 className="font-display text-xl text-ink">
+                Removed in Notion <span className="text-ink/60">({removals.length})</span>
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-ink/70">
+                These invites have no Notion page any more. Nothing is removed unless you choose it. Leave one
+                unchosen to decide later.
+            </p>
+            <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
+                {removals.map((removal) => (
+                    <li key={removal.groupId} className="space-y-2 py-3 text-sm text-ink">
+                        <p>
+                            <span className="font-medium">{removal.groupName}</span>
+                            {removal.hasRsvp ? <RsvpBadge /> : null}
+                            <span className="block text-ink/70">
+                                {removal.guestCount === 1 ? "1 person" : `${removal.guestCount} people`} on this invite
+                            </span>
+                        </p>
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={`What to do with ${removal.groupName}`}>
+                            {(["remove", "restore"] as const).map((choice) => {
+                                const selected = choices[removal.groupId] === choice;
+                                return (
+                                    <button
+                                        key={choice}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        disabled={disabled}
+                                        onClick={() => onChoose(removal.groupId, choice)}
+                                        className={`min-h-11 rounded-xs border px-3 text-left text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
+                                            selected
+                                                ? "border-ink bg-ink text-ivory"
+                                                : "border-taupe/20 bg-white text-ink hover:border-taupe/40"
+                                        }`}
+                                    >
+                                        {removalLabels[choice]}
                                     </button>
                                 );
                             })}
@@ -154,12 +225,19 @@ function describeApplied(applied: NotionSyncApplied) {
         [applied.invitesMarkedSent, "invites marked sent"],
         [applied.conflictsResolved, "conflicts resolved"],
         [applied.writebacksRetried, "RSVPs written to Notion"],
+        [applied.pagesRestored ?? 0, "Notion pages restored"],
     ] as const;
     const summary = parts.filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`);
     const result = summary.length ? `Synced: ${summary.join(", ")}.` : "Synced. Nothing needed to change.";
-    return applied.writebacksFailed
-        ? `${result} ${applied.writebacksFailed} RSVP update(s) could not reach Notion and will retry on the next sync.`
-        : result;
+    const notes = [
+        applied.writebacksFailed
+            ? `${applied.writebacksFailed} RSVP update(s) could not reach Notion and will retry on the next sync.`
+            : "",
+        applied.restoresFailed
+            ? `${applied.restoresFailed} Notion page(s) could not be restored. They stay under Removed in Notion.`
+            : "",
+    ].filter(Boolean);
+    return [result, ...notes].join(" ");
 }
 
 export function NotionSyncModal({
@@ -178,6 +256,7 @@ export function NotionSyncModal({
     const [applied, setApplied] = useState<NotionSyncApplied | null>(null);
     const [confirmed, setConfirmed] = useState(false);
     const [choices, setChoices] = useState<Record<string, NotionConflictSide>>({});
+    const [removalChoices, setRemovalChoices] = useState<Record<string, NotionRemovalChoice>>({});
 
     useEffect(() => {
         if (!open) return;
@@ -187,6 +266,7 @@ export function NotionSyncModal({
         setError(null);
         setConfirmed(false);
         setChoices({});
+        setRemovalChoices({});
         setLoading(true);
         previewNotionSync()
             .then((result) => {
@@ -194,7 +274,10 @@ export function NotionSyncModal({
                 setPreview(result);
                 setChoices(
                     Object.fromEntries(
-                        (result.conflicts ?? []).map((conflict) => [conflict.guestId, conflict.preferred]),
+                        (result.conflicts ?? []).map((conflict) => [
+                            conflict.guestId,
+                            conflict.blocked ? "website" : conflict.preferred,
+                        ]),
                     ),
                 );
             })
@@ -209,12 +292,18 @@ export function NotionSyncModal({
         };
     }, [open]);
 
+    const removals = preview?.notionRemovals ?? [];
+    // Removing an invite that has an RSVP needs the same confirmation as any other flagged change.
+    const removedWithRsvp = removals.filter(
+        (removal) => removal.hasRsvp && removalChoices[removal.groupId] === "remove",
+    ).length;
+
     const apply = async () => {
         if (!preview) return;
         setApplying(true);
         setError(null);
         try {
-            setApplied(await applyNotionSync(preview.flaggedCount, choices));
+            setApplied(await applyNotionSync(preview.flaggedCount + removedWithRsvp, choices, removalChoices));
             onApplied();
         } catch (cause) {
             const message = cause instanceof Error ? cause.message : "Notion sync failed.";
@@ -302,9 +391,11 @@ export function NotionSyncModal({
         : [];
     const conflicts = preview?.conflicts ?? [];
     const hasChanges =
-        groupItems.length + guestItems.length + removalItems.length + rsvpItems.length + conflicts.length > 0 ||
-        Boolean(preview?.pendingWritebacks);
-    const needsConfirm = Boolean(preview && preview.flaggedCount > 0);
+        groupItems.length + guestItems.length + removalItems.length + rsvpItems.length + conflicts.length + removals.length > 0 ||
+        Boolean(preview?.pendingWritebacks) ||
+        Boolean(preview?.sortWritebacks?.length);
+    const flaggedTotal = (preview?.flaggedCount ?? 0) + removedWithRsvp;
+    const needsConfirm = flaggedTotal > 0;
     const busy = loading || applying;
 
     return (
@@ -330,6 +421,9 @@ export function NotionSyncModal({
                                 : ""}
                             {preview.pendingWritebacks
                                 ? ` ${preview.pendingWritebacks} RSVP update(s) are waiting to be written to Notion and will retry on sync.`
+                                : ""}
+                            {preview.sortWritebacks?.length
+                                ? ` ${preview.sortWritebacks.length} invite(s) have a different order in Notion; the website's order is written back.`
                                 : ""}
                         </p>
 
@@ -361,6 +455,14 @@ export function NotionSyncModal({
                                     }
                                     disabled={busy}
                                 />
+                                <RemovalList
+                                    removals={removals}
+                                    choices={removalChoices}
+                                    onChoose={(groupId, choice) =>
+                                        setRemovalChoices((current) => ({ ...current, [groupId]: choice }))
+                                    }
+                                    disabled={busy}
+                                />
                                 <ChangeList heading="Invites" items={groupItems} />
                                 <ChangeList heading="Guests" items={guestItems} />
                                 <ChangeList heading="RSVPs" items={rsvpItems} />
@@ -379,7 +481,7 @@ export function NotionSyncModal({
                                     onChange={(event) => setConfirmed(event.target.checked)}
                                 />
                                 <span>
-                                    I understand {preview.flaggedCount} change(s) remove or move guests whose
+                                    I understand {flaggedTotal} change(s) remove or move guests whose
                                     invite already has an RSVP.
                                 </span>
                             </label>

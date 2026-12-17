@@ -98,6 +98,11 @@ export function archiveNotionPage(config, pageId, fetchImpl = fetch) {
   return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ in_trash: true }) }, fetchImpl);
 }
 
+/** Take a page back out of Notion's trash (the reverse of archiveNotionPage). */
+export function restoreNotionPage(config, pageId, fetchImpl = fetch) {
+  return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ in_trash: false }) }, fetchImpl);
+}
+
 /** Every live page whose Category is `category` (null: no category), with their current Sort. */
 export async function fetchNotionCategoryPages(config, category, fetchImpl = fetch) {
   const pages = [];

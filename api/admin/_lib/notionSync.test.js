@@ -865,34 +865,46 @@ describe("site-owned fields after the cutover (issue #93)", () => {
     expect(diff.groupUpdates).toEqual([]);
   });
 
-  it("shows a Notion edit to each site-owned field as a conflict with the website preferred", () => {
+  it("shows a Notion edit to each site-owned field as a conflict with Notion preferred, never the order", () => {
     const diff = run(notionRow({ name: "Guest A Edited", church: false, dinner: true, category: "Friends", sort: 5 }));
     expect(diff.conflicts).toEqual([
       expect.objectContaining({
         guestId: "x1",
-        preferred: "website",
-        choice: "website",
+        preferred: "notion",
+        choice: "notion",
         fields: [
           { field: "name", label: "Name", notion: "Guest A Edited", website: "Guest A" },
           { field: "churchInvited", label: "Church invite", notion: "Not invited", website: "Invited" },
           { field: "dinnerInvited", label: "Dinner invite", notion: "Invited", website: "Not invited" },
           { field: "category", label: "Category", notion: "Friends", website: "Family" },
-          { field: "sortOrder", label: "Order", notion: "5", website: "2" },
         ],
       }),
     ]);
+    expect(diff.sortWritebacks).toEqual(["x1"]);
   });
 
-  it("flags a Notion table edit even when no website write-back is pending, and keeps the website value", () => {
+  it("preselects Notion when only Notion changed (nothing pending on the website)", () => {
     const diff = run(notionRow({ table: "Table 1" }), [siteGroup({}, { tableName: "Table 9" })]);
     expect(diff.conflicts[0]).toMatchObject({
-      preferred: "website",
+      preferred: "notion",
       fields: [{ field: "table", notion: "Table 1", website: "Table 9" }],
     });
     expect(diff.guestUpdates).toEqual([
-      expect.objectContaining({ id: "x1", fields: expect.objectContaining({ tableName: "Table 9", notionSyncPending: true }) }),
+      expect.objectContaining({ id: "x1", fields: expect.objectContaining({ tableName: "Table 1" }) }),
     ]);
     expect(diff.groupUpdates).toEqual([]);
+  });
+
+  it("keeps the newer edit as the default when both sides changed", () => {
+    const pending = { notionSyncPending: true };
+    const websiteNewer = run(notionRow({ table: "Table 1" }), [siteGroup({}, { ...pending, tableName: "Table 9" })]);
+    expect(websiteNewer.conflicts[0].preferred).toBe("website");
+    expect(websiteNewer.guestUpdates).toEqual([]);
+    expect(websiteNewer.notionSeen).toEqual([{ id: "x1", notionLastEditedAt: notionAt }]);
+    const notionNewer = run(notionRow({ table: "Table 1", editedAt: "2026-11-23T09:00:00.000Z" }), [
+      siteGroup({}, { ...pending, tableName: "Table 9" }),
+    ]);
+    expect(notionNewer.conflicts[0].preferred).toBe("notion");
   });
 
   it("keeps the website values when the website side is kept, and leaves the guest pending for the push", () => {
@@ -920,8 +932,9 @@ describe("site-owned fields after the cutover (issue #93)", () => {
       }),
     ]);
     expect(diff.groupUpdates).toEqual([
-      expect.objectContaining({ id: "g1", groupName: "Guest A", category: "Friends", sortOrder: 5 }),
+      expect.objectContaining({ id: "g1", groupName: "Guest A", category: "Friends" }),
     ]);
+    expect(diff.groupUpdates[0]).not.toHaveProperty("sortOrder");
   });
 
   it("does not flag an edit Notion made before the last seen time, or before any time was stored", () => {
@@ -939,3 +952,153 @@ describe("site-owned fields after the cutover (issue #93)", () => {
     expect(diff.conflicts).toEqual([]);
   });
 });
+
+describe("+1 and kid slots changed in Notion (issue #114)", () => {
+  const seenAt = "2026-11-20T09:00:00.000Z";
+  const notionAt = "2026-11-21T09:00:00.000Z";
+  const slot = (id, overrides = {}) =>
+    existingGuest(id, {
+      name: "Plus One",
+      isPlusOne: true,
+      slotType: "plus_one",
+      churchInvited: true,
+      dinnerInvited: true,
+      sortOrder: 1,
+      ...overrides,
+    });
+  const siteGroup = (slots = []) =>
+    existingGroup("g1", {
+      groupName: "Guest A",
+      notionGroupKey: "solo:p1",
+      guests: [
+        existingGuest("x1", {
+          name: "Guest A",
+          notionPageId: "p1",
+          churchInvited: true,
+          dinnerInvited: true,
+          notionLastEditedAt: seenAt,
+          updatedAt: "2026-11-19T09:00:00+00:00",
+        }),
+        ...slots,
+      ],
+    });
+  const notionRow = (overrides = {}) =>
+    notionPage("p1", { name: "Guest A", church: true, dinner: true, editedAt: notionAt, ...overrides });
+  const run = (page, existing, options = {}) => diffNotionSync(plan([page]), existing, { cutover: true, ...options });
+
+  it("lists a slot count change as a conflict and leaves slots alone until Notion is chosen", () => {
+    const diff = run(notionRow({ churchPlusOne: true, dinnerPlusOne: true }), [siteGroup()]);
+    expect(diff.conflicts).toEqual([
+      expect.objectContaining({
+        preferred: "notion",
+        blocked: null,
+        fields: [{ field: "plusOnes", label: "+1s", notion: "Church 1, Dinner 1", website: "None" }],
+      }),
+    ]);
+    const website = run(notionRow({ churchPlusOne: true, dinnerPlusOne: true }), [siteGroup()], { conflictChoices: { x1: "website" } });
+    expect(website.guestInserts).toEqual([]);
+    expect(website.guestUpdates[0].fields.notionSyncPending).toBe(true);
+  });
+
+  it("adds a slot, with the next free key, when Notion gains one", () => {
+    const diff = run(notionRow({ churchPlusOne: true, dinnerPlusOne: true, churchKids: 1, dinnerKids: 1 }), [siteGroup([slot("s1", { notionPageId: "p1:plus_one:1" })])]);
+    expect(diff.conflicts[0].fields).toEqual([{ field: "kids", label: "Kids", notion: "Church 1, Dinner 1", website: "None" }]);
+    expect(diff.guestInserts).toEqual([
+      expect.objectContaining({ groupRef: "g1", slotType: "child", notionPageId: "p1:child:1", churchInvited: true, dinnerInvited: true, sortOrder: 2 }),
+    ]);
+  });
+
+  it("removes an empty slot when Notion drops it, without flagging the invite", () => {
+    const diff = run(notionRow({}), [siteGroup([slot("s1", { notionPageId: "p1:plus_one:1" })])]);
+    expect(diff.conflicts[0].fields).toEqual([{ field: "plusOnes", label: "+1s", notion: "None", website: "Church 1, Dinner 1" }]);
+    expect(diff.guestDeletes).toEqual([expect.objectContaining({ id: "s1", flagged: false })]);
+    expect(diff.flaggedCount).toBe(0);
+  });
+
+  it("blocks the removal of a named or RSVPed slot and keeps the website side", () => {
+    for (const overrides of [{ customName: "Sam" }, { churchAttending: true }]) {
+      const existing = [siteGroup([slot("s1", { notionPageId: "p1:plus_one:1", ...overrides })])];
+      const diff = run(notionRow({}), existing, { conflictChoices: { x1: "notion" } });
+      expect(diff.conflicts[0]).toMatchObject({ preferred: "website", choice: "website", blocked: expect.stringContaining("name or an RSVP") });
+      expect(diff.guestDeletes).toEqual([]);
+    }
+  });
+
+  it("blocks removing an unnamed slot when the invite has a website RSVP, even a decline", () => {
+    // Attendance is a plain boolean, so a slot that declined looks like one that never replied.
+    // The invite's own RSVP is the only record that it answered.
+    const existing = [{ ...siteGroup([slot("s1", { notionPageId: "p1:plus_one:1", churchInvited: true, dinnerInvited: true })]), hasRsvp: true, rsvpSource: "site" }];
+    const diff = run(notionRow({}), existing, { conflictChoices: { x1: "notion" } });
+    expect(diff.conflicts[0]).toMatchObject({ preferred: "website", choice: "website", blocked: expect.stringContaining("name or an RSVP") });
+    expect(diff.guestDeletes).toEqual([]);
+  });
+
+  it("still removes an unnamed slot on an invite that never replied", () => {
+    const existing = [{ ...siteGroup([slot("s1", { notionPageId: "p1:plus_one:1" })]), hasRsvp: false }];
+    const diff = run(notionRow({}), existing);
+    expect(diff.conflicts[0].blocked).toBeNull();
+    expect(diff.guestDeletes.map((guest) => guest.id)).toEqual(["s1"]);
+  });
+
+  it("removes the empty slot and keeps the named one when Notion has fewer", () => {
+    const existing = [
+      siteGroup([
+        slot("s1", { notionPageId: "p1:plus_one:1", customName: "Sam" }),
+        slot("s2", { notionPageId: "p1:plus_one:2", sortOrder: 2 }),
+      ]),
+    ];
+    const diff = run(notionRow({ churchPlusOne: true, dinnerPlusOne: true }), existing);
+    expect(diff.conflicts[0].blocked).toBeNull();
+    expect(diff.guestDeletes.map((guest) => guest.id)).toEqual(["s2"]);
+  });
+
+  it("ignores the website's own slots when the counts already match", () => {
+    const diff = run(notionRow({ churchPlusOne: true, dinnerPlusOne: true }), [siteGroup([slot("s1", { notionPageId: "p1:plus_one:1" })])]);
+    expect(diff.conflicts).toEqual([]);
+  });
+});
+
+describe("invites removed in Notion (issue #114)", () => {
+  const live = notionPage("p1", { name: "Guest A" });
+  const planned = plan([live]);
+  const hostOf = (id, pageId) => existingGuest(`h-${id}`, { name: id, notionPageId: pageId });
+  const existing = () => [
+    existingGroup("g-a", { groupName: "Guest A", notionGroupKey: "solo:p1", guests: [hostOf("a", "p1")] }),
+    existingGroup("g-gone", { groupName: "Guest Gone", notionGroupKey: "solo:gone", hasRsvp: true, guests: [hostOf("gone", "gone"), existingGuest("slot", { notionPageId: "gone:plus_one:1", isPlusOne: true, slotType: "plus_one" })] }),
+    existingGroup("g-site", { groupName: "Website Only", guests: [existingGuest("only")] }),
+  ];
+
+  it("lists a missing page with no choice and removes nothing", () => {
+    const diff = diffNotionSync(planned, existing(), { cutover: true });
+    expect(diff.notionRemovals).toEqual([
+      { groupId: "g-gone", groupName: "Guest Gone", pageId: "gone", guestCount: 2, hasRsvp: true, choice: null },
+    ]);
+    expect(diff.groupDeletes).toEqual([]);
+    expect(diff.restores).toEqual([]);
+    expect(diff.flaggedCount).toBe(0);
+    expect(diff.notionChangedGroupIds).toEqual(["g-gone"]);
+  });
+
+  it("removes the invite on the website only when the admin chooses to, flagging an RSVP", () => {
+    const diff = diffNotionSync(planned, existing(), { cutover: true, removalChoices: { "g-gone": "remove" } });
+    expect(diff.groupDeletes).toEqual([{ id: "g-gone", groupName: "Guest Gone", guestCount: 2, flagged: true }]);
+    expect(diff.flaggedCount).toBe(1);
+    expect(diff.notionChangedGroupIds).toEqual([]);
+  });
+
+  it("queues the Notion page for restoring when the admin chooses to", () => {
+    const diff = diffNotionSync(planned, existing(), { cutover: true, removalChoices: { "g-gone": "restore" } });
+    expect(diff.restores).toEqual([{ groupId: "g-gone", pageId: "gone", hostGuestId: "h-gone" }]);
+    expect(diff.groupDeletes).toEqual([]);
+  });
+
+  it("does not treat a skipped (not invited) Notion row as removed", () => {
+    const skipped = plan([live, notionPage("gone", { name: "Guest Gone", church: false, dinner: false })]);
+    expect(diffNotionSync(skipped, existing(), { cutover: true }).notionRemovals).toEqual([]);
+  });
+
+  it("is not part of a seed sync", () => {
+    expect(diffNotionSync(planned, existing()).notionRemovals).toEqual([]);
+  });
+});
+

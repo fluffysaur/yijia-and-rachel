@@ -236,7 +236,7 @@ describe("after the cutover", () => {
     expect(guest).toMatchObject({ name: "Renamed On Site", church_invited: false, dinner_invited: true, table_name: "Table 9" });
   });
 
-  it("writes a category and order the admin took from Notion in the review (issue #93)", async () => {
+  it("writes a category the admin took from Notion in the review, never an order (issues #93, #114)", async () => {
     const supabase = emptyDb();
     const seeded = notionRows.map((entry) => ({ ...entry, lastEditedTime: "2026-11-20T09:00:00.000Z" }));
     await sync(supabase, seeded);
@@ -250,18 +250,16 @@ describe("after the cutover", () => {
     const planned = buildPlannedGroups(edited);
     const review = diffNotionSync(planned, await loadExisting(supabase), { cutover: true });
     expect(review.conflicts).toEqual([
-      expect.objectContaining({ guestId: guestA.id, preferred: "website", fields: [
-        expect.objectContaining({ field: "category" }),
-        expect.objectContaining({ field: "sortOrder" }),
-      ] }),
+      expect.objectContaining({ guestId: guestA.id, preferred: "notion", fields: [expect.objectContaining({ field: "category" })] }),
     ]);
+    expect(review.sortWritebacks).toEqual([guestA.id]);
 
     const chosen = diffNotionSync(planned, await loadExisting(supabase), {
       cutover: true,
       conflictChoices: { [guestA.id]: "notion" },
     });
     await applyDiff(supabase, { diff: chosen, planned });
-    expect(supabase.tables.invite_groups[0]).toMatchObject({ category: "Friends", sort_order: 4 });
+    expect(supabase.tables.invite_groups[0]).toMatchObject({ category: "Friends", sort_order: 0 });
     expect(supabase.tables.invite_groups[1]).toMatchObject({ category: "Family", sort_order: 1 });
   });
 

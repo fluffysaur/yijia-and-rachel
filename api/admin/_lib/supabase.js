@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createInvitePassword, createUniquePasswordForName, normalizeInvitePassword } from "./invitePassword.js";
 import { selectAll } from "./paged.js";
+import { readNotionChangedIds } from "./notionChanged.js";
 
 let client = null;
 
@@ -131,6 +132,7 @@ export async function listAdminInviteRows() {
     selectAll(supabase, "rsvp_responses", "*"),
   ]);
 
+  const changedIds = await readNotionChangedIds(supabase);
   const guestsByGroup = new Map();
   (guestRows ?? []).forEach((guest) => {
     const list = guestsByGroup.get(guest.invite_group_id) ?? [];
@@ -153,6 +155,8 @@ export async function listAdminInviteRows() {
         { ...inviteRow, has_submitted: Boolean(rsvp) },
         groupGuests,
       ),
+      // Notion edited this invite (or its push was held back) and the Sync review has not settled it.
+      notionChanged: changedIds.has(String(inviteRow.id)),
       rsvp,
     };
   });

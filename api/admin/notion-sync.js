@@ -1,6 +1,7 @@
 import { CUTOVER_SETTING_KEY } from "./_lib/guestListOwnership.js";
 import { jsonMethod, requireAdmin } from "./_lib/session.js";
-import { fetchNotionGuestPages, readNotionConfig } from "./_lib/notionClient.js";
+import { fetchNotionGuestPages, readNotionConfig, restoreNotionPage } from "./_lib/notionClient.js";
+import { readNotionChangedIds, updateNotionChangedIds } from "./_lib/notionChanged.js";
 import { buildPlannedGroups, diffNotionSync, parseNotionPage } from "./_lib/notionSync.js";
 import { pushToNotionSafely } from "./_lib/notionPush.js";
 import { chunk, errorMessage, forEachConcurrent, selectAll } from "./_lib/paged.js";
@@ -68,11 +69,11 @@ export async function readCutover(supabase) {
   return Boolean(data?.[0]?.value);
 }
 
-async function computeDiff(supabase, config, conflictChoices) {
+async function computeDiff(supabase, config, conflictChoices, removalChoices) {
   const pages = await fetchNotionGuestPages(config);
   const planned = buildPlannedGroups(pages.map(parseNotionPage));
   const cutover = await readCutover(supabase);
-  const diff = diffNotionSync(planned, await loadExisting(supabase), { conflictChoices, cutover });
+  const diff = diffNotionSync(planned, await loadExisting(supabase), { conflictChoices, removalChoices, cutover });
   return { diff, planned, pages };
 }
 
@@ -85,6 +86,13 @@ function readConflictChoices(body) {
   );
 }
 
+/** Admin choices for invites whose Notion page is gone: { groupId: "remove" | "restore" }. */
+function readRemovalChoices(body) {
+  const raw = body?.removalChoices;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([, choice]) => choice === "remove" || choice === "restore"));
+}
+
 /** The apply must answer exactly the conflicts found now; otherwise something changed since the review. */
 function choicesMatchConflicts(conflicts, choices) {
   const ids = conflicts.map((conflict) => conflict.guestId).sort();
@@ -92,13 +100,33 @@ function choicesMatchConflicts(conflicts, choices) {
   return ids.length === chosen.length && ids.every((id, index) => id === chosen[index]);
 }
 
-async function countPendingWritebacks(supabase) {
-  const { count, error } = await supabase
-    .from("invite_guests")
-    .select("id", { count: "exact", head: true })
-    .eq("notion_sync_pending", true);
-  if (error) throw error;
-  return count ?? 0;
+/** Guests whose website changes have not reached Notion yet, and the invites they belong to. */
+async function loadPendingWritebacks(supabase) {
+  const rows = await selectAll(supabase, "invite_guests", "id,invite_group_id", (query) =>
+    query.eq("notion_sync_pending", true),
+  );
+  return { count: rows.length, groupIds: new Set(rows.map((row) => row.invite_group_id)) };
+}
+
+/** Bring back the Notion pages the admin chose to restore, and remember the edit time that produces. */
+export async function restoreRemovedPages(supabase, config, restores) {
+  const result = { restored: 0, failed: 0 };
+  for (const restore of restores) {
+    try {
+      const page = await restoreNotionPage(config, restore.pageId);
+      result.restored += 1;
+      if (page?.last_edited_time && restore.hostGuestId) {
+        await supabase
+          .from("invite_guests")
+          .update({ notion_last_edited_at: page.last_edited_time, notion_last_synced_at: new Date().toISOString() })
+          .eq("id", restore.hostGuestId);
+      }
+    } catch (error) {
+      console.error("Notion page restore failed", error);
+      result.failed += 1;
+    }
+  }
+  return result;
 }
 
 function guestRow(fields, groupId, now, { isInsert = false } = {}) {
@@ -226,7 +254,6 @@ export async function applyDiff(supabase, { diff, planned }) {
     const seed = diff.cutover
       ? {
           ...(chosen?.category !== undefined ? { category: chosen.category } : {}),
-          ...(chosen?.sortOrder !== undefined ? { sort_order: chosen.sortOrder } : {}),
         }
       : {
           group_name: plannedGroup.groupName,
@@ -315,10 +342,20 @@ export default async function handler(req, res) {
   try {
     const supabase = getServiceClient();
     const conflictChoices = req.method === "POST" ? readConflictChoices(req.body) : {};
-    const computed = await computeDiff(supabase, config, conflictChoices);
+    const removalChoices = req.method === "POST" ? readRemovalChoices(req.body) : {};
+    const computed = await computeDiff(supabase, config, conflictChoices, removalChoices);
 
     if (req.method === "GET") {
-      res.status(200).json({ preview: { ...computed.diff, pendingWritebacks: await countPendingWritebacks(supabase) } });
+      const pending = await loadPendingWritebacks(supabase);
+      if (computed.diff.cutover) {
+        // Conflicts and removed pages found now are what the guest list editor marks "Notion changed";
+        // earlier marks stay only while the invite still has an unsent change.
+        const earlier = await readNotionChangedIds(supabase);
+        await updateNotionChangedIds(supabase, {
+          replace: [...computed.diff.notionChangedGroupIds, ...[...earlier].filter((id) => pending.groupIds.has(id))],
+        });
+      }
+      res.status(200).json({ preview: { ...computed.diff, pendingWritebacks: pending.count } });
       return;
     }
 
@@ -339,6 +376,14 @@ export default async function handler(req, res) {
       return;
     }
 
+    if (!Object.keys(removalChoices).every((id) => computed.diff.notionRemovals.some((removal) => removal.groupId === id))) {
+      res.status(409).json({
+        error: "An invite removed in Notion changed since the review. Review the removals again.",
+        preview: computed.diff,
+      });
+      return;
+    }
+
     let applied;
     try {
       applied = await applyDiff(supabase, computed);
@@ -349,6 +394,18 @@ export default async function handler(req, res) {
         partial: true,
       });
       return;
+    }
+    // What is still waiting for the admin: removed pages with no choice yet. The push below adds any invite it holds back.
+    await updateNotionChangedIds(supabase, {
+      replace: computed.diff.notionRemovals.filter((removal) => !removal.choice).map((removal) => removal.groupId),
+    });
+    const restored = await restoreRemovedPages(supabase, config, computed.diff.restores);
+    if (computed.diff.sortWritebacks.length) {
+      // The website's order always wins: mark these hosts pending so the push below overwrites Notion's Sort.
+      for (const ids of chunk(computed.diff.sortWritebacks)) {
+        const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: true }).in("id", ids);
+        if (error) throw error;
+      }
     }
     // Retry RSVP / sent / table / +1 name write-backs that failed earlier, reusing the pages just read.
     // The pull above already copied non-blank Notion +1 names in, so a name push here only fills a blank.
@@ -362,6 +419,8 @@ export default async function handler(req, res) {
         ...applied,
         writebacksRetried: (retry?.updated ?? 0) + (names?.updated ?? 0),
         writebacksFailed: (retry?.failed ?? 0) + (names?.failed ?? 0),
+        pagesRestored: restored.restored,
+        restoresFailed: restored.failed,
       },
     });
   } catch (error) {

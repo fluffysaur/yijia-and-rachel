@@ -16,6 +16,12 @@ function fakeSupabase(tables) {
         order: () => builder,
         range: (from, to) => ((window = [from, to + 1]), builder),
         update: (values) => ((patch = values), builder),
+        upsert: (values) => {
+          const stored = tables[table].find((row) => row.key === values.key);
+          if (stored) Object.assign(stored, values);
+          else tables[table].push({ ...values });
+          return builder;
+        },
         not: (column, _op, value) => (filters.push((row) => row[column] !== value), builder),
         is: (column, value) => (filters.push((row) => (row[column] ?? null) === value), builder),
         in: (column, values) => (filters.push((row) => values.includes(row[column])), builder),
@@ -135,6 +141,49 @@ describe("structure push (issue #91)", () => {
       "Church Kids": { number: 1 },
     });
     expect(guests.find((guest) => guest.id === "k2").notion_page_id).toBe("p1:child:1");
+  });
+
+  describe("when Notion was edited since the website last saw the page (issue #114)", () => {
+    const stalePage = (props = {}) => {
+      const page = notionPage("p1", { name: "Sample Host", category: "Family", sort: 1, church: true, dinner: true, ...props });
+      page.properties["Church +1"] = { checkbox: true };
+      page.properties["Dinner +1"] = { checkbox: true };
+      return page;
+    };
+    const seenBefore = (supabase) => {
+      supabase.tables.invite_guests.find((guest) => guest.id === "h1").notion_last_edited_at = "2026-11-30T00:00:00.000Z";
+    };
+
+    it("writes nothing, not even the structure, keeps the invite pending and marks it Notion changed", async () => {
+      const supabase = seed();
+      seenBefore(supabase);
+      const { fetchImpl, calls } = notionApi({ pages: { p1: stalePage({ name: "Renamed In Notion" }) } });
+      const result = await pushToNotion(supabase, { groupIds: ["g1"], includeStructure: true, gapMs: 0, fetchImpl });
+      expect(result).toMatchObject({ updated: 0, deferred: 1, failed: 0 });
+      expect(calls.some((call) => call.method === "PATCH" && call.url.endsWith("/pages/p1"))).toBe(false);
+      expect(supabase.tables.invite_guests.find((guest) => guest.id === "h1").notion_sync_pending).toBe(true);
+      const marker = supabase.tables.site_settings.find((row) => row.key === "notion_changed_groups");
+      expect(JSON.parse(marker.value)).toEqual(["g1"]);
+    });
+
+    it("still pushes a Sort-only difference: the website's order always wins", async () => {
+      const supabase = seed();
+      seenBefore(supabase);
+      const { fetchImpl, calls } = notionApi({ pages: { p1: stalePage({ sort: 9 }) } });
+      const result = await pushToNotion(supabase, { groupIds: ["g1"], includeStructure: true, gapMs: 0, fetchImpl });
+      expect(result).toMatchObject({ updated: 1, deferred: 0 });
+      const patch = calls.find((call) => call.method === "PATCH" && call.url.endsWith("/pages/p1"));
+      expect(patch.body.properties).toEqual({ Sort: { number: 1 } });
+    });
+
+    it("clears the marker once the push goes through", async () => {
+      const supabase = seed();
+      supabase.tables.site_settings.push({ key: "notion_changed_groups", value: JSON.stringify(["g1"]) });
+      const { fetchImpl } = notionApi({ pages: { p1: stalePage({ sort: 9 }) } });
+      await pushToNotion(supabase, { groupIds: ["g1"], includeStructure: true, gapMs: 0, fetchImpl });
+      const marker = supabase.tables.site_settings.find((row) => row.key === "notion_changed_groups");
+      expect(JSON.parse(marker.value)).toEqual([]);
+    });
   });
 
   it("creates a page for a website-only invite, links it, and keys its slots for the next sync", async () => {

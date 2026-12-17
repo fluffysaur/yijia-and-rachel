@@ -2,11 +2,14 @@
 // Rows are flagged notion_sync_pending before writing and cleared on success, so anything
 // left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
 // A page edited in Notion since we last saw it is not overwritten: the guest stays pending and
-// the next sync review shows it as a conflict for the admin to settle (issue #28).
+// the next sync review shows it as a conflict for the admin to settle (issue #28). Since #114 that
+// holds the whole write, structure included, and marks the invite "Notion changed". Only a Sort-only
+// write goes through: the website's order always wins.
 // With includeStructure (issue #91, after the cutover) the website also owns each invite's name,
 // category, order (Sort), invited events and +1 / kid slots: new invites get a Notion page, changed
 // ones are updated in place, and removed ones are archived (see archiveGroupPages).
 import { CUTOVER_SETTING_KEY } from "./guestListOwnership.js";
+import { updateNotionChangedIds } from "./notionChanged.js";
 import {
     archiveNotionPage,
     createNotionPage,
@@ -36,6 +39,11 @@ function editedInNotionSince(page, guest) {
     const edited = page?.last_edited_time;
     const seen = guest.notion_last_edited_at;
     return Boolean(edited && seen) && Date.parse(edited) > Date.parse(seen);
+}
+
+/** Whether a page write has anything beyond Sort, which never counts as a Notion edit to protect. */
+function writesBeyondSort(write) {
+    return Boolean(write) && Object.keys(write).some((name) => name !== "Sort");
 }
 
 /** Paged select, split into `.in()` chunks when `ids` is given (null means no id filter). */
@@ -220,6 +228,8 @@ export async function pushToNotion(
     );
 
     const done = [];
+    const doneGroups = new Set();
+    const heldGroups = new Set();
     const seen = [];
     const updateContext = { answered, groups, plusOneNames, includeTable, includePlusOneName };
     const started = Date.now();
@@ -259,20 +269,22 @@ export async function pushToNotion(
             const cachedPage = created ?? pages?.get(pageId);
             let page = cachedPage ?? (await fetchNotionPage(config, pageId, fetchImpl));
             let { rsvpUpdate, update } = buildGuestUpdate(guest, page, updateContext);
-            // The website owns the structure, so a Notion edit never blocks it.
             let structureUpdate = desired ? buildStructureUpdate(desired, page) : null;
-            let blocked = Boolean(update) && editedInNotionSince(page, guest);
+            const held = () =>
+                writesBeyondSort(update || structureUpdate ? { ...update, ...structureUpdate } : null) &&
+                editedInNotionSince(page, guest);
+            let blocked = held();
             // Cached pages come from earlier in the sync run: re-read before writing "Invited"
             // so a Notion reply entered mid-sync is never overwritten.
             if (!blocked && cachedPage && !created && rsvpUpdate?.RSVP?.status?.name === "Invited") {
                 page = await fetchNotionPage(config, pageId, fetchImpl);
                 ({ update } = buildGuestUpdate(guest, page, updateContext));
                 structureUpdate = desired ? buildStructureUpdate(desired, page) : null;
-                blocked = Boolean(update) && editedInNotionSince(page, guest);
+                blocked = held();
             }
             if (blocked) {
-                // Left pending: the next sync review decides which side to keep.
-                if (structureUpdate) await updateNotionPage(config, pageId, structureUpdate, fetchImpl);
+                // Nothing is written, structure included. Left pending: the next sync review decides which side to keep.
+                heldGroups.add(guest.invite_group_id);
                 result.deferred += 1;
                 continue;
             }
@@ -290,6 +302,7 @@ export async function pushToNotion(
                 await linkGroupToPage(supabase, groups.get(guest.invite_group_id), rows, rows.find((row) => row.id === guest.id), pageId);
             }
             done.push(guest.id);
+            doneGroups.add(guest.invite_group_id);
         } catch (error) {
             result.failed += 1;
             result.errors.push(error instanceof Error ? error.message : String(error));
@@ -297,6 +310,12 @@ export async function pushToNotion(
     }
 
     await setPending(supabase, done, false);
+    if (structure) {
+        await updateNotionChangedIds(supabase, {
+            add: [...heldGroups],
+            remove: [...doneGroups].filter((id) => !heldGroups.has(id)),
+        });
+    }
     const now = new Date().toISOString();
     await forEachConcurrent(seen, async ({ id, at }) => {
         const { error } = await supabase
