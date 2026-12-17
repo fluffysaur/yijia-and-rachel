@@ -23,8 +23,13 @@ function cleanGuest(guest) {
     remarks: String(guest.remarks ?? "").trim(),
     churchCheckedIn: Boolean(guest.churchCheckedIn),
     dinnerCheckedIn: Boolean(guest.dinnerCheckedIn),
+    // Optional: who is invited to which event (the guest list editor, issue #92).
+    churchInvited: typeof guest.churchInvited === "boolean" ? guest.churchInvited : undefined,
+    dinnerInvited: typeof guest.dinnerInvited === "boolean" ? guest.dinnerInvited : undefined,
   };
 }
+
+const addableSlots = new Set(["plus_one", "child"]);
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["PUT", "POST", "DELETE"])) return;
@@ -67,21 +72,41 @@ export default async function handler(req, res) {
     const invitePassword = String(input.invitePassword || input.invite_password || "").trim();
     const rawGuests = Array.isArray(input.guests) ? input.guests : [];
 
-    const { data: currentGuests, error: currentGuestsError } = await supabase
+    const { data: allGuests, error: currentGuestsError } = await supabase
       .from("invite_guests")
       .select("*")
       .eq("invite_group_id", req.query.id);
     if (currentGuestsError) throw currentGuestsError;
+
+    // Only this invite's +1 and child slots can be removed, never a main guest.
+    const isSlotRow = (guest) => Boolean(guest.is_plus_one) || (guest.slot_type ?? "guest") !== "guest";
+    const removeIds = new Set(
+      (Array.isArray(input.removeGuestIds) ? input.removeGuestIds : []).map(String),
+    );
+    const removedGuests = (allGuests ?? []).filter((guest) => removeIds.has(String(guest.id)) && isSlotRow(guest));
+    const removedIds = new Set(removedGuests.map((guest) => guest.id));
+    const currentGuests = (allGuests ?? []).filter((guest) => !removedIds.has(guest.id));
 
     const newName = typeof input.groupName === "string" ? input.groupName.trim() : "";
     const groupName = newName || currentGroup.group_name;
     const hasCategory = Object.hasOwn(input, "category");
     const category = hasCategory ? cleanCategory(input.category) : (currentGroup.category ?? null);
     const reorder = (hasCategory && category !== (currentGroup.category ?? null)) || Number.isInteger(input.position);
-    const cleanedGuests = applyGuestEdits(currentGuests ?? [], rawGuests.map(cleanGuest)).map((guest) => ({
-      ...guest,
-      customName: guest.isPlusOne ? guest.customName : null,
-    }));
+    const cleanedEdits = rawGuests.map(cleanGuest);
+    const invitedById = new Map(cleanedEdits.map((guest) => [guest.id, guest]));
+    const cleanedGuests = applyGuestEdits(currentGuests ?? [], cleanedEdits).map((guest) => {
+      const edit = invitedById.get(guest.id);
+      const churchInvited = edit?.churchInvited ?? guest.churchInvited;
+      const dinnerInvited = edit?.dinnerInvited ?? guest.dinnerInvited;
+      return {
+        ...guest,
+        customName: guest.isPlusOne ? guest.customName : null,
+        churchInvited,
+        dinnerInvited,
+        churchAttending: Boolean(churchInvited && guest.churchAttending),
+        dinnerAttending: Boolean(dinnerInvited && guest.dinnerAttending),
+      };
+    });
 
     const normalizedPassword = normalizeInvitePassword(invitePassword);
     if (!invitePassword || !normalizedPassword) {
@@ -107,6 +132,25 @@ export default async function handler(req, res) {
     }
 
     const now = new Date().toISOString();
+    // New +1 or child slots from the editor go last on the invite; Notion gets them in the push below.
+    const newSlots = (Array.isArray(input.addGuests) ? input.addGuests : [])
+      .filter((slot) => addableSlots.has(slot?.slotType))
+      .map((slot, index) => ({
+        invite_group_id: req.query.id,
+        name: slot.slotType === "child" ? "Child" : "Plus One",
+        sort_order: Math.max(-1, ...cleanedGuests.map((guest) => Number(guest.sortOrder ?? 0))) + 1 + index,
+        is_plus_one: true,
+        slot_type: slot.slotType,
+        custom_name: null,
+        church_invited: Boolean(slot.churchInvited),
+        dinner_invited: Boolean(slot.dinnerInvited),
+        church_attending: false,
+        dinner_attending: false,
+        dinner_meal: normalizeDinnerMealOption(undefined),
+        dietary_preference: "",
+        remarks: "",
+        notion_sync_pending: true,
+      }));
     const { data: groupData, error: groupError } = await supabase
       .from("invite_groups")
       .update({
@@ -152,6 +196,22 @@ export default async function handler(req, res) {
         { onConflict: "id" },
       );
       if (upsertError) throw upsertError;
+    }
+
+    if (removedGuests.length) {
+      // Slots have no Notion page of their own; the push below renumbers the host's slot keys and
+      // lowers its +1 / kids counts.
+      const { error: removeError } = await supabase
+        .from("invite_guests")
+        .delete()
+        .eq("invite_group_id", req.query.id)
+        .in("id", [...removedIds]);
+      if (removeError) throw removeError;
+    }
+
+    if (newSlots.length) {
+      const { error: slotsError } = await supabase.from("invite_guests").insert(newSlots);
+      if (slotsError) throw slotsError;
     }
 
     // Changing attendance on an RSVP pulled from Notion makes it a website RSVP, so the next

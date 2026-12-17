@@ -38,6 +38,9 @@ import {
 import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
 import { inviteTemplatesPath } from "../adminPaths";
 import { countActiveFilters } from "../../../lib/activeFilterCount";
+import { orderInvites } from "../../../lib/inviteList";
+import { InviteListEditor } from "./InviteListEditor";
+import { InviteEditorTable } from "./InviteEditorTable";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -234,20 +237,6 @@ function FilterSelect({
     );
 }
 
-function GuestNameList({ guests }: { guests: InviteGuest[] }) {
-    return (
-        <>
-            {guests.map((guest, index) => (
-                <span key={guest.id}>
-                    {index > 0 ? ", " : ""}
-                    {getGuestDisplayName(guest)}
-                    {guest.isPlusOne ? <PlusOneBadge /> : null}
-                </span>
-            ))}
-        </>
-    );
-}
-
 export function InviteGroupsSection({
     rows,
     filter,
@@ -261,6 +250,10 @@ export function InviteGroupsSection({
     onInviteMessage,
     onEditRsvp,
     onRetryNotion,
+    onMoveInvite,
+    onAddInvite,
+    onToggleGuestInvited,
+    onRemoveGuest,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -274,6 +267,10 @@ export function InviteGroupsSection({
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
     onRetryNotion?: (row: AdminInviteRow) => void;
+    onMoveInvite?: (id: string, category: string | null, position: number) => void;
+    onAddInvite?: (name: string, category: string | null, position: number) => void;
+    onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
+    onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
 }) {
     const toolbarMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
@@ -413,7 +410,7 @@ export function InviteGroupsSection({
 
     const masterRows = useMemo(
         () =>
-            rows.filter((row) => {
+            orderInvites(rows).filter((row) => {
                 const checkedTotal = row.guests.reduce(
                     (count, g) => count + (g.churchCheckedIn ? 1 : 0) + (g.dinnerCheckedIn ? 1 : 0),
                     0,
@@ -691,67 +688,6 @@ export function InviteGroupsSection({
         </div>
     );
 
-    const renderMasterCards = () => (
-        <ul aria-label="Invites list" className="space-y-3">
-            {masterPagination.pageItems.map((row) => {
-                const churchGuests = row.guests.filter((g) => g.churchInvited);
-                const dinnerGuests = row.guests.filter((g) => g.dinnerInvited);
-                const remarks = joinRemarks(row.rsvp?.generalNotes, ...row.guests.map((g) => g.remarks));
-
-                return (
-                    <li
-                        key={row.id}
-                        className="rounded-xs border border-taupe/20 bg-cream/30 p-4 shadow-xs"
-                    >
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-taupe/15 pb-3">
-                            <p className="min-w-0 flex-1 basis-40 font-display text-xl leading-snug text-ink">
-                                {getInviteName(row)}
-                            </p>
-                            <div className="shrink-0 text-sm text-ink/80">
-                                <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
-                            </div>
-                        </div>
-
-                        <div className="mt-3 space-y-2 text-base leading-relaxed text-ink/80">
-                            {churchGuests.length > 0 ? (
-                                <p>
-                                    <span className="font-medium text-ink">Church: </span>
-                                    <GuestNameList guests={churchGuests} />
-                                    <span className="ml-2 text-caption text-ink/70">
-                                        ({churchGuests.length} invited)
-                                    </span>
-                                </p>
-                            ) : null}
-                            {dinnerGuests.length > 0 ? (
-                                <p>
-                                    <span className="font-medium text-ink">Dinner: </span>
-                                    <GuestNameList guests={dinnerGuests} />
-                                    <span className="ml-2 text-caption text-ink/70">
-                                        ({dinnerGuests.length} invited)
-                                    </span>
-                                </p>
-                            ) : null}
-                            {remarks ? (
-                                <p className="text-sm text-ink/80">
-                                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                        Remarks:{" "}
-                                    </span>
-                                    {remarks}
-                                </p>
-                            ) : null}
-                        </div>
-
-                        <MobileCardActions
-                            row={row}
-                            onInviteMessage={onInviteMessage}
-                            onEditRsvp={onEditRsvp}
-                        />
-                    </li>
-                );
-            })}
-        </ul>
-    );
-
     const renderAttendeeCards = (eventType: CheckInEventType) => {
         const items = eventType === "ceremony" ? churchPagination.pageItems : dinnerPagination.pageItems;
         return (
@@ -821,48 +757,6 @@ export function InviteGroupsSection({
             </ul>
         );
     };
-
-    const renderMasterRows = () =>
-        masterPagination.pageItems.map((row) => {
-            const churchGuests = row.guests.filter((g) => g.churchInvited);
-            const dinnerGuests = row.guests.filter((g) => g.dinnerInvited);
-            const remarks = joinRemarks(row.rsvp?.generalNotes, ...row.guests.map((g) => g.remarks));
-
-            return (
-                <tr key={row.id} className="transition-colors hover:bg-cream/25">
-                    <td className="py-3 pl-4 pr-4 sm:pl-6">
-                        <span className="block font-medium text-ink">{getInviteName(row)}</span>
-                    </td>
-                    <td className="py-3 pr-4">
-                        <div className="space-y-2">
-                            {churchGuests.length > 0 ? (
-                                <p>
-                                    <span className="font-medium">Church: </span>
-                                    <GuestNameList guests={churchGuests} />
-                                    <span className="ml-2 text-caption text-ink/65">
-                                        ({churchGuests.length} invited)
-                                    </span>
-                                </p>
-                            ) : null}
-                            {dinnerGuests.length > 0 ? (
-                                <p>
-                                    <span className="font-medium">Dinner: </span>
-                                    <GuestNameList guests={dinnerGuests} />
-                                    <span className="ml-2 text-caption text-ink/65">
-                                        ({dinnerGuests.length} invited)
-                                    </span>
-                                </p>
-                            ) : null}
-                        </div>
-                    </td>
-                    <td className="py-3 pr-4">
-                        <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
-                    </td>
-                    <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
-                    <td className="py-3 pr-4 sm:pr-6">{renderActionButton(row.id, row)}</td>
-                </tr>
-            );
-        });
 
     const renderChurchRows = () =>
         churchPagination.pageItems.map(({ key, row, guest, displayName, checked, remarks }) => (
@@ -1337,7 +1231,16 @@ export function InviteGroupsSection({
                         ) : null}
                     </div>
                 ) : view === "master" ? (
-                    renderMasterCards()
+                    <InviteListEditor
+                        pageRows={masterPagination.pageItems}
+                        allRows={rows}
+                        canEdit={!hasActiveFilters}
+                        onEditRsvp={onEditRsvp}
+                        onInviteMessage={onInviteMessage}
+                        onRetryNotion={onRetryNotion}
+                        onMoveInvite={onMoveInvite}
+                        onAddInvite={onAddInvite}
+                    />
                 ) : view === "church" ? (
                     renderAttendeeCards("ceremony")
                 ) : (
@@ -1351,19 +1254,36 @@ export function InviteGroupsSection({
                     isFullscreen ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15" : "overflow-y-visible"
                 }`}
             >
+                {view === "master" ? (
+                    <InviteEditorTable
+                        pageRows={masterPagination.pageItems}
+                        allRows={rows}
+                        canEdit={!hasActiveFilters}
+                        loading={loading}
+                        renderActions={(row) => renderActionButton(row.id, row)}
+                        onInviteMessage={onInviteMessage}
+                        onRetryNotion={onRetryNotion}
+                        onMoveInvite={onMoveInvite}
+                        onAddInvite={onAddInvite}
+                        onToggleGuestInvited={onToggleGuestInvited}
+                        onRemoveGuest={onRemoveGuest}
+                        emptyState={
+                            <>
+                                No matching records found.
+                                {hasActiveFilters ? (
+                                    <div className="mt-4 not-italic">
+                                        <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                            Clear filters
+                                        </Button>
+                                    </div>
+                                ) : null}
+                            </>
+                        }
+                    />
+                ) : (
                 <table className="w-full min-w-180 text-left text-sm">
                     <thead className="sticky top-0 z-10 border-b border-taupe/15 bg-white text-taupe shadow-xs">
-                        {view === "master" ? (
-                            <tr>
-                                <th className="bg-white py-3 pl-4 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:pl-6">Invite</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Guests</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
-                                <th className="w-16 bg-white py-3 pr-4 text-right text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-20 sm:pr-6">
-                                    <span className="sr-only">Actions</span>
-                                </th>
-                            </tr>
-                        ) : view === "church" ? (
+                        {view === "church" ? (
                             <tr>
                                 <th
                                     className="w-20 whitespace-nowrap bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-24 sm:pl-6"
@@ -1441,11 +1361,11 @@ export function InviteGroupsSection({
                                 </td>
                             </tr>
                         ) : null}
-                        {!loading && view === "master" ? renderMasterRows() : null}
                         {!loading && view === "church" ? renderChurchRows() : null}
                         {!loading && view === "dinner" ? renderDinnerRows() : null}
                     </tbody>
                 </table>
+                )}
             </div>
 
             {loading ? null : (

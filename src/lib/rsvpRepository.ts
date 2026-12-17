@@ -18,6 +18,7 @@ import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { readAccessSession, sessionDurationForRole, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
 import { buildAdminSummary } from "./adminSummary";
+import { applyMove, cleanCategoryInput } from "./inviteList";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import {
   createUniquePasswordForName,
@@ -418,13 +419,39 @@ export type AdminGuestEdit = Pick<
   | "remarks"
   | "churchCheckedIn"
   | "dinnerCheckedIn"
->;
+> &
+  Partial<Pick<InviteGuest, "churchInvited" | "dinnerInvited">>;
+
+/** A +1 or child slot to add to an invite. */
+export type AdminNewSlot = { slotType: "plus_one" | "child"; churchInvited: boolean; dinnerInvited: boolean };
+
+function makeDemoSlot(slot: AdminNewSlot, sortOrder: number): InviteGuest {
+  return normalizeGuest(
+    {
+      name: slot.slotType === "child" ? "Child" : "Plus One",
+      isPlusOne: true,
+      slotType: slot.slotType,
+      churchInvited: slot.churchInvited,
+      dinnerInvited: slot.dinnerInvited,
+      notionRsvpStatus: null,
+    },
+    sortOrder,
+  );
+}
 
 export async function updateAdminInviteGroup(input: {
   id: string;
   invitePassword: string;
   guests: AdminGuestEdit[];
   notes: string;
+  groupName?: string;
+  /** Pass null to clear the category; omit to leave it alone. */
+  category?: string | null;
+  /** 0-based position among the target category's other invites. */
+  position?: number;
+  addGuests?: AdminNewSlot[];
+  /** +1 or child slots to remove; main guests are never removed. */
+  removeGuestIds?: string[];
 }) {
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();
@@ -449,13 +476,32 @@ export async function updateAdminInviteGroup(input: {
     }
 
     const editById = new Map(input.guests.map((guest) => [guest.id, guest]));
-    const updated = withDemoInviteDefaults({
+    const removeIds = new Set(input.removeGuestIds ?? []);
+    const guests = existing.guests
+      .filter((guest) => !(removeIds.has(guest.id) && guest.isPlusOne))
+      .map((guest) => {
+        const merged = { ...guest, ...editById.get(guest.id) };
+        return {
+          ...merged,
+          churchAttending: Boolean(merged.churchInvited && merged.churchAttending),
+          dinnerAttending: Boolean(merged.dinnerInvited && merged.dinnerAttending),
+        };
+      });
+    (input.addGuests ?? []).forEach((slot, index) => guests.push(makeDemoSlot(slot, guests.length + index)));
+    let updated = withDemoInviteDefaults({
       ...existing,
       invitePassword: trimmedPassword,
-      guests: existing.guests.map((guest) => ({ ...guest, ...editById.get(guest.id) })),
+      groupName: input.groupName?.trim() || existing.groupName,
+      category: input.category === undefined ? (existing.category ?? null) : cleanCategoryInput(input.category),
+      guests,
       notes: input.notes.trim() || null,
     });
-    writeDemoInviteGroups(invites.map((invite) => (invite.id === input.id ? updated : invite)));
+    let all = invites.map((invite) => (invite.id === input.id ? updated : invite));
+    if (input.category !== undefined || input.position !== undefined) {
+      all = applyMove(all, input.id, updated.category ?? null, input.position ?? Number.MAX_SAFE_INTEGER);
+      updated = all.find((invite) => invite.id === input.id) as InviteGroup;
+    }
+    writeDemoInviteGroups(all);
     return updated;
   }
 
@@ -464,6 +510,64 @@ export async function updateAdminInviteGroup(input: {
     body: JSON.stringify(input),
   });
   return payload.invite;
+}
+
+/** Create an invite with a main guest; the site owns the guest list and pushes it to Notion. */
+export async function createAdminInvite(input: {
+  groupName: string;
+  category: string | null;
+  /** 0-based position among the category's invites; omit for the end. */
+  position?: number;
+  churchInvited?: boolean;
+  dinnerInvited?: boolean;
+}): Promise<InviteGroup> {
+  const groupName = input.groupName.trim();
+  if (!groupName) throw new Error("An invite needs a name.");
+  const category = cleanCategoryInput(input.category);
+  // A new invite is church only unless chosen otherwise.
+  const churchInvited = input.churchInvited ?? true;
+  const dinnerInvited = input.dinnerInvited ?? false;
+
+  if (!getSupabaseBrowserClient()) {
+    const invites = readDemoInviteGroups();
+    const invitePassword = createUniquePasswordForName(
+      groupName,
+      new Set(invites.map((invite) => normalizeInvitePassword(invite.invitePassword ?? ""))),
+    );
+    const created = withDemoInviteDefaults({
+      id: crypto.randomUUID(),
+      groupName,
+      invitePassword,
+      category,
+      sortOrder: 0,
+      guests: [normalizeGuest({ name: groupName, churchInvited, dinnerInvited }, 0)],
+    });
+    const all = applyMove([...invites, created], created.id, category, input.position ?? Number.MAX_SAFE_INTEGER);
+    writeDemoInviteGroups(all);
+    return all.find((invite) => invite.id === created.id) as InviteGroup;
+  }
+
+  const payload = await adminApiJson<{ invite: InviteGroup }>("/api/admin/invites", {
+    method: "POST",
+    body: JSON.stringify({
+      groupName,
+      category,
+      position: input.position,
+      guests: [{ name: groupName, slotType: "guest", churchInvited, dinnerInvited }],
+    }),
+  });
+  return payload.invite;
+}
+
+/** Remove an invite; its Notion pages are archived first (restorable in Notion for 30 days). */
+export async function deleteAdminInvite(inviteGroupId: string): Promise<void> {
+  if (!getSupabaseBrowserClient()) {
+    writeDemoInviteGroups(readDemoInviteGroups().filter((invite) => invite.id !== inviteGroupId));
+    writeDemoResponses(readDemoResponses().filter((response) => response.inviteGroupId !== inviteGroupId));
+    return;
+  }
+
+  await adminApiJson<{ removed: boolean }>(`/api/admin/invites/${inviteGroupId}`, { method: "DELETE" });
 }
 
 export async function updateAdminRsvp(response: RsvpResponse) {

@@ -70,12 +70,16 @@ function Harness({
     saveError = null,
     onSave = vi.fn(),
     onClose = vi.fn(),
+    categories = [],
+    onRemove,
 }: {
     initialState: AdminRsvpEditState;
     open?: boolean;
     saveError?: string | null;
     onSave?: () => void;
     onClose?: () => void;
+    categories?: string[];
+    onRemove?: () => void;
 }) {
     const [editingRow, setEditingRow] = useState<AdminRsvpEditState | null>(initialState);
 
@@ -88,6 +92,8 @@ function Harness({
             saveError={saveError}
             onSave={onSave}
             onClose={onClose}
+            categories={categories}
+            onRemove={onRemove}
         />
     );
 }
@@ -98,7 +104,7 @@ describe("EditRsvpModal", () => {
         render(<Harness initialState={makeEditState({ withRsvp: true })} onSave={onSave} />);
 
         fireEvent.change(screen.getByLabelText("RSVP status"), { target: { value: "pending" } });
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(onSave).not.toHaveBeenCalled();
         expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
@@ -113,7 +119,7 @@ describe("EditRsvpModal", () => {
         render(<Harness initialState={makeEditState({ withRsvp: true })} onSave={onSave} onClose={onClose} />);
 
         fireEvent.change(screen.getByLabelText("RSVP status"), { target: { value: "pending" } });
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
 
@@ -123,14 +129,14 @@ describe("EditRsvpModal", () => {
         expect(onClose).not.toHaveBeenCalled();
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
         expect(screen.getByLabelText("RSVP status")).toHaveValue("pending");
-        expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     });
 
     it("saves an invite with an existing RSVP without confirmation when status stays RSVPed", () => {
         const onSave = vi.fn();
         render(<Harness initialState={makeEditState({ withRsvp: true })} onSave={onSave} />);
 
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -141,7 +147,7 @@ describe("EditRsvpModal", () => {
         render(<Harness initialState={makeEditState({ withRsvp: false })} onSave={onSave} />);
 
         fireEvent.change(screen.getByLabelText("Internal notes"), { target: { value: "Updated note" } });
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -153,7 +159,7 @@ describe("EditRsvpModal", () => {
 
         fireEvent.change(screen.getByLabelText("RSVP status"), { target: { value: "submitted" } });
         fireEvent.change(screen.getByLabelText("RSVP status"), { target: { value: "pending" } });
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(screen.queryByText(/delete the guest's reply/i)).toBeNull();
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -188,7 +194,7 @@ describe("EditRsvpModal", () => {
             />,
         );
 
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Close Edit Invite & RSVP" }));
@@ -235,7 +241,7 @@ describe("EditRsvpModal", () => {
             />,
         );
 
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
         expect(screen.getByLabelText("Invite password")).toBeDisabled();
 
@@ -286,7 +292,8 @@ describe("EditRsvpModal attending toggles", () => {
     it("shows 44px toggle tiles instead of checkboxes and flips attendance", () => {
         render(<Harness initialState={makeEditState({ withRsvp: true })} />);
 
-        expect(screen.queryByRole("checkbox")).toBeNull();
+        // Attendance uses toggle tiles; the only checkboxes are the invited-to-event ones.
+        expect(screen.queryByRole("checkbox", { name: /attend/i })).toBeNull();
         const church = screen.getByRole("button", { name: "Church" });
         expect(church).toHaveAttribute("aria-pressed", "true");
         expect(church.className).toContain("min-h-11");
@@ -323,7 +330,7 @@ describe("EditRsvpModal on phones", () => {
         const heading = screen.getByRole("heading", { name: "Guest 2 of 2" });
         expect(heading).toHaveFocus();
         expect(screen.getByRole("button", { name: /Demo Guest/ })).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
         fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
         fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -333,7 +340,7 @@ describe("EditRsvpModal on phones", () => {
         const rows = within(screen.getByRole("list", { name: "Guests" })).getAllByRole("listitem");
         expect(rows[1]).toHaveTextContent("Dinner ✗");
 
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
 
@@ -368,7 +375,7 @@ describe("EditRsvpModal on phones", () => {
         const state: AdminRsvpEditState = { ...makeTwoGuestState(), rsvpStatus: "pending" };
         const { rerender } = render(<Harness initialState={state} />);
 
-        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
         expect(screen.getByText(/delete the guest's reply/i)).toBeInTheDocument();
 
@@ -378,6 +385,94 @@ describe("EditRsvpModal on phones", () => {
 
         expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
         expect(screen.getByRole("alert")).toHaveTextContent("Invite password is required.");
-        expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    });
+});
+
+describe("EditRsvpModal people and removal", () => {
+    it("lists people with church and dinner checkboxes and adds a +1 and a child", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} />);
+
+        const church = screen.getByRole("checkbox", { name: "Church for Demo Guest" });
+        expect(church).toBeChecked();
+        fireEvent.click(church);
+        expect(screen.getByRole("checkbox", { name: "Church for Demo Guest" })).not.toBeChecked();
+
+        fireEvent.click(screen.getByRole("button", { name: "Add +1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        expect(people.getAllByRole("listitem")).toHaveLength(3);
+        expect(people.getByText("+1")).toBeInTheDocument();
+        expect(people.getByText("Child", { selector: "span.uppercase" })).toBeInTheDocument();
+    });
+
+    it("edits the category with autocomplete from existing categories", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} categories={["Family", "Friends"]} />);
+        const input = screen.getByLabelText("Category");
+        expect(input).toHaveAttribute("placeholder", "No category");
+        expect(document.querySelectorAll("datalist option")).toHaveLength(2);
+        fireEvent.change(input, { target: { value: "Colleagues" } });
+        expect(screen.getByLabelText("Category")).toHaveValue("Colleagues");
+    });
+
+    it("asks before removing an invite, and Keep returns to the footer", () => {
+        mockPhone(false);
+        const onRemove = vi.fn();
+        render(<Harness initialState={makeEditState({ withRsvp: false })} onRemove={onRemove} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+        expect(screen.getByText("Remove this invite?")).toBeInTheDocument();
+        expect(screen.getByText(/Notion pages are archived and can be restored for 30 days/)).toBeInTheDocument();
+        expect(onRemove).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(screen.queryByText("Remove this invite?")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+        fireEvent.click(screen.getByRole("button", { name: "Remove invite" }));
+        expect(onRemove).toHaveBeenCalledTimes(1);
+    });
+
+    it("adds new slots church only, removes an unreplied slot at once and never offers x on the main guest", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} />);
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        // New slots copy the main guest's invited events (the fixture's main guest has both).
+        expect(people.getByRole("checkbox", { name: "Church for Child" })).toBeChecked();
+        expect(people.getByRole("checkbox", { name: "Dinner for Child" })).toBeChecked();
+        fireEvent.click(people.getByRole("checkbox", { name: "Dinner for Demo Guest" }));
+        fireEvent.click(people.getByRole("button", { name: "Remove child" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        expect(people.getByRole("checkbox", { name: "Dinner for Child" })).not.toBeChecked();
+        expect(people.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
+        fireEvent.click(people.getByRole("button", { name: "Remove child" }));
+        expect(people.queryByRole("button", { name: "Remove child" })).toBeNull();
+    });
+
+    it("marks a saved slot removed, and asks first when it has replied", () => {
+        mockPhone(false);
+        const base = makeEditState({ withRsvp: true });
+        const slot = {
+            ...base.editGuests[0],
+            id: "slot-1",
+            fullName: "Plus One",
+            isPlusOne: true,
+            slotType: "plus_one" as const,
+            churchAttending: true,
+        };
+        render(<Harness initialState={{ ...base, editGuests: [base.editGuests[0], slot] }} />);
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
+        expect(screen.getByText("This +1 has replied. Removing them deletes their reply.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(people.getByRole("button", { name: "Remove +1" })).toBeInTheDocument();
+        fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
+        const confirm = screen.getByText(/has replied/).closest("div") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+        expect(people.queryByRole("button", { name: "Remove +1" })).toBeNull();
+        expect(people.getAllByRole("listitem")).toHaveLength(1);
     });
 });

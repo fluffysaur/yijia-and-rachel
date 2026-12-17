@@ -1,4 +1,4 @@
-import type { DinnerMealOption, InviteGroup, RsvpResponse } from "../../types/rsvp";
+import type { DinnerMealOption, GuestSlotType, InviteGroup, RsvpResponse } from "../../types/rsvp";
 
 export type AdminInviteRow = InviteGroup & { rsvp: RsvpResponse | null };
 
@@ -16,6 +16,11 @@ export type EditableGuestRow = {
     remarks: string;
     churchCheckedIn: boolean;
     dinnerCheckedIn: boolean;
+    slotType?: GuestSlotType;
+    /** A +1 or child added in this edit that has not been saved yet. */
+    isNew?: boolean;
+    /** A +1 or child marked for removal; applied when the invite is saved. */
+    removed?: boolean;
 };
 
 export type AdminRsvpEditState = AdminInviteRow & {

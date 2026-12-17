@@ -108,7 +108,7 @@ describe("InviteGroupsSection", () => {
       />,
     );
     expect(screen.getAllByText(/Not saved to Notion/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Retry/ })[0]);
     expect(onRetryNotion).toHaveBeenCalledWith(expect.objectContaining({ id: "invite-1" }));
   });
 
@@ -254,32 +254,27 @@ describe("InviteGroupsSection", () => {
     );
 
     const mobileMasterList = screen.getByRole("list", { name: "Invites list" });
-    expect(mobileMasterList.parentElement?.className).toContain("lg:hidden");
-    expect(screen.getByRole("table").parentElement?.className).toContain("hidden");
-    expect(screen.getByRole("table").parentElement?.className).toContain("lg:block");
+    expect(screen.getByTestId("invite-list-scroller").className).toContain("lg:hidden");
+    expect(screen.getByRole("table", { name: "Invites table" }).parentElement?.className).toContain("hidden");
+    expect(screen.getByRole("table", { name: "Invites table" }).parentElement?.className).toContain("lg:block");
 
     const cards = within(mobileMasterList).getAllByRole("listitem");
     expect(cards).toHaveLength(2);
 
     const firstCard = cards[0];
     expect(within(firstCard).getByText("Alice Tan & Bob Tan")).toBeInTheDocument();
-    expect(within(firstCard).getByText(/Looking forward!/)).toBeInTheDocument();
+    expect(within(firstCard).getByText("2 guests")).toBeInTheDocument();
 
-    const inviteMsgBtn = within(firstCard).getByRole("button", { name: "Invite message" });
-    const editBtn = within(firstCard).getByRole("button", { name: "Edit" });
-    expect(inviteMsgBtn.className).toContain("min-h-11");
-    expect(editBtn.className).toContain("min-h-11");
+    const inviteMsgBtn = within(firstCard).getByRole("button", { name: "Invite message for Alice Tan & Bob Tan" });
+    const editBtn = within(firstCard).getByRole("button", { name: "Edit Alice Tan & Bob Tan" });
+    expect(inviteMsgBtn.className).toContain("size-11");
+    expect(editBtn.className).toContain("min-h-14");
 
     fireEvent.click(inviteMsgBtn);
     expect(handleInviteMessage).toHaveBeenCalledWith(mockRows[0]);
 
     fireEvent.click(editBtn);
     expect(handleEditRsvp).toHaveBeenCalledWith(mockRows[0]);
-
-    const notInvitedBtn = within(cards[1]).getByRole("button", { name: "Not invited" });
-    expect(notInvitedBtn.className).toContain("min-h-11");
-    fireEvent.click(notInvitedBtn);
-    expect(handleInviteMessage).toHaveBeenCalledWith(pendingRow);
 
     // Switch to Dinner view and verify check-in toggle and meal/dietary details on mobile cards
     fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
@@ -357,8 +352,8 @@ describe("InviteGroupsSection pagination", () => {
 
   it("renders 50 master rows per page and navigates with Next", () => {
     render(<Harness />);
-    const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(51);
+    const table = screen.getByRole("table", { name: "Invites table" });
+    expect(table.querySelectorAll("[data-invite-row]")).toHaveLength(50);
     expect(screen.getByText("Showing 1–50 of 60")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
@@ -590,7 +585,7 @@ describe("InviteGroupsSection phone fullscreen", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
     const bar = screen.getByTestId("fullscreen-bar");
-    const scroller = screen.getByRole("list", { name: /invite/i }).parentElement as HTMLElement;
+    const scroller = screen.getByTestId("invite-list-scroller");
 
     act(() => {
       scroller.scrollTop = 120;

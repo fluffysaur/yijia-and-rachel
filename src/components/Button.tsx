@@ -5,6 +5,8 @@ import { clsx } from "clsx";
 const variants = {
   primary: "border border-ink bg-ink text-white shadow-xs hover:bg-taupe hover:border-taupe transition-all duration-300 btn-shimmer",
   secondary: "border border-taupe/30 bg-white/90 text-ink shadow-xs hover:border-ink hover:bg-cream/60 transition-all duration-300",
+  // Destructive actions such as removing an invite.
+  danger: "border border-rose-text bg-rose-text text-white shadow-xs hover:bg-rose-text/85 transition-all duration-300",
   ghost: "text-ink hover:bg-cream/60 transition-colors duration-300",
   // For dark backdrops such as the invite envelope's evening stage.
   inverse: "border border-ivory/30 text-ivory hover:bg-ivory/10 transition-colors duration-300",

@@ -113,6 +113,30 @@ describe("structure push (issue #91)", () => {
     expect(supabase.tables.invite_guests.find((guest) => guest.id === "h1").notion_sync_pending).toBe(false);
   });
 
+  it("lowers the Notion +1 and kids counts and renumbers slot keys after a slot is removed", async () => {
+    const supabase = seed();
+    const guests = supabase.tables.invite_guests;
+    // Host p1 had a +1 and two kids; the first kid was removed on the website.
+    guests.splice(1, 1);
+    guests.push(
+      { id: "k2", invite_group_id: "g1", name: "Child", is_plus_one: true, slot_type: "child", sort_order: 3, church_invited: true, dinner_invited: false, notion_page_id: "p1:child:2" },
+    );
+    const stale = notionPage("p1", { name: "Sample Host", category: "Family", sort: 1, church: true, dinner: true });
+    stale.properties["Church +1"] = { checkbox: true };
+    stale.properties["Dinner +1"] = { checkbox: true };
+    stale.properties["Church Kids"] = { number: 2 };
+    const { fetchImpl, calls } = notionApi({ pages: { p1: stale } });
+    const result = await pushToNotion(supabase, { groupIds: ["g1"], includeStructure: true, gapMs: 0, fetchImpl });
+    expect(result.failed).toBe(0);
+    const patch = calls.find((call) => call.method === "PATCH" && call.url.endsWith("/pages/p1"));
+    expect(patch.body.properties).toEqual({
+      "Church +1": { checkbox: false },
+      "Dinner +1": { checkbox: false },
+      "Church Kids": { number: 1 },
+    });
+    expect(guests.find((guest) => guest.id === "k2").notion_page_id).toBe("p1:child:1");
+  });
+
   it("creates a page for a website-only invite, links it, and keys its slots for the next sync", async () => {
     const supabase = seed();
     supabase.tables.invite_guests.push({ id: "s2", invite_group_id: "g2", name: "Plus One", is_plus_one: true, slot_type: "plus_one", sort_order: 1, church_invited: true, dinner_invited: false, notion_page_id: null });

@@ -1,11 +1,13 @@
-import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Baby, Check, ChevronDown, Church, UserPlus, Utensils } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { clsx } from "clsx";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
+import { slotHasReply } from "../../../lib/inviteList";
+import { InvitedCheckbox, RemoveSlotButton, RemoveSlotConfirm, SlotTag } from "./inviteEditorParts";
 
 const inputClass =
     "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -89,6 +91,188 @@ function AttendToggle({
                 {pressed ? "Yes" : "No"}
             </span>
         </button>
+    );
+}
+
+function InviteStructure({
+    editingRow,
+    setEditingRow,
+    categories,
+}: {
+    editingRow: AdminRsvpEditState;
+    setEditingRow: Dispatch<SetStateAction<AdminRsvpEditState | null>>;
+    categories: string[];
+}) {
+    const listId = `invite-categories-${editingRow.id}`;
+    const [confirmingSlotId, setConfirmingSlotId] = useState<string | null>(null);
+    const people = editingRow.editGuests.filter((guest) => !guest.removed);
+    const updateGuest = (guestId: string, changes: Partial<EditableGuestRow>) =>
+        setEditingRow((value) =>
+            value
+                ? {
+                      ...value,
+                      editGuests: value.editGuests.map((guest) => (guest.id === guestId ? { ...guest, ...changes } : guest)),
+                  }
+                : value,
+        );
+    const removeSlot = (guest: EditableGuestRow) => {
+        setConfirmingSlotId(null);
+        setEditingRow((value) =>
+            value
+                ? {
+                      ...value,
+                      // A slot added in this edit was never saved, so it just disappears.
+                      editGuests: guest.isNew
+                          ? value.editGuests.filter((item) => item.id !== guest.id)
+                          : value.editGuests.map((item) => (item.id === guest.id ? { ...item, removed: true } : item)),
+                  }
+                : value,
+        );
+    };
+    const addSlot = (slotType: "plus_one" | "child") =>
+        setEditingRow((value) => {
+            if (!value) return value;
+            const main = value.editGuests.find((guest) => !guest.isPlusOne);
+            return {
+                ...value,
+                editGuests: [
+                    ...value.editGuests,
+                    {
+                        id: `new-${crypto.randomUUID()}`,
+                        fullName: slotType === "child" ? "Child" : "Plus One",
+                        isPlusOne: true,
+                        slotType,
+                        isNew: true,
+                        customName: "",
+                        church: main?.church ?? true,
+                        dinner: main?.dinner ?? false,
+                        churchAttending: false,
+                        dinnerAttending: false,
+                        dinnerMeal: dinnerMealOptions[0],
+                        dietaryPreference: "",
+                        remarks: "",
+                        churchCheckedIn: false,
+                        dinnerCheckedIn: false,
+                    },
+                ],
+            };
+        });
+
+    return (
+        <section aria-label="People" className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-2">
+                <label className="block">
+                    <span className={labelClass}>Invite name</span>
+                    <input
+                        className={`mt-2 ${inputClass}`}
+                        value={editingRow.groupName}
+                        onChange={(event) =>
+                            setEditingRow((value) => (value ? { ...value, groupName: event.target.value } : value))
+                        }
+                    />
+                </label>
+                <label className="block">
+                    <span className={labelClass}>Category</span>
+                    <input
+                        className={`mt-2 ${inputClass}`}
+                        list={listId}
+                        value={editingRow.category ?? ""}
+                        placeholder="No category"
+                        onChange={(event) =>
+                            setEditingRow((value) => (value ? { ...value, category: event.target.value } : value))
+                        }
+                    />
+                    <datalist id={listId}>
+                        {categories.map((category) => (
+                            <option key={category} value={category} />
+                        ))}
+                    </datalist>
+                </label>
+            </div>
+
+            <div className="rounded-xs border border-taupe/15">
+                <div className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/15 bg-cream/30 pl-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                    <span>Person</span>
+                    <span className="flex size-11 items-center justify-center" title="Church" role="img" aria-label="Church">
+                        <Church size={16} aria-hidden="true" />
+                    </span>
+                    <span className="flex size-11 items-center justify-center" title="Dinner" role="img" aria-label="Dinner">
+                        <Utensils size={16} aria-hidden="true" />
+                    </span>
+                    <span />
+                </div>
+                <ul aria-label="People on this invite">
+                    {people.map((guest) => {
+                        const name = guestLabel(guest);
+                        return (
+                            <Fragment key={guest.id}>
+                                <li className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/10 pl-4 last:border-b-0">
+                                    <span className="min-w-0 truncate text-ink">
+                                        {guest.isPlusOne && !guest.customName.trim() ? (
+                                            <span className="text-ink/50">
+                                                {guest.slotType === "child" ? "Child's name" : "Guest's +1 name"}
+                                            </span>
+                                        ) : (
+                                            name
+                                        )}
+                                        <SlotTag guest={guest} />
+                                    </span>
+                                    <InvitedCheckbox
+                                        checked={guest.church}
+                                        label={`Church for ${name}`}
+                                        onChange={(value) => updateGuest(guest.id, { church: value })}
+                                    />
+                                    <InvitedCheckbox
+                                        checked={guest.dinner}
+                                        label={`Dinner for ${name}`}
+                                        onChange={(value) => updateGuest(guest.id, { dinner: value })}
+                                    />
+                                    {guest.isPlusOne ? (
+                                        <RemoveSlotButton
+                                            slotType={guest.slotType}
+                                            onClick={() =>
+                                                !guest.isNew && slotHasReply(guest)
+                                                    ? setConfirmingSlotId(guest.id)
+                                                    : removeSlot(guest)
+                                            }
+                                        />
+                                    ) : (
+                                        <span aria-hidden="true" />
+                                    )}
+                                </li>
+                                {confirmingSlotId === guest.id ? (
+                                    <li className="border-b border-taupe/10 p-2">
+                                        <RemoveSlotConfirm
+                                            slotType={guest.slotType}
+                                            onKeep={() => setConfirmingSlotId(null)}
+                                            onRemove={() => removeSlot(guest)}
+                                        />
+                                    </li>
+                                ) : null}
+                            </Fragment>
+                        );
+                    })}
+                </ul>
+                <div className="grid grid-cols-2 divide-x divide-dashed divide-taupe/40 border-t border-dashed border-taupe/40">
+                    <button
+                        type="button"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60"
+                        onClick={() => addSlot("plus_one")}
+                    >
+                        <UserPlus size={16} aria-hidden="true" />
+                        Add +1
+                    </button>
+                    <button
+                        type="button"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60"
+                        onClick={() => addSlot("child")}
+                    >
+                        <Baby size={16} aria-hidden="true" />
+                        Add child
+                    </button>
+                </div>
+            </div>
+        </section>
     );
 }
 
@@ -327,6 +511,9 @@ export function EditRsvpModal({
     saveError = null,
     onSave,
     onClose,
+    categories = [],
+    removing = false,
+    onRemove,
 }: {
     open: boolean;
     editingRow: AdminRsvpEditState | null;
@@ -335,8 +522,14 @@ export function EditRsvpModal({
     saveError?: string | null;
     onSave: () => void;
     onClose: () => void;
+    /** Existing category names offered as autocomplete. */
+    categories?: string[];
+    removing?: boolean;
+    /** Removes the whole invite (and archives its Notion pages). */
+    onRemove?: () => void;
 }) {
     const [confirmingDeleteRsvp, setConfirmingDeleteRsvp] = useState(false);
+    const [confirmingRemove, setConfirmingRemove] = useState(false);
     const [screen, setScreen] = useState<Screen>({ kind: "summary" });
     const isPhone = useMediaQuery(phoneQuery);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -352,6 +545,7 @@ export function EditRsvpModal({
 
     useEffect(() => {
         setConfirmingDeleteRsvp(false);
+        setConfirmingRemove(false);
         setScreen({ kind: "summary" });
         navigatedRef.current = false;
         returnTargetRef.current = null;
@@ -388,6 +582,7 @@ export function EditRsvpModal({
 
     const handleClose = () => {
         setConfirmingDeleteRsvp(false);
+        setConfirmingRemove(false);
         onClose();
     };
 
@@ -435,7 +630,7 @@ export function EditRsvpModal({
     };
 
     const submitted = editingRow?.rsvpStatus === "submitted";
-    const guests = editingRow?.editGuests ?? [];
+    const guests = (editingRow?.editGuests ?? []).filter((guest) => !guest.removed);
     const guestScreen = screen.kind === "guest" ? (guests[screen.index] ?? null) : null;
     const onSubScreen = isPhone && screen.kind !== "summary";
     const doneTarget = guestScreen?.id ?? "invite";
@@ -456,7 +651,22 @@ export function EditRsvpModal({
                     </div>
                 ) : null}
 
-                {showDeleteConfirmation ? (
+                {confirmingRemove ? (
+                    <div className="rounded-xs border border-rose/30 bg-rose/10 p-4" role="status">
+                        <p className="font-display text-xl text-ink">Remove this invite?</p>
+                        <p className="mt-1 text-base leading-relaxed text-ink/80">
+                            Notion pages are archived and can be restored for 30 days.
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            <Button type="button" variant="secondary" onClick={() => setConfirmingRemove(false)} disabled={removing}>
+                                Keep
+                            </Button>
+                            <Button type="button" variant="danger" onClick={() => onRemove?.()} disabled={removing}>
+                                {removing ? "Removing..." : "Remove invite"}
+                            </Button>
+                        </div>
+                    </div>
+                ) : showDeleteConfirmation ? (
                     <div className="rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
                         <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
                         <p className="mt-1 text-base leading-relaxed text-ink/80">
@@ -479,14 +689,14 @@ export function EditRsvpModal({
                         </div>
                     </div>
                 ) : (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button
                             type="button"
                             className="flex-1 md:flex-none"
                             onClick={handleSaveClick}
                             disabled={saving}
                         >
-                            {saving ? "Saving..." : "Save changes"}
+                            {saving ? "Saving..." : "Save"}
                         </Button>
                         <Button
                             type="button"
@@ -497,6 +707,17 @@ export function EditRsvpModal({
                         >
                             Cancel
                         </Button>
+                        {onRemove ? (
+                            <Button
+                                type="button"
+                                variant="danger"
+                                className="w-full md:ml-auto md:w-auto"
+                                onClick={() => setConfirmingRemove(true)}
+                                disabled={saving}
+                            >
+                                Remove
+                            </Button>
+                        ) : null}
                     </div>
                 )}
             </>
@@ -583,6 +804,10 @@ export function EditRsvpModal({
                     </Button>
                 </div>
 
+                <div className="mt-4">
+                    <InviteStructure editingRow={row} setEditingRow={setEditingRow} categories={categories} />
+                </div>
+
                 <ul className="mt-3 space-y-3" aria-label="Guests">
                     {guests.map((guest, index) => (
                         <li
@@ -634,13 +859,17 @@ export function EditRsvpModal({
                                     updateRsvp={updateRsvp}
                                 />
 
+                                <div className="mt-6">
+                                    <h3 className="mb-3 font-display text-2xl text-ink">People</h3>
+                                    <InviteStructure
+                                        editingRow={editingRow}
+                                        setEditingRow={setEditingRow}
+                                        categories={categories}
+                                    />
+                                </div>
+
                                 <div className="mt-6 space-y-3">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <h3 className="font-display text-2xl text-ink">Guests &amp; Attendance</h3>
-                                        <p className="text-sm text-ink/70">
-                                            Names, guests, and invites come from Notion. Edit them there, then sync.
-                                        </p>
-                                    </div>
+                                    <h3 className="font-display text-2xl text-ink">Guests &amp; Attendance</h3>
 
                                     <div className="space-y-3">
                                         {guests.map((guest) => (

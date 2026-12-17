@@ -112,4 +112,31 @@ describe("invite writes push to Notion (issue #91)", () => {
     expect(res.body).toEqual({ notionPending: false });
     expect(state.pushes[0]).toMatchObject({ groupIds: ["a"], includeStructure: true });
   });
+
+  it("creates an invite for church only unless told otherwise", async () => {
+    const res = await call(invitesRoot, "POST", {}, { groupName: "Daniel Tan", category: null, guests: [{ name: "Daniel Tan" }] }, token);
+    expect(res.statusCode).toBe(201);
+    const host = state.db.tables.invite_guests.find((guest) => guest.name === "Daniel Tan");
+    expect(host).toMatchObject({ church_invited: true, dinner_invited: false });
+  });
+
+  it("removes only +1 and child slots of that invite, never a main guest, and pushes the host", async () => {
+    state.db.tables.invite_guests.push(
+      { id: "ga-plus", invite_group_id: "a", name: "Plus One", sort_order: 1, is_plus_one: true, slot_type: "plus_one", church_invited: true, dinner_invited: true },
+      { id: "ga-kid", invite_group_id: "a", name: "Child", sort_order: 2, is_plus_one: true, slot_type: "child", church_invited: true, dinner_invited: false },
+      { id: "gb-plus", invite_group_id: "b", name: "Plus One", sort_order: 1, is_plus_one: true, slot_type: "plus_one", church_invited: true, dinner_invited: true },
+    );
+    const res = await call(
+      inviteById,
+      "PUT",
+      { id: "a" },
+      { invitePassword: ALPHA_CODE, guests: [], removeGuestIds: ["ga-plus", "ga", "gb-plus"] },
+      token,
+    );
+    expect(res.statusCode).toBe(200);
+    const left = state.db.tables.invite_guests.map((guest) => guest.id).sort();
+    expect(left).toEqual(["ga", "ga-kid", "gb", "gb-plus"]);
+    expect(res.body.invite.guests.map((guest) => guest.id)).toEqual(["ga", "ga-kid"]);
+    expect(state.pushes[0]).toMatchObject({ groupIds: ["a"], includeStructure: true });
+  });
 });
