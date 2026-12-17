@@ -11,8 +11,6 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    // Hosted runners have 2 vCPUs, so the default would be 1 worker.
-    workers: process.env.CI ? 2 : undefined,
     reporter: [["list"], ["html", { open: "never" }]],
     use: {
         baseURL: E2E_URL,
