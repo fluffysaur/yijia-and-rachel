@@ -1,32 +1,34 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { AdminInlineStatus } from "../AdminInlineStatus";
 import { EventEditor } from "./EventEditor";
+import { QuestionListEditor } from "./QuestionListEditor";
+import { ContactEditor, HeroEditor, StoryEditor } from "./TextSectionEditors";
+import { VersionsDialog } from "./VersionsDialog";
 import { ReviewChangesDialog } from "./ReviewChangesDialog";
 import { contentSections, editedLine, summarySection, type ContentSectionInfo } from "./contentSections";
 import {
-    diffEventDrafts,
-    draftFromEvent,
-    validateEventDraft,
-    valueFromDraft,
-    isMapLinkStale,
-    type EventDraft,
-    type EventDraftErrors,
-    type FieldChange,
-} from "../../../lib/eventForm";
+    adapterFor,
+    contentWithSection,
+    type ContactDraft,
+    type HeroDraft,
+    type QuestionsDraft,
+    type SectionDraft,
+    type StoryDraft,
+} from "../../../lib/contentDrafts";
+import { isMapLinkStale, type EventDraft, type FieldChange } from "../../../lib/eventForm";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
-import { loadAdminContent, saveSection, SaveConflictError } from "../../../lib/siteContentAdmin";
+import { loadAdminContent, saveSection, SaveConflictError, sectionNames } from "../../../lib/siteContentAdmin";
 import type { SiteSectionMeta } from "../../../types/wedding";
 import type { SiteContentResult } from "../../../lib/siteContent";
 
 /** Remembered between visits so the name field in the review step is already filled in. */
 export const adminNameStorageKey = "wedding-admin-editor-name";
 
-type EventKey = "ceremony" | "dinner";
-const isEventKey = (key: string): key is EventKey => key === "ceremony" || key === "dinner";
+const isEventKey = (key: string): key is "ceremony" | "dinner" => key === "ceremony" || key === "dinner";
 
 type Conflict = {
     message: string;
@@ -48,7 +50,8 @@ export function AdminContentTab() {
     const [attempt, setAttempt] = useState(0);
     const [data, setData] = useState<{ attempt: number; result: SiteContentResult | null } | null>(null);
     const [openKey, setOpenKey] = useState<ContentSectionInfo["key"] | null>(null);
-    const [draft, setDraft] = useState<EventDraft | null>(null);
+    const [storedDraft, setDraft] = useState<SectionDraft | null>(null);
+    const [versionsOpen, setVersionsOpen] = useState(false);
     const [showErrors, setShowErrors] = useState(false);
     const [keptLinkFor, setKeptLinkFor] = useState<string | null>(null);
     const [reviewOpen, setReviewOpen] = useState(false);
@@ -77,16 +80,15 @@ export function AdminContentTab() {
     const status = liveResult || loaded ? "ready" : loaded === null ? "error" : "loading";
 
     // The section being edited: a phone shows the list until one is opened; from 768px up the first section is open.
-    const activeKey = openKey ?? (isWide ? "ceremony" : null);
-    const eventKey = activeKey && isEventKey(activeKey) ? activeKey : null;
-    const original = useMemo(() => {
-        const event = result && eventKey ? result.content[eventKey] : null;
-        return event ? draftFromEvent(event) : null;
-    }, [result, eventKey]);
+    const activeKey = openKey ?? (isWide ? "hero" : null);
+    const adapter = activeKey ? adapterFor(activeKey) : null;
+    const original = useMemo(() => (result && activeKey ? adapterFor(activeKey).draftFromContent(result.content) : null), [result, activeKey]);
 
     // The draft belongs to one section. Reset it whenever another one opens or fresh content arrives.
-    const baselineKey = `${eventKey}:${eventKey ? result?.meta[eventKey]?.updatedAt : ""}`;
+    const baselineKey = `${activeKey}:${activeKey ? result?.meta[activeKey]?.updatedAt : ""}`;
     const [draftKey, setDraftKey] = useState<string | null>(null);
+    // Until the reset below lands, the draft in state may belong to the section that was open before.
+    const draft = draftKey === baselineKey ? storedDraft : original;
     if (original && draftKey !== baselineKey) {
         setDraftKey(baselineKey);
         setDraft(original);
@@ -94,14 +96,12 @@ export function AdminContentTab() {
         setKeptLinkFor(null);
     }
 
-    const errors: EventDraftErrors = useMemo(() => (draft ? validateEventDraft(draft) : {}), [draft]);
-    const changes = useMemo(
-        () => (draft && original && eventKey ? diffEventDrafts(original, draft, eventKey) : []),
-        [draft, original, eventKey],
-    );
+    const errors = useMemo(() => (draft && adapter ? adapter.validate(draft) : {}), [draft, adapter]);
+    const changes = useMemo(() => (draft && original && adapter ? adapter.diff(original, draft) : []), [draft, original, adapter]);
     const dirty = changes.length > 0;
-    const venueKey = draft ? `${draft.venueName.trim()}|${draft.address.trim()}` : "";
-    const staleLinkWarning = Boolean(draft && original && isMapLinkStale(original, draft) && keptLinkFor !== venueKey);
+    const eventDraft = activeKey && isEventKey(activeKey) ? (draft as EventDraft | null) : null;
+    const venueKey = eventDraft ? `${eventDraft.venueName.trim()}|${eventDraft.address.trim()}` : "";
+    const staleLinkWarning = Boolean(eventDraft && original && isMapLinkStale(original as EventDraft, eventDraft) && keptLinkFor !== venueKey);
 
     useEffect(() => {
         if (!dirty) return;
@@ -130,7 +130,23 @@ export function AdminContentTab() {
         setSavedNote(null);
     };
 
-    const sectionMeta: SiteSectionMeta | undefined = eventKey ? result?.meta[eventKey] : undefined;
+    const replaceDraft = (next: SectionDraft) => {
+        setDraft(next);
+        setSavedNote(null);
+    };
+
+    const sectionMeta: SiteSectionMeta | undefined = activeKey ? result?.meta[activeKey] : undefined;
+
+    const loadVersion = (value: unknown) => {
+        if (!adapter || !result) return;
+        const loadedDraft = adapter.draftFromValue(value, result.content);
+        if (!loadedDraft) return;
+        setDraft(loadedDraft);
+        setShowErrors(false);
+        setSavedNote(null);
+        setConflict(null);
+        setVersionsOpen(false);
+    };
 
     const startReview = () => {
         setShowErrors(true);
@@ -140,7 +156,7 @@ export function AdminContentTab() {
     };
 
     const save = async () => {
-        if (!draft || !eventKey || !sectionMeta || !result || saving) return;
+        if (!draft || !activeKey || !adapter || !sectionMeta || !result || saving) return;
         setSaving(true);
         setSaveError(null);
         try {
@@ -150,18 +166,17 @@ export function AdminContentTab() {
         }
         try {
             const saved = await saveSection({
-                key: eventKey,
-                value: valueFromDraft(draft, eventKey),
+                key: activeKey,
+                value: adapter.toValue(draft),
                 updatedAt: sectionMeta.updatedAt,
                 savedBy,
             });
-            const event = { ...result.content[eventKey]!, ...(saved.value as object), id: eventKey };
             setLiveResult({
-                content: { ...result.content, [eventKey]: event },
-                meta: { ...result.meta, [eventKey]: { updatedAt: saved.updatedAt, updatedBy: saved.updatedBy } },
+                content: contentWithSection(result.content, activeKey, saved.value),
+                meta: { ...result.meta, [activeKey]: { updatedAt: saved.updatedAt, updatedBy: saved.updatedBy } },
             });
             setReviewOpen(false);
-            setSavedNote(`${eventKey === "dinner" ? "Dinner" : "Ceremony"} saved. Guests can see it now.`);
+            setSavedNote(`${sectionNames[activeKey]} saved. Guests can see it now.`);
         } catch (error) {
             if (error instanceof SaveConflictError) {
                 setReviewOpen(false);
@@ -175,12 +190,11 @@ export function AdminContentTab() {
     };
 
     const loadLatest = () => {
-        if (!conflict || !result || !eventKey) return;
+        if (!conflict || !result || !activeKey) return;
         const { latest } = conflict;
-        const event = { ...result.content[eventKey]!, ...(latest.value as object), id: eventKey };
         setLiveResult({
-            content: { ...result.content, [eventKey]: event },
-            meta: { ...result.meta, [eventKey]: { updatedAt: latest.updatedAt, updatedBy: latest.updatedBy } },
+            content: contentWithSection(result.content, activeKey, latest.value),
+            meta: { ...result.meta, [activeKey]: { updatedAt: latest.updatedAt, updatedBy: latest.updatedBy } },
         });
         setSavedNote(null);
         setConflict({ ...conflict, loaded: true });
@@ -240,29 +254,25 @@ export function AdminContentTab() {
                                 </span>
                                 <span className="block truncate text-sm text-ink/80">{summarySection(section.key, result.content)}</span>
                                 <span className="block text-sm text-ink/75">
-                                    {section.editable ? editedLine(result.meta[section.key]) : "Editing arrives soon"}
+                                    {editedLine(result.meta[section.key])}
                                 </span>
                             </span>
-                            {section.editable ? <ChevronRight aria-hidden="true" size={20} className="shrink-0 text-taupe md:hidden" /> : null}
+                            <ChevronRight aria-hidden="true" size={20} className="shrink-0 text-taupe md:hidden" />
                         </>
                     );
                     return (
                         <li key={section.key} className="border-b border-taupe/15 last:border-b-0">
-                            {section.editable ? (
-                                <button
-                                    type="button"
-                                    aria-current={selected ? "true" : undefined}
-                                    onClick={() => requestLeave(section.key)}
-                                    className={clsx(
-                                        "flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-4 text-left transition-colors duration-300 hover:bg-cream/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                                        selected && "bg-cream/60",
-                                    )}
-                                >
-                                    {body}
-                                </button>
-                            ) : (
-                                <div className="flex min-h-11 items-center gap-2 px-4 py-4 opacity-60">{body}</div>
-                            )}
+                            <button
+                                type="button"
+                                aria-current={selected ? "true" : undefined}
+                                onClick={() => requestLeave(section.key)}
+                                className={clsx(
+                                    "flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-4 text-left transition-colors duration-300 hover:bg-cream/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                                    selected && "bg-cream/60",
+                                )}
+                            >
+                                {body}
+                            </button>
                         </li>
                     );
                 })}
@@ -271,7 +281,7 @@ export function AdminContentTab() {
     );
 
     const editor =
-        eventKey && draft && original && activeInfo ? (
+        activeKey && draft && original && activeInfo ? (
             <div>
                 <div className="mb-6 flex items-center gap-2">
                     {!isWide ? (
@@ -279,9 +289,13 @@ export function AdminContentTab() {
                             <ChevronLeft size={20} />
                         </Button>
                     ) : null}
-                    <h2 ref={editorHeadingRef} tabIndex={-1} className="font-display text-3xl text-ink focus:outline-none md:text-4xl">
+                    <h2 ref={editorHeadingRef} tabIndex={-1} className="min-w-0 flex-1 font-display text-3xl text-ink focus:outline-none md:text-4xl">
                         {activeInfo.label}
                     </h2>
+                    <Button type="button" variant="secondary" onClick={() => setVersionsOpen(true)}>
+                        <History size={16} aria-hidden="true" />
+                        Versions
+                    </Button>
                 </div>
                 {conflict ? (
                     <div role="alert" className="mb-6 rounded-xs border border-rose/30 bg-rose/10 p-4">
@@ -290,8 +304,8 @@ export function AdminContentTab() {
                         </p>
                         <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Your edits, to reapply</p>
                         <ul className="mt-2 space-y-1 text-sm text-ink">
-                            {conflict.mine.map((change) => (
-                                <li key={change.field}>
+                            {conflict.mine.map((change, index) => (
+                                <li key={`${index}-${change.field}`}>
                                     <span className="font-semibold">{change.field}:</span> {change.after}
                                 </li>
                             ))}
@@ -309,15 +323,31 @@ export function AdminContentTab() {
                     </div>
                 ) : null}
                 {savedNote ? <AdminInlineStatus variant="success" className="mb-6">{savedNote}</AdminInlineStatus> : null}
-                <EventEditor
-                    id={eventKey}
-                    draft={draft}
-                    errors={showErrors ? errors : {}}
-                    onChange={changeDraft}
-                    staleLinkWarning={staleLinkWarning}
-                    onKeepLink={() => setKeptLinkFor(venueKey)}
-                    onClearLink={() => changeDraft({ mapLink: "" })}
-                />
+                {isEventKey(activeKey) ? (
+                    <EventEditor
+                        id={activeKey}
+                        draft={draft as EventDraft}
+                        errors={showErrors ? errors : {}}
+                        onChange={changeDraft}
+                        staleLinkWarning={staleLinkWarning}
+                        onKeepLink={() => setKeptLinkFor(venueKey)}
+                        onClearLink={() => changeDraft({ mapLink: "" })}
+                    />
+                ) : activeKey === "hero" ? (
+                    <HeroEditor draft={draft as HeroDraft} errors={showErrors ? errors : {}} onChange={replaceDraft} />
+                ) : activeKey === "story" ? (
+                    <StoryEditor draft={draft as StoryDraft} errors={showErrors ? errors : {}} onChange={replaceDraft} />
+                ) : activeKey === "contact" ? (
+                    <ContactEditor draft={draft as ContactDraft} errors={showErrors ? errors : {}} onChange={replaceDraft} />
+                ) : (
+                    <QuestionListEditor
+                        key={activeKey}
+                        draft={draft as QuestionsDraft}
+                        errors={showErrors ? errors : {}}
+                        noun={activeKey === "faq" ? "question" : "entry"}
+                        onChange={replaceDraft}
+                    />
+                )}
                 <div className="sticky bottom-0 -mx-4 mt-8 flex flex-wrap items-center gap-3 border-t border-taupe/20 bg-cream px-4 py-3 md:mx-0 md:bg-white">
                     <p className={clsx("min-w-0 flex-1 text-sm", dirty ? "font-semibold text-rose-text" : "text-ink/80")}>
                         {dirty ? `${changes.length} ${changes.length === 1 ? "change" : "changes"}` : "No changes yet"}
@@ -370,6 +400,18 @@ export function AdminContentTab() {
                 onBack={() => setReviewOpen(false)}
                 onSave={() => void save()}
             />
+
+            {activeKey && activeInfo ? (
+                <VersionsDialog
+                    open={versionsOpen}
+                    sectionKey={activeKey}
+                    sectionLabel={activeInfo.label}
+                    describe={(value) => (result ? summarySection(activeKey, contentWithSection(result.content, activeKey, value)) : "")}
+                    dirty={dirty}
+                    onClose={() => setVersionsOpen(false)}
+                    onLoad={loadVersion}
+                />
+            ) : null}
 
             <FadeModal open={pendingLeave !== null} title="Unsaved changes" onClose={() => setPendingLeave(null)}>
                 <p className="text-base leading-relaxed text-ink/80">

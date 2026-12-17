@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { demoContent } from "../content/wedding";
 import { draftFromEvent, valueFromDraft } from "./eventForm";
 import { buildDemoContent } from "./siteContent";
-import { demoSiteContentHistoryStorageKey, loadAdminContent, saveSection, SaveConflictError } from "./siteContentAdmin";
+import { demoSiteContentHistoryStorageKey, loadAdminContent, loadSectionVersions, saveSection, SaveConflictError } from "./siteContentAdmin";
 import type { EventDetails } from "../types/wedding";
 
 vi.mock("./supabase", () => ({ isDemoMode: () => true }));
@@ -48,5 +48,24 @@ describe("demo mode content edits", () => {
         });
         expect(buildDemoContent("full").dinner?.rsvpNote).toBe("Edited note");
         expect(buildDemoContent("lunch").dinner).toBeNull();
+    });
+
+    it("saves a text section, shows it on the site copy and lists versions down to the original", async () => {
+        const first = await loadAdminContent();
+        const one = await saveSection({ key: "hero", value: { headline: "One", body: "b" }, updatedAt: first.meta.hero!.updatedAt, savedBy: "Rachel" });
+        await saveSection({ key: "hero", value: { headline: "Two", body: "b" }, updatedAt: one.updatedAt, savedBy: "Yi Jia" });
+
+        expect(buildDemoContent("lunch").hero.headline).toBe("Two");
+        const { versions, original } = await loadSectionVersions("hero");
+        expect(versions.map((version) => (version.value as { headline: string }).headline)).toEqual(["Two", "One"]);
+        expect(versions[0].savedBy).toBe("Yi Jia");
+        expect(original).toEqual(demoContent.hero);
+        expect(await loadSectionVersions("story")).toEqual({ versions: [], original: null });
+    });
+
+    it("an emptied FAQ shows no questions on the site copy", async () => {
+        const first = await loadAdminContent();
+        await saveSection({ key: "faq", value: { items: [] }, updatedAt: first.meta.faq!.updatedAt, savedBy: "Rachel" });
+        expect(buildDemoContent("full").faq).toEqual([]);
     });
 });

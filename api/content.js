@@ -1,7 +1,7 @@
 // The public site copy for signed-in guests and admins (GET), and the admin save (PUT).
 // Keep this at 12 Vercel functions (Hobby plan limit): the save lives in this same file, not in a new api/ file.
 import { jsonMethod, readBearerSession } from "./admin/_lib/session.js";
-import { readSiteContent, saveSiteContent } from "./admin/_lib/siteContent.js";
+import { readSiteContent, readSiteContentHistory, saveSiteContent } from "./admin/_lib/siteContent.js";
 import { getServiceClient } from "./admin/_lib/supabase.js";
 
 export default async function handler(req, res) {
@@ -16,6 +16,11 @@ export default async function handler(req, res) {
 
   if (req.method === "PUT") {
     await saveSection(req, res, session);
+    return;
+  }
+
+  if (typeof req.query?.history === "string") {
+    await sendHistory(req, res, session);
     return;
   }
 
@@ -51,5 +56,21 @@ async function saveSection(req, res, session) {
   } catch (error) {
     console.error("Unable to save site content.", error);
     res.status(500).json({ error: "Unable to save the site content." });
+  }
+}
+
+// Admin only: the saved versions of one section, for the Versions panel.
+async function sendHistory(req, res, session) {
+  if (session.role !== "admin") {
+    res.status(403).json({ error: "Only admins can see the version history." });
+    return;
+  }
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    const result = await readSiteContentHistory(getServiceClient(), req.query.history);
+    res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error("Unable to load site content history.", error);
+    res.status(500).json({ error: "Unable to load the version history." });
   }
 }

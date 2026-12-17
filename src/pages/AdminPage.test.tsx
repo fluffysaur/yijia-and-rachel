@@ -176,8 +176,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         );
     });
 
-    it("states that invite changes were saved when deleting an existing RSVP fails and unlocks retry", async () => {
-        const row = makeRow({ withRsvp: true });
+    async function failFirstRsvpDelete(row: AdminInviteRow) {
         const updateInviteSpy = vi.spyOn(repository, "updateAdminInviteGroup").mockResolvedValue({
             ...row,
             guests: row.guests.map((guest) => ({ ...guest, churchAttending: false, dinnerAttending: false })),
@@ -191,10 +190,16 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
 
         fireEvent.change(within(dialog).getByLabelText("RSVP status"), { target: { value: "pending" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
+        fireEvent.click(await within(dialog).findByRole("button", { name: "Delete reply & save" }));
 
+        return { dialog, updateInviteSpy, deleteRsvpSpy };
+    }
+
+    it("states that invite changes were saved when deleting an existing RSVP fails", async () => {
+        const { dialog } = await failFirstRsvpDelete(makeRow({ withRsvp: true }));
+
+        const alert = await within(dialog).findByRole("alert");
         await waitFor(() => {
-            const alert = within(dialog).getByRole("alert");
             expect(alert).toHaveTextContent(/invite changes were saved/i);
             expect(alert).toHaveTextContent(/rsvp save failed/i);
             expect(alert).toHaveTextContent(/Delete failed/);
@@ -202,10 +207,14 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         });
         expect(dialog).toHaveAttribute("aria-hidden", "false");
         expect(within(dialog).getByLabelText("Invite password")).not.toBeDisabled();
+    });
 
-        // Retry deleting the RSVP
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
+    it("unlocks retry after deleting an existing RSVP fails", async () => {
+        const { dialog, updateInviteSpy, deleteRsvpSpy } = await failFirstRsvpDelete(makeRow({ withRsvp: true }));
+        await within(dialog).findByRole("alert");
+
+        fireEvent.click(await within(dialog).findByRole("button", { name: "Save" }));
+        fireEvent.click(await within(dialog).findByRole("button", { name: "Delete reply & save" }));
 
         await waitFor(() => {
             expect(deleteRsvpSpy).toHaveBeenCalledTimes(2);

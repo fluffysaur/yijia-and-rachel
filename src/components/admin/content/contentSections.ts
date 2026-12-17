@@ -5,18 +5,16 @@ export type ContentSectionInfo = {
     key: SiteSectionKey;
     numeral: string;
     label: string;
-    /** Editable in this release. The rest are listed so the whole site's copy is visible in one place. */
-    editable: boolean;
 };
 
 export const contentSections: ContentSectionInfo[] = [
-    { key: "hero", numeral: "I", label: "Hero", editable: false },
-    { key: "story", numeral: "II", label: "Our story", editable: false },
-    { key: "ceremony", numeral: "III", label: "Ceremony", editable: true },
-    { key: "dinner", numeral: "IV", label: "Dinner", editable: true },
-    { key: "faq", numeral: "V", label: "FAQ", editable: false },
-    { key: "qa", numeral: "VI", label: "Q&A", editable: false },
-    { key: "contact", numeral: "VII", label: "Contact", editable: false },
+    { key: "hero", numeral: "I", label: "Hero" },
+    { key: "story", numeral: "II", label: "Our story" },
+    { key: "ceremony", numeral: "III", label: "Ceremony" },
+    { key: "dinner", numeral: "IV", label: "Dinner" },
+    { key: "faq", numeral: "V", label: "FAQ" },
+    { key: "qa", numeral: "VI", label: "Q&A" },
+    { key: "contact", numeral: "VII", label: "Contact" },
 ];
 
 const count = (total: number, noun: string) => (total === 0 ? `No ${noun}s yet` : `${total} ${noun}${total === 1 ? "" : "s"}`);
