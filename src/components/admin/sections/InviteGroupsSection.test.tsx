@@ -301,7 +301,7 @@ describe("InviteGroupsSection", () => {
 });
 
 describe("InviteGroupsSection pagination", () => {
-  const manyRows: AdminInviteRow[] = Array.from({ length: 120 }, (_, index) => ({
+  const manyRows: AdminInviteRow[] = Array.from({ length: 60 }, (_, index) => ({
     ...mockRows[0],
     id: `invite-${index}`,
     groupName: `Family ${String(index).padStart(3, "0")}`,
@@ -336,31 +336,38 @@ describe("InviteGroupsSection pagination", () => {
     render(<Harness />);
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(51);
-    expect(screen.getByText("Showing 1–50 of 120")).toBeDefined();
+    expect(screen.getByText("Showing 1–50 of 60")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("Showing 51–100 of 120")).toBeDefined();
+    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
     expect(within(table).getByText("Family 050")).toBeDefined();
     expect(within(table).queryByText("Family 000")).toBeNull();
   });
 
-  it("keeps summary counts over all rows and resets the page on search or view change", () => {
+  it("keeps summary counts over all rows when paging", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /church/i }));
     const table = screen.getByRole("table");
-    expect(screen.getByText("3 of 120 checked in")).toBeDefined();
+    expect(screen.getByText("3 of 60 checked in")).toBeDefined();
     expect(within(table).getAllByRole("checkbox")).toHaveLength(50);
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("3 of 120 checked in")).toBeDefined();
-    expect(screen.getByText("Showing 51–100 of 120")).toBeDefined();
+    expect(screen.getByText("3 of 60 checked in")).toBeDefined();
+    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
+  });
 
-    fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "Guest 0" } });
-    expect(screen.getByText("Showing 1–50 of 100")).toBeDefined();
+  it("resets the page on search or view change", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
 
+    fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "Guest 00" } });
+    expect(screen.getByText("Showing 1–10 of 10")).toBeDefined();
+
+    fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
-    expect(screen.getByText("Showing 1–50 of 100")).toBeDefined();
+    expect(screen.getByText("Showing 1–50 of 60")).toBeDefined();
   });
 });
 
