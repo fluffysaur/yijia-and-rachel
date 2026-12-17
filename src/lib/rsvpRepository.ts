@@ -872,6 +872,7 @@ const demoNotionSyncPreview: NotionSyncPreview = {
   warnings: ["1 Notion row(s) have no Guest Name and were skipped."],
   stats: { notionRows: 6, notInvited: 1, missingName: 1 },
   flaggedCount: 1,
+  uncategorisedCount: 2,
   conflicts: [
     {
       guestId: "demo-guest-2",

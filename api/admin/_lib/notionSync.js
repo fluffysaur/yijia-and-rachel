@@ -339,6 +339,8 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     groupRefs: {},
     // false in seed mode (before the cutover): category and order come from Notion in this sync.
     cutover,
+    // Invites that will have no category after this sync (empty Notion Category in seed mode, new Notion rows after it).
+    uncategorisedCount: 0,
   };
 
   const claimedGroups = new Set();
@@ -585,6 +587,10 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       if (group.hasRsvp) diff.flaggedCount += 1;
     }
   }
+
+  diff.uncategorisedCount = cutover
+    ? diff.groupCreates.length
+    : planned.filter((group) => group.category === null).length;
 
   return diff;
 }

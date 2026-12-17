@@ -130,6 +130,20 @@ describe("Notion query order", () => {
       [null, 1],
     ]);
   });
+
+  it("keeps rows with an empty Category as null with their own order, after named ones, and counts them", () => {
+    const rows = [row("pa", "Guest A", { category: "Family" }), row("pb", "Guest B", { category: "Friends" }), row("pc", "Guest C"), row("pd", "Guest D")];
+    const planned = buildPlannedGroups(rows);
+    expect(planned.groups.map((group) => [group.category, group.sortOrder])).toEqual([
+      ["Family", 0],
+      ["Friends", 0],
+      [null, 0],
+      [null, 1],
+    ]);
+    expect(diffNotionSync(planned, []).uncategorisedCount).toBe(2);
+    // After the cutover, new Notion rows arrive without a category; matched groups do not count.
+    expect(diffNotionSync(planned, [], { cutover: true }).uncategorisedCount).toBe(4);
+  });
 });
 
 describe("seed mode (no cutover row)", () => {

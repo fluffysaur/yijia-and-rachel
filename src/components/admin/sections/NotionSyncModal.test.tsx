@@ -71,3 +71,28 @@ describe("NotionSyncModal conflicts", () => {
         expect(await screen.findByText(/1 conflicts resolved/)).toBeInTheDocument();
     });
 });
+
+describe("NotionSyncModal uncategorised invites", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const open = async (uncategorisedCount: number) => {
+        vi.spyOn(repository, "previewNotionSync").mockResolvedValue({ ...preview, uncategorisedCount });
+        render(<NotionSyncModal open onClose={() => {}} onApplied={() => {}} />);
+        await screen.findByText("Demo Guest");
+    };
+
+    it("says how many invites have no category, pluralised", async () => {
+        await open(2);
+        expect(screen.getByText("2 invites have no category yet. You can set it on the website after syncing.")).toBeInTheDocument();
+    });
+
+    it("uses the singular for one invite", async () => {
+        await open(1);
+        expect(screen.getByText("1 invite has no category yet. You can set it on the website after syncing.")).toBeInTheDocument();
+    });
+
+    it("stays hidden when every invite has a category", async () => {
+        await open(0);
+        expect(screen.queryByText(/no category yet/)).not.toBeInTheDocument();
+    });
+});

@@ -43,6 +43,8 @@ export type NotionSyncPreview = {
     pendingWritebacks: number;
     /** True once the cutover sync has run; false means this sync seeds category and order from Notion. */
     cutover?: boolean;
+    /** Invites that will have no category after this sync. */
+    uncategorisedCount?: number;
 };
 
 export type NotionSyncApplied = {
