@@ -829,54 +829,36 @@ export async function submitGuestCheckIn(input: {
 
 // Demo mode has no Notion connection, so the preview is a fixed sample with placeholder names.
 const demoNotionSyncPreview: NotionSyncPreview = {
+  cutover: true,
   groupCreates: [
     {
       ref: "new:solo:demo-page-a",
       groupName: "Demo Guest A",
       notionGroupKey: "solo:demo-page-a",
-      category: "Family",
-      sortOrder: 0,
     },
   ],
-  groupUpdates: [
-    {
-      id: "demo-1",
-      groupName: "Demo Guest B",
-      notionGroupKey: "solo:demo-page-b",
-      category: "Family",
-      sortOrder: 1,
-      changes: ["linked to Notion"],
-    },
-  ],
-  groupDeletes: [{ id: "demo-2", groupName: "Website Only Guest", guestCount: 2, flagged: true }],
+  groupUpdates: [],
+  groupDeletes: [],
   guestInserts: [
     { groupRef: "new:solo:demo-page-a", groupName: "Demo Guest A", name: "Demo Guest A", slotType: "guest" },
-    { groupRef: "new:solo:demo-page-a", groupName: "Demo Guest A", name: "Child", slotType: "child" },
   ],
-  guestUpdates: [
-    {
-      id: "demo-guest-1",
-      groupName: "Demo Guest B",
-      movedFrom: null,
-      fields: { name: "Demo Guest B" },
-      changes: ["dinner invited"],
-      flagged: false,
-    },
-  ],
+  guestUpdates: [],
   guestDeletes: [],
-  rsvpCreates: [{ groupRef: "demo-3", groupName: "Demo Guest C", responderName: "Demo Guest C" }],
+  rsvpCreates: [],
   rsvpDeletes: [],
-  invitedUpdates: [{ groupRef: "demo-3", groupName: "Demo Guest C" }],
+  invitedUpdates: [],
   warnings: ["1 Notion row(s) have no Guest Name and were skipped."],
   stats: { notionRows: 6, notInvited: 1, missingName: 1 },
-  flaggedCount: 1,
-  uncategorisedCount: 2,
+  flaggedCount: 0,
+  uncategorisedCount: 1,
   conflicts: [
     {
       guestId: "demo-guest-2",
       name: "Demo Guest D",
       groupName: "Demo Guest D",
       fields: [
+        { field: "category", label: "Category", notion: "Friends", website: "Family" },
+        { field: "churchInvited", label: "Church invite", notion: "Not invited", website: "Invited" },
         { field: "table", label: "Table", notion: "Table 3", website: "Table 5" },
         { field: "dietary", label: "Dietary", notion: "Vegetarian", website: "Vegan" },
       ],

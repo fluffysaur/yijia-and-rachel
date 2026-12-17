@@ -25,6 +25,8 @@ function notionPage(id, props) {
     editedAt,
     dietary,
     notes,
+    category,
+    sort,
   } = props;
   // The new columns are added only when given, so the default page has the old (pre-migration) shape.
   const newColumns = {
@@ -40,6 +42,8 @@ function notionPage(id, props) {
     ...(editedAt === undefined ? {} : { last_edited_time: editedAt }),
     properties: {
       ...newColumns,
+      ...(category === undefined ? {} : { Category: { type: "select", select: category ? { name: category } : null } }),
+      ...(sort === undefined ? {} : { Sort: { type: "number", number: sort } }),
       ...(dietary === undefined
         ? {}
         : { "Dietary Restrictions": { type: "multi_select", multi_select: dietary.map((name) => ({ name })) } }),
@@ -69,6 +73,7 @@ describe("parseNotionPage", () => {
     );
     expect(row).toEqual({
       category: null,
+      sortValue: null,
       pageId: "p1",
       name: "Guest A",
       church: true,
@@ -817,5 +822,113 @@ describe("sync conflicts (issue #28)", () => {
     const planned = plan([page({ table: "Table 9", dietary: ["Halal", "Vegan"] })]);
     const existing = [group([host({ dietaryPreference: "vegan, halal" })], { hasRsvp: true, rsvpSource: "site" })];
     expect(diffNotionSync(planned, existing).conflicts).toEqual([]);
+  });
+});
+
+describe("site-owned fields after the cutover (issue #93)", () => {
+  const seenAt = "2026-11-20T09:00:00.000Z";
+  const notionAt = "2026-11-21T09:00:00.000Z";
+  const siteGroup = (overrides = {}, guestOverrides = {}) =>
+    existingGroup("g1", {
+      groupName: "Guest A",
+      notionGroupKey: "solo:p1",
+      category: "Family",
+      sortOrder: 2,
+      guests: [
+        existingGuest("x1", {
+          name: "Guest A",
+          notionPageId: "p1",
+          churchInvited: true,
+          dinnerInvited: false,
+          notionSyncPending: false,
+          notionLastEditedAt: seenAt,
+          updatedAt: "2026-11-22T09:00:00+00:00",
+          ...guestOverrides,
+        }),
+      ],
+      ...overrides,
+    });
+  const notionRow = (overrides = {}) =>
+    notionPage("p1", { name: "Guest A", church: true, dinner: false, category: "Family", sort: 2, editedAt: notionAt, ...overrides });
+  const run = (page, existing = [siteGroup()], options = {}) =>
+    diffNotionSync(plan([page]), existing, { cutover: true, ...options });
+
+  it("reads the Sort column when the row has one", () => {
+    expect(parseNotionPage(notionRow()).sortValue).toBe(2);
+    expect(parseNotionPage(notionPage("p1", { name: "A" })).sortValue).toBeNull();
+  });
+
+  it("reports nothing when Notion matches the website", () => {
+    const diff = run(notionRow());
+    expect(diff.conflicts).toEqual([]);
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.groupUpdates).toEqual([]);
+  });
+
+  it("shows a Notion edit to each site-owned field as a conflict with the website preferred", () => {
+    const diff = run(notionRow({ name: "Guest A Edited", church: false, dinner: true, category: "Friends", sort: 5 }));
+    expect(diff.conflicts).toEqual([
+      expect.objectContaining({
+        guestId: "x1",
+        preferred: "website",
+        choice: "website",
+        fields: [
+          { field: "name", label: "Name", notion: "Guest A Edited", website: "Guest A" },
+          { field: "churchInvited", label: "Church invite", notion: "Not invited", website: "Invited" },
+          { field: "dinnerInvited", label: "Dinner invite", notion: "Invited", website: "Not invited" },
+          { field: "category", label: "Category", notion: "Friends", website: "Family" },
+          { field: "sortOrder", label: "Order", notion: "5", website: "2" },
+        ],
+      }),
+    ]);
+  });
+
+  it("flags a Notion table edit even when no website write-back is pending, and keeps the website value", () => {
+    const diff = run(notionRow({ table: "Table 1" }), [siteGroup({}, { tableName: "Table 9" })]);
+    expect(diff.conflicts[0]).toMatchObject({
+      preferred: "website",
+      fields: [{ field: "table", notion: "Table 1", website: "Table 9" }],
+    });
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.groupUpdates).toEqual([]);
+  });
+
+  it("leaves the site untouched when the website side is kept, and marks the Notion edit seen", () => {
+    const diff = run(notionRow({ name: "Guest A Edited", category: "Friends" }), undefined, {
+      conflictChoices: { x1: "website" },
+    });
+    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.groupUpdates).toEqual([]);
+    expect(diff.notionSeen).toEqual([{ id: "x1", notionLastEditedAt: notionAt }]);
+  });
+
+  it("takes only the chosen Notion values when the admin keeps Notion", () => {
+    const diff = run(notionRow({ name: "Guest A Edited", church: false, dinner: true, category: "Friends", sort: 5 }), undefined, {
+      conflictChoices: { x1: "notion" },
+    });
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({
+        id: "x1",
+        fields: expect.objectContaining({ name: "Guest A Edited", churchInvited: false, dinnerInvited: true }),
+      }),
+    ]);
+    expect(diff.groupUpdates).toEqual([
+      expect.objectContaining({ id: "g1", groupName: "Guest A", category: "Friends", sortOrder: 5 }),
+    ]);
+  });
+
+  it("does not flag an edit Notion made before the last seen time, or before any time was stored", () => {
+    expect(run(notionRow({ name: "Edited", editedAt: seenAt })).conflicts).toEqual([]);
+    expect(run(notionRow({ name: "Edited" }), [siteGroup({}, { notionLastEditedAt: null })]).conflicts).toEqual([]);
+  });
+
+  it("ignores positions when the row has no Sort number", () => {
+    const diff = run(notionRow({ sort: undefined }), [siteGroup({ sortOrder: 7 })]);
+    expect(diff.conflicts).toEqual([]);
+  });
+
+  it("does not show these fields as conflicts before the cutover", () => {
+    const diff = diffNotionSync(plan([notionRow({ name: "Guest A Edited" })]), [siteGroup()]);
+    expect(diff.conflicts).toEqual([]);
   });
 });

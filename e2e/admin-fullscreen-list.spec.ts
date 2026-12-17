@@ -19,7 +19,7 @@ test.describe("Admin phone fullscreen invite list", () => {
 
         const bar = page.getByTestId("fullscreen-bar");
         await expect(bar).toBeVisible();
-        await expect(page.getByText(/Guest list is managed in Notion/)).toBeHidden();
+        await expect(page.getByText(/Add and edit guests here/)).toBeHidden();
 
         for (const name of ["Master", "Church", "Dinner"]) {
             const tab = bar.getByRole("button", { name });

@@ -218,10 +218,16 @@ export async function applyDiff(supabase, { diff, planned }) {
     const groupId = diff.groupRefs[plannedGroup.key];
     return groupId && !groupId.startsWith("new:") && touchedGroups.has(groupId);
   });
+  const groupUpdateById = new Map(diff.groupUpdates.map((update) => [update.id, update]));
   await forEachConcurrent(groupRefreshes, async (plannedGroup) => {
-    // After the cutover the website owns the name, category and order: only the Notion link is written.
+    // After the cutover the website owns the name, category and order: only the Notion link is written,
+    // plus a category or order the admin took from Notion in the conflict review.
+    const chosen = groupUpdateById.get(diff.groupRefs[plannedGroup.key]);
     const seed = diff.cutover
-      ? {}
+      ? {
+          ...(chosen?.category !== undefined ? { category: chosen.category } : {}),
+          ...(chosen?.sortOrder !== undefined ? { sort_order: chosen.sortOrder } : {}),
+        }
       : {
           group_name: plannedGroup.groupName,
           normalized_name: buildGroupNormalizedName(plannedGroup.groupName, plannedGroup.guests),

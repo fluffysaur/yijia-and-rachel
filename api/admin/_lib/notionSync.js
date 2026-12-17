@@ -35,6 +35,11 @@ function selectName(property) {
   return property?.select?.name?.trim() || null;
 }
 
+function sortNumber(property) {
+  const value = property?.number;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /** The Notion page id behind a guest's notion_page_id (slots are stored as `<page>:<slot>:<n>`). */
 export function notionHostPageId(notionPageId) {
   return notionPageId ? String(notionPageId).split(":")[0] : null;
@@ -53,6 +58,7 @@ export function parseNotionPage(page) {
     dinnerKids: count(props["Dinner Kids"]),
     tableName: selectName(props.Table),
     category: selectName(props.Category),
+    sortValue: sortNumber(props.Sort),
     rsvpStatus: props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null,
     plusOneName: plainText(props["Plus One Name"]) || null,
     dietary: dietaryFromNotion(page),
@@ -145,6 +151,8 @@ export function buildPlannedGroups(rows) {
       groupName: row.name,
       category,
       sortOrder,
+      // The Notion "Sort" column, when the row has one; used to spot order edits after the cutover.
+      notionSort: row.sortValue ?? null,
       guests: [host, ...slots].map((guest, index) => ({ ...guest, sortOrder: index })),
     });
   }
@@ -216,7 +224,7 @@ function dietaryDiffers(current, fields) {
  * Shared fields (table, +1 name, and for website RSVPs the RSVP status and dietary) whose website
  * and Notion values differ for one linked host guest. A blank +1 name on either side is not a value.
  */
-function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned) {
+function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned, site) {
   const differences = [];
   const notionTable = planned.tableName ?? null;
   const websiteTable = current.tableName ?? null;
@@ -242,6 +250,49 @@ function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned) {
       });
     }
   }
+  if (site) differences.push(...siteOwnedDifferences(planned, current, site));
+  return differences;
+}
+
+const invitedLabel = (invited) => (invited ? "Invited" : "Not invited");
+
+/**
+ * After the cutover the website owns these fields, so a Notion edit to one is a conflict to review
+ * rather than a silent pull: name, church and dinner invites, and (via the host's invite) category and order.
+ * `site` is { group, plannedGroup }: the website's invite and Notion's row for this host guest.
+ */
+function siteOwnedDifferences(planned, current, { group, plannedGroup }) {
+  const differences = [];
+  if ((current.name ?? "").trim() !== planned.name) {
+    differences.push({ field: "name", label: "Name", notion: planned.name, website: current.name });
+  }
+  for (const [field, label] of [
+    ["churchInvited", "Church invite"],
+    ["dinnerInvited", "Dinner invite"],
+  ]) {
+    if (Boolean(planned[field]) !== Boolean(current[field])) {
+      differences.push({ field, label, notion: invitedLabel(planned[field]), website: invitedLabel(current[field]) });
+    }
+  }
+  const notionCategory = plannedGroup.category ?? null;
+  const websiteCategory = group.category ?? null;
+  if (notionCategory !== websiteCategory) {
+    differences.push({
+      field: "category",
+      label: "Category",
+      notion: notionCategory ?? "None",
+      website: websiteCategory ?? "None",
+    });
+  }
+  // Notion's order is only a value when the row has a Sort number; positions are not compared.
+  if (plannedGroup.notionSort != null && plannedGroup.notionSort !== Number(group.sortOrder ?? 0)) {
+    differences.push({
+      field: "sortOrder",
+      label: "Order",
+      notion: String(plannedGroup.notionSort),
+      website: String(group.sortOrder ?? 0),
+    });
+  }
   return differences;
 }
 
@@ -251,16 +302,19 @@ function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned) {
  * field now differs. Notion only records edit time per row, and our own pushes save the time they
  * produce, so a push never looks like a Notion edit. With no stored time yet there is no conflict.
  */
-function findConflict(planned, current, plusOneSlot, siteOwned) {
-  if (!current?.notionSyncPending || !isLater(planned.notionEditedAt, current.notionLastEditedAt)) return null;
-  const fields = sharedFieldDifferences(planned, current, plusOneSlot, siteOwned);
+function findConflict(planned, current, plusOneSlot, siteOwned, site) {
+  // After the cutover (`site` given) the website is primary: a Notion edit that changes any field
+  // the website owns is a conflict whether or not a write-back is pending, with the website pre-selected.
+  if (!isLater(planned.notionEditedAt, current?.notionLastEditedAt)) return null;
+  if (!site && !current.notionSyncPending) return null;
+  const fields = sharedFieldDifferences(planned, current, plusOneSlot, siteOwned, site);
   if (!fields.length) return null;
   return {
     fields,
     notionEditedAt: planned.notionEditedAt,
     websiteEditedAt: current.updatedAt ?? null,
     // The newer edit wins by default; the website side falls back to Notion when it has no time.
-    preferred: isLater(current.updatedAt, planned.notionEditedAt) ? "website" : "notion",
+    preferred: site || isLater(current.updatedAt, planned.notionEditedAt) ? "website" : "notion",
   };
 }
 
@@ -362,7 +416,14 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       const current = guestByNotionKey.get(plannedGuest.key);
       if (!current) continue;
       const siteOwned = groupOfGuest.get(current.id)?.rsvpSource === "site";
-      const conflict = findConflict(plannedGuest, current, guestByNotionKey.get(`${plannedGuest.key}:plus_one:1`), siteOwned);
+      const site = cutover ? { group: groupOfGuest.get(current.id), plannedGroup } : null;
+      const conflict = findConflict(
+        plannedGuest,
+        current,
+        guestByNotionKey.get(`${plannedGuest.key}:plus_one:1`),
+        siteOwned,
+        site,
+      );
       if (!conflict) continue;
       const requested = conflictChoices[current.id];
       const choice = requested === "notion" || requested === "website" ? requested : conflict.preferred;
@@ -392,6 +453,9 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     if (key.endsWith(":plus_one:1") && notionWinsField(key, "plusOneName")) keys.push("customName");
     if (!plannedGuest.isPlusOne && notionWinsField(key, "rsvp")) keys.push("rsvp");
     if (!plannedGuest.isPlusOne && notionWinsField(key, "dietary")) keys.push("dietaryPreference");
+    if (!plannedGuest.isPlusOne && notionWinsField(key, "name")) keys.push("name");
+    if (!plannedGuest.isPlusOne && notionWinsField(key, "churchInvited")) keys.push("churchInvited");
+    if (!plannedGuest.isPlusOne && notionWinsField(key, "dinnerInvited")) keys.push("dinnerInvited");
     if (hostConflict?.choice === "notion") keys.push("notionSyncPending");
     return keys;
   };
@@ -434,12 +498,22 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       if (match.groupName !== groupName) {
         changes.push(`name "${match.groupName}" → "${groupName}"`);
       }
-      const seed = cutover ? {} : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder };
-      if (!cutover && (match.category ?? null) !== plannedGroup.category) {
+      // After the cutover only a category or order the admin took from Notion in the review is written.
+      const hostKey = plannedGroup.guests.find((guest) => !guest.isPlusOne)?.key;
+      const takeCategory = cutover && hostKey && notionWinsField(hostKey, "category");
+      const takeOrder = cutover && hostKey && notionWinsField(hostKey, "sortOrder");
+      const seed = cutover
+        ? {
+            ...(takeCategory ? { category: plannedGroup.category } : {}),
+            ...(takeOrder ? { sortOrder: plannedGroup.notionSort } : {}),
+          }
+        : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder };
+      if ((!cutover || takeCategory) && (match.category ?? null) !== plannedGroup.category) {
         changes.push(`category "${match.category ?? "none"}" → "${plannedGroup.category ?? "none"}"`);
       }
-      if (!cutover && (match.sortOrder ?? 0) !== plannedGroup.sortOrder) {
-        changes.push(`order ${match.sortOrder ?? 0} → ${plannedGroup.sortOrder}`);
+      const nextOrder = cutover ? plannedGroup.notionSort : plannedGroup.sortOrder;
+      if ((!cutover || takeOrder) && (match.sortOrder ?? 0) !== nextOrder) {
+        changes.push(`order ${match.sortOrder ?? 0} → ${nextOrder}`);
       }
       if (changes.length || match.notionGroupKey !== plannedGroup.key) {
         diff.groupUpdates.push({

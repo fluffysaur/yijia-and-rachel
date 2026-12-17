@@ -180,7 +180,7 @@ describe("InviteGroupsSection", () => {
     );
     const table = screen.getByRole("table");
     expect(screen.queryByRole("button", { name: /add invite/i })).toBeNull();
-    expect(screen.getByText(/managed in Notion/i)).toBeDefined();
+    expect(screen.getByText(/Add and edit guests here/i)).toBeDefined();
     expect(within(table).getByText("Alice Tan & Bob Tan")).toBeDefined();
 
     fireEvent.click(within(table).getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
@@ -510,11 +510,11 @@ describe("InviteGroupsSection phone fullscreen", () => {
 
   it("swaps the title and count line for a slim bar with icon-only tabs that keep accessible names", () => {
     render(<Harness />);
-    expect(screen.getByText(/Guest list is managed in Notion/)).toBeInTheDocument();
+    expect(screen.getByText(/Add and edit guests here/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
 
-    expect(screen.queryByText(/Guest list is managed in Notion/)).toBeNull();
+    expect(screen.queryByText(/Add and edit guests here/)).toBeNull();
     expect(screen.queryByRole("heading", { name: /Invites & RSVP/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Edit templates" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Invites" })).toBeInTheDocument();
