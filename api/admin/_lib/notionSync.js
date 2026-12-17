@@ -259,8 +259,13 @@ const slotKinds = { plus_one: "+1", child: "kid" };
 const slotKind = (guest) => (guest.slotType === "child" ? "child" : "plus_one");
 const isSlotGuest = (guest) => Boolean(guest.isPlusOne) || guest.slotType !== "guest";
 
-/** Whether a website slot can be dropped: nothing named and no RSVP on it. */
-const isRemovableSlot = (slot) => !slot.customName?.trim() && !slot.churchAttending && !slot.dinnerAttending;
+/**
+ * Whether a website slot can be dropped: nothing named and no RSVP. Attendance is a plain boolean, so a
+ * slot that declined looks like one that never replied; an invite with a website RSVP counts as answered
+ * for every slot on it, yes or no.
+ */
+const isRemovableSlot = (slot, groupReplied) =>
+  !groupReplied && !slot.customName?.trim() && !slot.churchAttending && !slot.dinnerAttending;
 
 function slotEventCounts(slots, kind) {
   const ofKind = slots.filter((slot) => slotKind(slot) === kind);
@@ -277,11 +282,11 @@ function describeSlotCounts({ church, dinner }) {
  * with Notion's by position), which are added and which are removed. Removed slots are the last ones
  * that hold no name and no RSVP; `blocked` is set when a slot that must go has either.
  */
-function planSlotKind(siteSlots, plannedSlots, kind) {
+function planSlotKind(siteSlots, plannedSlots, kind, groupReplied = false) {
   const site = siteSlots.filter((slot) => slotKind(slot) === kind).sort((a, b) => a.sortOrder - b.sortOrder);
   const wanted = plannedSlots.filter((slot) => slotKind(slot) === kind);
   const surplus = Math.max(0, site.length - wanted.length);
-  const removed = [...site].reverse().filter(isRemovableSlot).slice(0, surplus);
+  const removed = [...site].reverse().filter((slot) => isRemovableSlot(slot, groupReplied)).slice(0, surplus);
   const kept = site.filter((slot) => !removed.includes(slot));
   const blocked =
     removed.length < surplus
@@ -335,7 +340,7 @@ function siteOwnedDifferences(planned, current, { group, plannedGroup }) {
     const notion = slotEventCounts(plannedSlots, kind);
     const website = slotEventCounts(siteSlots, kind);
     if (notion.church === website.church && notion.dinner === website.dinner) continue;
-    const { blocked } = planSlotKind(siteSlots, plannedSlots, kind);
+    const { blocked } = planSlotKind(siteSlots, plannedSlots, kind, Boolean(group.hasRsvp));
     differences.push({
       field,
       label,
@@ -709,7 +714,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       let nextSort = Math.max(-1, ...match.guests.map((guest) => guest.sortOrder)) + 1;
       const plannedSlots = plannedGroup.guests.filter((guest) => guest.isPlusOne);
       for (const kind of slotKindsFromNotion) {
-        const plan = planSlotKind(siteSlots, plannedSlots, kind);
+        const plan = planSlotKind(siteSlots, plannedSlots, kind, Boolean(match.hasRsvp));
         if (plan.blocked) continue;
         plan.pairs.forEach(([slot, wanted], index) => {
           claimedGuests.add(slot.id);

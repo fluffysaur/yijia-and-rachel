@@ -1024,6 +1024,22 @@ describe("+1 and kid slots changed in Notion (issue #114)", () => {
     }
   });
 
+  it("blocks removing an unnamed slot when the invite has a website RSVP, even a decline", () => {
+    // Attendance is a plain boolean, so a slot that declined looks like one that never replied.
+    // The invite's own RSVP is the only record that it answered.
+    const existing = [{ ...siteGroup([slot("s1", { notionPageId: "p1:plus_one:1", churchInvited: true, dinnerInvited: true })]), hasRsvp: true, rsvpSource: "site" }];
+    const diff = run(notionRow({}), existing, { conflictChoices: { x1: "notion" } });
+    expect(diff.conflicts[0]).toMatchObject({ preferred: "website", choice: "website", blocked: expect.stringContaining("name or an RSVP") });
+    expect(diff.guestDeletes).toEqual([]);
+  });
+
+  it("still removes an unnamed slot on an invite that never replied", () => {
+    const existing = [{ ...siteGroup([slot("s1", { notionPageId: "p1:plus_one:1" })]), hasRsvp: false }];
+    const diff = run(notionRow({}), existing);
+    expect(diff.conflicts[0].blocked).toBeNull();
+    expect(diff.guestDeletes.map((guest) => guest.id)).toEqual(["s1"]);
+  });
+
   it("removes the empty slot and keeps the named one when Notion has fewer", () => {
     const existing = [
       siteGroup([
