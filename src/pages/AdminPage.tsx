@@ -4,6 +4,7 @@ import { Layout } from "../components/Layout";
 import {
     AdminCheckInQrCard,
     AdminCheckInRoster,
+    AdminContentTab,
     AdminHeader,
     AdminInviteMessageSettings,
     AdminPasswordSettings,
@@ -35,7 +36,7 @@ import {
 } from "../lib/rsvpRepository";
 import type { AdminSummary, CheckInEventType, InviteMessageTemplates } from "../types/rsvp";
 
-type AdminTab = "overview" | "check-in" | "settings";
+type AdminTab = "overview" | "check-in" | "content" | "settings";
 
 const MODAL_CLOSE_ANIMATION_MS = 300;
 
@@ -69,7 +70,7 @@ export function AdminPage() {
     const { hash } = useLocation();
     const activeTab: AdminTab = useMemo(() => {
         const param = searchParams.get("tab");
-        if (param === "check-in" || param === "settings") return param;
+        if (param === "check-in" || param === "content" || param === "settings") return param;
         return "overview";
     }, [searchParams]);
     const [summary, setSummary] = useState<AdminSummary | null>(null);
@@ -538,6 +539,8 @@ export function AdminPage() {
                                 <AdminCheckInQrCard activeEvent={activeCheckInEvent} />
                             </div>
                         ) : null}
+
+                        {activeTab === "content" ? <AdminContentTab /> : null}
 
                         {activeTab === "settings" ? (
                             <div className="mt-8 space-y-8">

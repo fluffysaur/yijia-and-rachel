@@ -1,17 +1,21 @@
-// The public site copy for signed-in guests and admins.
-// Keep this at 12 Vercel functions (Hobby plan limit): PR 2's PUT must live in this same file,
-// not in a new api/ file.
+// The public site copy for signed-in guests and admins (GET), and the admin save (PUT).
+// Keep this at 12 Vercel functions (Hobby plan limit): the save lives in this same file, not in a new api/ file.
 import { jsonMethod, readBearerSession } from "./admin/_lib/session.js";
-import { readSiteContent } from "./admin/_lib/siteContent.js";
+import { readSiteContent, saveSiteContent } from "./admin/_lib/siteContent.js";
 import { getServiceClient } from "./admin/_lib/supabase.js";
 
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["GET"])) return;
+  if (!jsonMethod(req, res, ["GET", "PUT"])) return;
 
   // Any valid guest or admin session may read; the role decides which sections come back.
   const session = readBearerSession(req);
   if (!session) {
     res.status(401).json({ error: "Sign in to view the site." });
+    return;
+  }
+
+  if (req.method === "PUT") {
+    await saveSection(req, res, session);
     return;
   }
 
@@ -24,5 +28,28 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Unable to load site content.", error);
     res.status(500).json({ error: "Unable to load the site content." });
+  }
+}
+
+// Admin only. Saving publishes straight away; a stale save is rejected with 409 and the section's current value.
+async function saveSection(req, res, session) {
+  if (session.role !== "admin") {
+    res.status(403).json({ error: "Only admins can edit the site content." });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+
+  const { key, value, updatedAt, savedBy } = req.body ?? {};
+  if (typeof key !== "string") {
+    res.status(400).json({ error: "Missing the section to save." });
+    return;
+  }
+
+  try {
+    const result = await saveSiteContent(getServiceClient(), { key, value, expectedUpdatedAt: updatedAt, savedBy });
+    res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error("Unable to save site content.", error);
+    res.status(500).json({ error: "Unable to save the site content." });
   }
 }

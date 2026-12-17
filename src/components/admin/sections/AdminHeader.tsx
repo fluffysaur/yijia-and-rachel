@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type AdminHeaderTab = "overview" | "check-in" | "settings";
+export type AdminHeaderTab = "overview" | "check-in" | "content" | "settings";
 
 const headerCopy: Record<AdminHeaderTab, { title: string; subtitle: string }> = {
     overview: {
@@ -10,6 +10,10 @@ const headerCopy: Record<AdminHeaderTab, { title: string; subtitle: string }> = 
     "check-in": {
         title: "Check-In",
         subtitle: "Switch the active event, mark guest arrivals, and manage the reception QR code.",
+    },
+    content: {
+        title: "Content",
+        subtitle: "Edit the wedding details guests read on the site. Plain text only. Saving publishes straight away.",
     },
     settings: {
         title: "Settings",

@@ -109,9 +109,29 @@ export async function fetchSiteContent(token: string, signal?: AbortSignal): Pro
     return parseSiteContent(await response.json().catch(() => null));
 }
 
-/** Demo mode's copy: the bundled text, with the demo dinner only for dinner-level roles. */
+/** Demo mode keeps edited sections here: { [key]: { value, updatedAt, updatedBy } }. */
+export const demoSiteContentStorageKey = "wedding-demo-site-content";
+
+export type StoredSection = { value: unknown; updatedAt: string; updatedBy: string | null };
+
+export function readDemoSections(storage: Storage = localStorage): Partial<Record<SiteSectionKey, StoredSection>> {
+    try {
+        const parsed: unknown = JSON.parse(storage.getItem(demoSiteContentStorageKey) ?? "{}");
+        return isRecord(parsed) ? (parsed as Partial<Record<SiteSectionKey, StoredSection>>) : {};
+    } catch {
+        return {};
+    }
+}
+
+/** Demo mode's copy: the bundled text with any admin edits laid over it, and the demo dinner only for dinner-level roles. */
 export function buildDemoContent(role: AccessRole | null): SiteContent {
-    return { ...demoContent, dinner: canSeeDinner(role) ? demoDinnerEvent : null };
+    const stored = readDemoSections();
+    const base = { ...demoContent, dinner: canSeeDinner(role) ? demoDinnerEvent : null };
+    const overlay = (key: "ceremony" | "dinner", id: EventDetails["id"]): EventDetails | null => {
+        const edited = stored[key]?.value;
+        return isRecord(edited) && base[key] ? { ...base[key], ...edited, id } : base[key];
+    };
+    return { ...base, ceremony: overlay("ceremony", "ceremony") ?? base.ceremony, dinner: overlay("dinner", "dinner") };
 }
 
 export function isDemoContentFailureForced(storage: Storage = localStorage) {
