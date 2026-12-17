@@ -1,4 +1,4 @@
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Button } from "../../Button";
 import type { InviteGuest } from "../../../types/rsvp";
@@ -142,5 +142,48 @@ export function NotInvitedTag({ onClick }: { onClick: () => void }) {
         >
             Not invited
         </button>
+    );
+}
+
+/** Small × that removes a +1 or child slot; 44px target. */
+export function RemoveSlotButton({ slotType, onClick }: { slotType?: string; onClick: () => void }) {
+    const label = slotType === "child" ? "Remove child" : "Remove +1";
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            title={label}
+            onClick={onClick}
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-ink/60 transition hover:text-rose-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+            <X size={16} aria-hidden="true" />
+        </button>
+    );
+}
+
+/** Red-tinted confirm shown on a slot row that already has a reply. */
+export function RemoveSlotConfirm({
+    slotType,
+    onKeep,
+    onRemove,
+}: {
+    slotType?: string;
+    onKeep: () => void;
+    onRemove: () => void;
+}) {
+    return (
+        <div className="rounded-xs border border-rose/30 bg-rose/10 p-4" role="status">
+            <p className="text-base leading-relaxed text-ink">
+                {`This ${slotType === "child" ? "child" : "+1"} has replied. Removing them deletes their reply.`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" onClick={onKeep}>
+                    Keep
+                </Button>
+                <Button type="button" variant="danger" onClick={onRemove}>
+                    Remove
+                </Button>
+            </div>
+        </div>
     );
 }

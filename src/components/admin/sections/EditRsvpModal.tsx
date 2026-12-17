@@ -1,12 +1,13 @@
 import { Baby, Check, ChevronDown, Church, UserPlus, Utensils } from "lucide-react";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { clsx } from "clsx";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
-import { InvitedCheckbox, SlotTag } from "./inviteEditorParts";
+import { slotHasReply } from "../../../lib/inviteList";
+import { InvitedCheckbox, RemoveSlotButton, RemoveSlotConfirm, SlotTag } from "./inviteEditorParts";
 
 const inputClass =
     "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -103,6 +104,8 @@ function InviteStructure({
     categories: string[];
 }) {
     const listId = `invite-categories-${editingRow.id}`;
+    const [confirmingSlotId, setConfirmingSlotId] = useState<string | null>(null);
+    const people = editingRow.editGuests.filter((guest) => !guest.removed);
     const updateGuest = (guestId: string, changes: Partial<EditableGuestRow>) =>
         setEditingRow((value) =>
             value
@@ -112,6 +115,20 @@ function InviteStructure({
                   }
                 : value,
         );
+    const removeSlot = (guest: EditableGuestRow) => {
+        setConfirmingSlotId(null);
+        setEditingRow((value) =>
+            value
+                ? {
+                      ...value,
+                      // A slot added in this edit was never saved, so it just disappears.
+                      editGuests: guest.isNew
+                          ? value.editGuests.filter((item) => item.id !== guest.id)
+                          : value.editGuests.map((item) => (item.id === guest.id ? { ...item, removed: true } : item)),
+                  }
+                : value,
+        );
+    };
     const addSlot = (slotType: "plus_one" | "child") =>
         setEditingRow((value) => {
             if (!value) return value;
@@ -128,7 +145,7 @@ function InviteStructure({
                         isNew: true,
                         customName: "",
                         church: main?.church ?? true,
-                        dinner: main?.dinner ?? true,
+                        dinner: main?.dinner ?? false,
                         churchAttending: false,
                         dinnerAttending: false,
                         dinnerMeal: dinnerMealOptions[0],
@@ -174,7 +191,7 @@ function InviteStructure({
             </div>
 
             <div className="rounded-xs border border-taupe/15">
-                <div className="grid grid-cols-[1fr_auto_auto] items-center border-b border-taupe/15 bg-cream/30 pl-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                <div className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/15 bg-cream/30 pl-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
                     <span>Person</span>
                     <span className="flex size-11 items-center justify-center" title="Church" role="img" aria-label="Church">
                         <Church size={16} aria-hidden="true" />
@@ -182,30 +199,51 @@ function InviteStructure({
                     <span className="flex size-11 items-center justify-center" title="Dinner" role="img" aria-label="Dinner">
                         <Utensils size={16} aria-hidden="true" />
                     </span>
+                    <span />
                 </div>
                 <ul aria-label="People on this invite">
-                    {editingRow.editGuests.map((guest) => {
+                    {people.map((guest) => {
                         const name = guestLabel(guest);
                         return (
-                            <li
-                                key={guest.id}
-                                className="grid grid-cols-[1fr_auto_auto] items-center border-b border-taupe/10 pl-4 last:border-b-0"
-                            >
-                                <span className="min-w-0 truncate text-ink">
-                                    {name}
-                                    <SlotTag guest={guest} />
-                                </span>
-                                <InvitedCheckbox
-                                    checked={guest.church}
-                                    label={`Church for ${name}`}
-                                    onChange={(value) => updateGuest(guest.id, { church: value })}
-                                />
-                                <InvitedCheckbox
-                                    checked={guest.dinner}
-                                    label={`Dinner for ${name}`}
-                                    onChange={(value) => updateGuest(guest.id, { dinner: value })}
-                                />
-                            </li>
+                            <Fragment key={guest.id}>
+                                <li className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/10 pl-4 last:border-b-0">
+                                    <span className="min-w-0 truncate text-ink">
+                                        {name}
+                                        <SlotTag guest={guest} />
+                                    </span>
+                                    <InvitedCheckbox
+                                        checked={guest.church}
+                                        label={`Church for ${name}`}
+                                        onChange={(value) => updateGuest(guest.id, { church: value })}
+                                    />
+                                    <InvitedCheckbox
+                                        checked={guest.dinner}
+                                        label={`Dinner for ${name}`}
+                                        onChange={(value) => updateGuest(guest.id, { dinner: value })}
+                                    />
+                                    {guest.isPlusOne ? (
+                                        <RemoveSlotButton
+                                            slotType={guest.slotType}
+                                            onClick={() =>
+                                                !guest.isNew && slotHasReply(guest)
+                                                    ? setConfirmingSlotId(guest.id)
+                                                    : removeSlot(guest)
+                                            }
+                                        />
+                                    ) : (
+                                        <span aria-hidden="true" />
+                                    )}
+                                </li>
+                                {confirmingSlotId === guest.id ? (
+                                    <li className="border-b border-taupe/10 p-2">
+                                        <RemoveSlotConfirm
+                                            slotType={guest.slotType}
+                                            onKeep={() => setConfirmingSlotId(null)}
+                                            onRemove={() => removeSlot(guest)}
+                                        />
+                                    </li>
+                                ) : null}
+                            </Fragment>
                         );
                     })}
                 </ul>
@@ -586,7 +624,7 @@ export function EditRsvpModal({
     };
 
     const submitted = editingRow?.rsvpStatus === "submitted";
-    const guests = editingRow?.editGuests ?? [];
+    const guests = (editingRow?.editGuests ?? []).filter((guest) => !guest.removed);
     const guestScreen = screen.kind === "guest" ? (guests[screen.index] ?? null) : null;
     const onSubScreen = isPhone && screen.kind !== "summary";
     const doneTarget = guestScreen?.id ?? "invite";

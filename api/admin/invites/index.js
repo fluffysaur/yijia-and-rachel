@@ -21,8 +21,9 @@ function cleanNewGuest(guest, index) {
     is_plus_one: isSlot,
     slot_type: slotType,
     custom_name: isSlot && guest?.customName ? String(guest.customName).trim() || null : null,
-    church_invited: Boolean(guest?.churchInvited),
-    dinner_invited: Boolean(guest?.dinnerInvited),
+    // A new invite is church only unless the admin chose otherwise.
+    church_invited: typeof guest?.churchInvited === "boolean" ? guest.churchInvited : true,
+    dinner_invited: typeof guest?.dinnerInvited === "boolean" ? guest.dinnerInvited : false,
     church_attending: false,
     dinner_attending: false,
     dinner_meal: normalizeDinnerMealOption(undefined),

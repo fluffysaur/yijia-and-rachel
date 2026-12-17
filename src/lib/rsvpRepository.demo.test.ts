@@ -334,6 +334,7 @@ describe("demo RSVP repository", () => {
     const created = await createAdminInvite({ groupName: "New Person", category: "Family", position: 0 });
     expect(created).toMatchObject({ groupName: "New Person", category: "Family", sortOrder: 0 });
     expect(created.invitePassword).toBeTruthy();
+    expect(created.guests[0]).toMatchObject({ churchInvited: true, dinnerInvited: false });
 
     const after = await listAdminInvites();
     const family = after.filter((invite) => invite.category === "Family").sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder));
@@ -390,5 +391,21 @@ describe("demo RSVP repository", () => {
     const added = saved.guests.slice(-2);
     expect(added.map((guest) => guest.slotType)).toEqual(["plus_one", "child"]);
     expect(added.every((guest) => guest.isPlusOne)).toBe(true);
+  });
+
+  it("removes a +1 or child slot but never a main guest", async () => {
+    const [invite] = await listAdminInvites();
+    const slot = invite.guests.find((guest) => guest.isPlusOne);
+    const main = invite.guests.find((guest) => !guest.isPlusOne);
+    expect(slot && main).toBeTruthy();
+    const saved = await updateAdminInviteGroup({
+      id: invite.id,
+      invitePassword: invite.invitePassword ?? "",
+      notes: "",
+      guests: [],
+      removeGuestIds: [slot!.id, main!.id],
+    });
+    expect(saved.guests.some((guest) => guest.id === slot!.id)).toBe(false);
+    expect(saved.guests.some((guest) => guest.id === main!.id)).toBe(true);
   });
 });

@@ -48,6 +48,7 @@ function setup() {
         onMoveInvite: vi.fn(),
         onAddInvite: vi.fn(),
         onToggleGuestInvited: vi.fn(),
+        onRemoveGuest: vi.fn(),
         emptyState: "Nothing",
     };
     render(<InviteEditorTable {...props} />);
@@ -89,5 +90,43 @@ describe("InviteEditorTable", () => {
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Delta" } });
         fireEvent.click(screen.getByRole("button", { name: "Add" }));
         expect(props.onAddInvite).toHaveBeenCalledWith("Delta", "Family", 1);
+    });
+
+    it("removes an unreplied slot at once, asks first when it has replied, and never offers x on the main guest", () => {
+        const props = setup();
+        fireEvent.click(screen.getByRole("button", { name: "Expand Alpha & family" }));
+        expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
+        expect(props.onRemoveGuest).toHaveBeenCalledWith(rows[0], rows[0].guests[1]);
+    });
+});
+
+describe("InviteEditorTable replied slot", () => {
+    it("confirms before removing a slot that has replied", () => {
+        const replied: AdminInviteRow = {
+            ...rows[0],
+            guests: [rows[0].guests[0], { ...rows[0].guests[1], churchAttending: true }],
+        };
+        const onRemoveGuest = vi.fn();
+        render(
+            <InviteEditorTable
+                pageRows={[replied]}
+                allRows={[replied]}
+                canEdit
+                loading={false}
+                renderActions={() => null}
+                onRemoveGuest={onRemoveGuest}
+                emptyState="Nothing"
+            />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Expand Alpha & family" }));
+        fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
+        expect(onRemoveGuest).not.toHaveBeenCalled();
+        expect(screen.getByText("This child has replied. Removing them deletes their reply.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(screen.queryByText(/has replied/)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
+        fireEvent.click(screen.getByRole("button", { name: /^Remove$/ }));
+        expect(onRemoveGuest).toHaveBeenCalledWith(replied, replied.guests[1]);
     });
 });

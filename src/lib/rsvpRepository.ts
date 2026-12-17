@@ -450,6 +450,8 @@ export async function updateAdminInviteGroup(input: {
   /** 0-based position among the target category's other invites. */
   position?: number;
   addGuests?: AdminNewSlot[];
+  /** +1 or child slots to remove; main guests are never removed. */
+  removeGuestIds?: string[];
 }) {
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();
@@ -474,15 +476,17 @@ export async function updateAdminInviteGroup(input: {
     }
 
     const editById = new Map(input.guests.map((guest) => [guest.id, guest]));
-    const guests = existing.guests.map((guest) => {
-      const edit = editById.get(guest.id);
-      const merged = { ...guest, ...edit };
-      return {
-        ...merged,
-        churchAttending: Boolean(merged.churchInvited && merged.churchAttending),
-        dinnerAttending: Boolean(merged.dinnerInvited && merged.dinnerAttending),
-      };
-    });
+    const removeIds = new Set(input.removeGuestIds ?? []);
+    const guests = existing.guests
+      .filter((guest) => !(removeIds.has(guest.id) && guest.isPlusOne))
+      .map((guest) => {
+        const merged = { ...guest, ...editById.get(guest.id) };
+        return {
+          ...merged,
+          churchAttending: Boolean(merged.churchInvited && merged.churchAttending),
+          dinnerAttending: Boolean(merged.dinnerInvited && merged.dinnerAttending),
+        };
+      });
     (input.addGuests ?? []).forEach((slot, index) => guests.push(makeDemoSlot(slot, guests.length + index)));
     let updated = withDemoInviteDefaults({
       ...existing,
@@ -520,8 +524,9 @@ export async function createAdminInvite(input: {
   const groupName = input.groupName.trim();
   if (!groupName) throw new Error("An invite needs a name.");
   const category = cleanCategoryInput(input.category);
+  // A new invite is church only unless chosen otherwise.
   const churchInvited = input.churchInvited ?? true;
-  const dinnerInvited = input.dinnerInvited ?? true;
+  const dinnerInvited = input.dinnerInvited ?? false;
 
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();

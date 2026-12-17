@@ -1,4 +1,4 @@
-import { getInviteName, type InviteGroup } from "../types/rsvp";
+import { dinnerMealOptions, getInviteName, type InviteGroup } from "../types/rsvp";
 
 /** Label for invites that have no category yet; it sorts last and is never offered as a category to pick. */
 export const noCategoryLabel = "No category";
@@ -122,4 +122,21 @@ export function inviteSummary(invite: Pick<InviteGroup, "guests">): string {
 export function isMixedInvite(invite: Pick<InviteGroup, "guests">): boolean {
     const kinds = new Set(invite.guests.map((guest) => `${guest.churchInvited}:${guest.dinnerInvited}`));
     return kinds.size > 1;
+}
+
+/** True when a +1 or child slot holds a reply: attending an event, a name, a non-default meal or dietary data. */
+export function slotHasReply(guest: {
+    churchAttending: boolean;
+    dinnerAttending: boolean;
+    customName?: string | null;
+    dinnerMeal: string;
+    dietaryPreference: string;
+}): boolean {
+    return Boolean(
+        guest.churchAttending ||
+            guest.dinnerAttending ||
+            guest.customName?.trim() ||
+            guest.dietaryPreference.trim() ||
+            guest.dinnerMeal !== dinnerMealOptions[0],
+    );
 }

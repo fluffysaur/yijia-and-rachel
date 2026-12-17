@@ -43,8 +43,21 @@ test.describe("Guest list editor on a phone", () => {
         await expect(list.getByRole("heading", { name: /Colleagues/ })).toBeVisible();
         await expect(list.getByRole("button", { name: "Edit Casey Demo & family" })).toContainText("2 guests, 1 child");
 
-        // Remove asks first.
+        // New invites are church only; a +1 is removed on Save, and the main guest has no x.
         await list.getByRole("button", { name: "Edit Casey Demo & family" }).click();
+        await expect(sheet.getByRole("checkbox", { name: "Dinner for Casey Demo" })).not.toBeChecked();
+        await expect(sheet.getByRole("checkbox", { name: "Church for Casey Demo" })).toBeChecked();
+        await sheet.getByRole("button", { name: "Add +1" }).click();
+        await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(2);
+        await sheet.getByRole("button", { name: "Remove +1" }).click();
+        await sheet.getByRole("button", { name: "Remove child" }).click();
+        await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(0);
+        await sheet.getByRole("button", { name: "Save changes" }).click();
+        await expect(sheet).toBeHidden();
+        await expect(list.getByRole("button", { name: "Edit Casey Demo", exact: true })).toContainText("1 guest");
+
+        // Remove asks first.
+        await list.getByRole("button", { name: "Edit Casey Demo", exact: true }).click();
         await sheet.getByRole("button", { name: "Remove", exact: true }).click();
         await expect(sheet.getByText("Remove this invite?")).toBeVisible();
         await sheet.getByRole("button", { name: "Keep" }).click();

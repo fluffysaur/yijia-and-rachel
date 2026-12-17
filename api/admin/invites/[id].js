@@ -72,11 +72,20 @@ export default async function handler(req, res) {
     const invitePassword = String(input.invitePassword || input.invite_password || "").trim();
     const rawGuests = Array.isArray(input.guests) ? input.guests : [];
 
-    const { data: currentGuests, error: currentGuestsError } = await supabase
+    const { data: allGuests, error: currentGuestsError } = await supabase
       .from("invite_guests")
       .select("*")
       .eq("invite_group_id", req.query.id);
     if (currentGuestsError) throw currentGuestsError;
+
+    // Only this invite's +1 and child slots can be removed, never a main guest.
+    const isSlotRow = (guest) => Boolean(guest.is_plus_one) || (guest.slot_type ?? "guest") !== "guest";
+    const removeIds = new Set(
+      (Array.isArray(input.removeGuestIds) ? input.removeGuestIds : []).map(String),
+    );
+    const removedGuests = (allGuests ?? []).filter((guest) => removeIds.has(String(guest.id)) && isSlotRow(guest));
+    const removedIds = new Set(removedGuests.map((guest) => guest.id));
+    const currentGuests = (allGuests ?? []).filter((guest) => !removedIds.has(guest.id));
 
     const newName = typeof input.groupName === "string" ? input.groupName.trim() : "";
     const groupName = newName || currentGroup.group_name;
@@ -129,7 +138,7 @@ export default async function handler(req, res) {
       .map((slot, index) => ({
         invite_group_id: req.query.id,
         name: slot.slotType === "child" ? "Child" : "Plus One",
-        sort_order: cleanedGuests.length + index,
+        sort_order: Math.max(-1, ...cleanedGuests.map((guest) => Number(guest.sortOrder ?? 0))) + 1 + index,
         is_plus_one: true,
         slot_type: slot.slotType,
         custom_name: null,
@@ -187,6 +196,17 @@ export default async function handler(req, res) {
         { onConflict: "id" },
       );
       if (upsertError) throw upsertError;
+    }
+
+    if (removedGuests.length) {
+      // Slots have no Notion page of their own; the push below renumbers the host's slot keys and
+      // lowers its +1 / kids counts.
+      const { error: removeError } = await supabase
+        .from("invite_guests")
+        .delete()
+        .eq("invite_group_id", req.query.id)
+        .in("id", [...removedIds]);
+      if (removeError) throw removeError;
     }
 
     if (newSlots.length) {

@@ -149,7 +149,7 @@ export function AdminPage() {
 
         const isSubmitted = editingRow.rsvpStatus === "submitted";
         const mappedGuests: AdminGuestEdit[] = editingRow.editGuests
-            .filter((guest) => !guest.isNew)
+            .filter((guest) => !guest.isNew && !guest.removed)
             .map((guest) => ({
             id: guest.id,
             churchInvited: guest.church,
@@ -170,6 +170,9 @@ export function AdminPage() {
                 churchInvited: guest.church,
                 dinnerInvited: guest.dinner,
             }));
+        const removeGuestIds = editingRow.editGuests
+            .filter((guest) => guest.removed && !guest.isNew)
+            .map((guest) => guest.id);
         const original = rows.find((item) => item.id === editingRow.id);
         const nextCategory = cleanCategoryInput(editingRow.category);
         const categoryChanged = (original?.category ?? null) !== nextCategory;
@@ -185,6 +188,7 @@ export function AdminPage() {
                 notes: editingRow.notes ?? "",
                 groupName: editingRow.groupName,
                 addGuests,
+                removeGuestIds,
                 ...(categoryChanged ? { category: nextCategory } : {}),
             });
             inviteSavedThisAttempt = true;
@@ -346,6 +350,23 @@ export function AdminPage() {
             setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to update the invite.");
+        }
+    };
+
+    const removeGuest = async (row: AdminInviteRow, guest: InviteGuest) => {
+        setMessage(null);
+        try {
+            const saved = await updateAdminInviteGroup({
+                id: row.id,
+                invitePassword: row.invitePassword ?? "",
+                notes: row.notes ?? "",
+                guests: [],
+                removeGuestIds: [guest.id],
+            });
+            setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+            setSummary(await getAdminSummary());
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to remove the guest.");
         }
     };
 
@@ -615,6 +636,7 @@ export function AdminPage() {
                                     onRetryNotion={(row) => void retryNotion(row)}
                                     onMoveInvite={(id, category, position) => void moveInvite(id, category, position)}
                                     onAddInvite={(name, category, position) => void addInvite(name, category, position)}
+                                    onRemoveGuest={(row, guest) => void removeGuest(row, guest)}
                                     onToggleGuestInvited={(row, guest, event, value) =>
                                         void toggleGuestInvited(row, guest, event, value)
                                     }

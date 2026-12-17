@@ -6,7 +6,16 @@ import { groupByCategory, orderInvites, positionFor, stepTarget } from "../../..
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { DragHandle, InlineAddInvite, InvitedCheckbox, NotInvitedTag, SlotTag } from "./inviteEditorParts";
+import { slotHasReply } from "../../../lib/inviteList";
+import {
+    DragHandle,
+    InlineAddInvite,
+    InvitedCheckbox,
+    NotInvitedTag,
+    RemoveSlotButton,
+    RemoveSlotConfirm,
+    SlotTag,
+} from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -28,6 +37,7 @@ export function InviteEditorTable({
     onMoveInvite,
     onAddInvite,
     onToggleGuestInvited,
+    onRemoveGuest,
     emptyState,
 }: {
     pageRows: AdminInviteRow[];
@@ -40,10 +50,13 @@ export function InviteEditorTable({
     onMoveInvite?: (id: string, category: string | null, position: number) => void;
     onAddInvite?: (name: string, category: string | null, position: number) => void;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
+    /** Removes a +1 or child slot right away (the expanded rows save as you go). */
+    onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
     emptyState: ReactNode;
 }) {
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [addSpot, setAddSpot] = useState<AddSpot>(null);
+    const [confirmingSlotId, setConfirmingSlotId] = useState<string | null>(null);
     const editing = canEdit && Boolean(onMoveInvite && onAddInvite);
     const columns = 9;
 
@@ -241,31 +254,60 @@ export function InviteEditorTable({
                                         </tr>
                                         {open
                                             ? row.guests.map((guest) => (
-                                                  <tr key={guest.id} className="bg-cream/20">
-                                                      <td />
-                                                      <td className="py-0 pl-8 pr-4 text-ink/80">
-                                                          {getGuestDisplayName(guest)}
-                                                          <SlotTag guest={guest} />
-                                                      </td>
-                                                      <td />
-                                                      <td className="py-0 pr-4">
-                                                          <InvitedCheckbox
-                                                              checked={guest.churchInvited}
-                                                              label={`Church invite for ${getGuestDisplayName(guest)}`}
-                                                              onChange={(value) => onToggleGuestInvited?.(row, guest, "church", value)}
-                                                              disabled={!onToggleGuestInvited}
-                                                          />
-                                                      </td>
-                                                      <td className="py-0 pr-4">
-                                                          <InvitedCheckbox
-                                                              checked={guest.dinnerInvited}
-                                                              label={`Dinner invite for ${getGuestDisplayName(guest)}`}
-                                                              onChange={(value) => onToggleGuestInvited?.(row, guest, "dinner", value)}
-                                                              disabled={!onToggleGuestInvited}
-                                                          />
-                                                      </td>
-                                                      <td colSpan={4} />
-                                                  </tr>
+                                                  <Fragment key={guest.id}>
+                                                      <tr className="bg-cream/20">
+                                                          <td />
+                                                          <td className="py-0 pl-8 pr-4 text-ink/80">
+                                                              {getGuestDisplayName(guest)}
+                                                              <SlotTag guest={guest} />
+                                                          </td>
+                                                          <td />
+                                                          <td className="py-0 pr-4">
+                                                              <InvitedCheckbox
+                                                                  checked={guest.churchInvited}
+                                                                  label={`Church invite for ${getGuestDisplayName(guest)}`}
+                                                                  onChange={(value) => onToggleGuestInvited?.(row, guest, "church", value)}
+                                                                  disabled={!onToggleGuestInvited}
+                                                              />
+                                                          </td>
+                                                          <td className="py-0 pr-4">
+                                                              <InvitedCheckbox
+                                                                  checked={guest.dinnerInvited}
+                                                                  label={`Dinner invite for ${getGuestDisplayName(guest)}`}
+                                                                  onChange={(value) => onToggleGuestInvited?.(row, guest, "dinner", value)}
+                                                                  disabled={!onToggleGuestInvited}
+                                                              />
+                                                          </td>
+                                                          <td className="py-0 pr-4">
+                                                              {guest.isPlusOne && onRemoveGuest ? (
+                                                                  <RemoveSlotButton
+                                                                      slotType={guest.slotType}
+                                                                      onClick={() =>
+                                                                          slotHasReply(guest)
+                                                                              ? setConfirmingSlotId(guest.id)
+                                                                              : onRemoveGuest(row, guest)
+                                                                      }
+                                                                  />
+                                                              ) : null}
+                                                          </td>
+                                                          <td colSpan={3} />
+                                                      </tr>
+                                                      {confirmingSlotId === guest.id ? (
+                                                          <tr className="bg-cream/20">
+                                                              <td />
+                                                              <td colSpan={columns - 1} className="py-2 pl-8 pr-4">
+                                                                  <RemoveSlotConfirm
+                                                                      slotType={guest.slotType}
+                                                                      onKeep={() => setConfirmingSlotId(null)}
+                                                                      onRemove={() => {
+                                                                          setConfirmingSlotId(null);
+                                                                          onRemoveGuest?.(row, guest);
+                                                                      }}
+                                                                  />
+                                                              </td>
+                                                          </tr>
+                                                      ) : null}
+                                                  </Fragment>
                                               ))
                                             : null}
                                     </Fragment>

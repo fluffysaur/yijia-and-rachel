@@ -434,4 +434,45 @@ describe("EditRsvpModal people and removal", () => {
         fireEvent.click(screen.getByRole("button", { name: "Remove invite" }));
         expect(onRemove).toHaveBeenCalledTimes(1);
     });
+
+    it("adds new slots church only, removes an unreplied slot at once and never offers x on the main guest", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} />);
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        // New slots copy the main guest's invited events (the fixture's main guest has both).
+        expect(people.getByRole("checkbox", { name: "Church for Child" })).toBeChecked();
+        expect(people.getByRole("checkbox", { name: "Dinner for Child" })).toBeChecked();
+        fireEvent.click(people.getByRole("checkbox", { name: "Dinner for Demo Guest" }));
+        fireEvent.click(people.getByRole("button", { name: "Remove child" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        expect(people.getByRole("checkbox", { name: "Dinner for Child" })).not.toBeChecked();
+        expect(people.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
+        fireEvent.click(people.getByRole("button", { name: "Remove child" }));
+        expect(people.queryByRole("button", { name: "Remove child" })).toBeNull();
+    });
+
+    it("marks a saved slot removed, and asks first when it has replied", () => {
+        mockPhone(false);
+        const base = makeEditState({ withRsvp: true });
+        const slot = {
+            ...base.editGuests[0],
+            id: "slot-1",
+            fullName: "Plus One",
+            isPlusOne: true,
+            slotType: "plus_one" as const,
+            churchAttending: true,
+        };
+        render(<Harness initialState={{ ...base, editGuests: [base.editGuests[0], slot] }} />);
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
+        expect(screen.getByText("This +1 has replied. Removing them deletes their reply.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(people.getByRole("button", { name: "Remove +1" })).toBeInTheDocument();
+        fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
+        const confirm = screen.getByText(/has replied/).closest("div") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+        expect(people.queryByRole("button", { name: "Remove +1" })).toBeNull();
+        expect(people.getAllByRole("listitem")).toHaveLength(1);
+    });
 });

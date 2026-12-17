@@ -19,6 +19,8 @@ export type EditableGuestRow = {
     slotType?: GuestSlotType;
     /** A +1 or child added in this edit that has not been saved yet. */
     isNew?: boolean;
+    /** A +1 or child marked for removal; applied when the invite is saved. */
+    removed?: boolean;
 };
 
 export type AdminRsvpEditState = AdminInviteRow & {

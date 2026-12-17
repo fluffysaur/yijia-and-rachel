@@ -253,6 +253,7 @@ export function InviteGroupsSection({
     onMoveInvite,
     onAddInvite,
     onToggleGuestInvited,
+    onRemoveGuest,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -269,6 +270,7 @@ export function InviteGroupsSection({
     onMoveInvite?: (id: string, category: string | null, position: number) => void;
     onAddInvite?: (name: string, category: string | null, position: number) => void;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
+    onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
 }) {
     const toolbarMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
@@ -1264,6 +1266,7 @@ export function InviteGroupsSection({
                         onMoveInvite={onMoveInvite}
                         onAddInvite={onAddInvite}
                         onToggleGuestInvited={onToggleGuestInvited}
+                        onRemoveGuest={onRemoveGuest}
                         emptyState={
                             <>
                                 No matching records found.

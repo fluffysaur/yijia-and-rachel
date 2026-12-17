@@ -8,6 +8,7 @@ import {
     isMixedInvite,
     listCategories,
     positionFor,
+    slotHasReply,
     stepTarget,
 } from "./inviteList";
 
@@ -112,5 +113,15 @@ describe("inviteList", () => {
     it("marks an invite whose people are invited to different events", () => {
         expect(isMixedInvite(invite("m", null, 0, [guest("m"), guest("n", { dinnerInvited: false })]))).toBe(true);
         expect(isMixedInvite(invite("m", null, 0, [guest("m"), guest("n")]))).toBe(false);
+    });
+
+    it("treats a slot as replied when it attends, has a name, a meal or dietary data", () => {
+        const empty = guest("s", { isPlusOne: true, slotType: "plus_one", churchInvited: true });
+        expect(slotHasReply(empty)).toBe(false);
+        expect(slotHasReply({ ...empty, churchAttending: true })).toBe(true);
+        expect(slotHasReply({ ...empty, dinnerAttending: true })).toBe(true);
+        expect(slotHasReply({ ...empty, customName: "Sam" })).toBe(true);
+        expect(slotHasReply({ ...empty, dinnerMeal: "Halal" })).toBe(true);
+        expect(slotHasReply({ ...empty, dietaryPreference: "No nuts" })).toBe(true);
     });
 });
