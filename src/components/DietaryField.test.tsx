@@ -13,26 +13,29 @@ function Harness({ initial = "" }: { initial?: string }) {
     );
 }
 
+// getByRole walks the accessibility tree for every chip, which is slow in jsdom under load.
+const chip = (name: string) => screen.getByText(name, { selector: "button" });
+
 describe("DietaryField", () => {
     it("toggles chips and combines them with other text", () => {
         render(<Harness />);
-        fireEvent.click(screen.getByRole("button", { name: "Halal" }));
-        fireEvent.click(screen.getByRole("button", { name: "Vegan" }));
+        fireEvent.click(chip("Halal"));
+        fireEvent.click(chip("Vegan"));
         fireEvent.change(screen.getByPlaceholderText("Other (e.g. no shellfish)"), {
             target: { value: "no shellfish" },
         });
 
-        expect(screen.getByRole("button", { name: "Halal" })).toHaveAttribute("aria-pressed", "true");
+        expect(chip("Halal")).toHaveAttribute("aria-pressed", "true");
         expect(screen.getByTestId("value")).toHaveTextContent("Vegan, Halal; no shellfish");
 
-        fireEvent.click(screen.getByRole("button", { name: "Vegan" }));
+        fireEvent.click(chip("Vegan"));
         expect(screen.getByTestId("value")).toHaveTextContent("Halal; no shellfish");
     });
 
     it("restores chips and other text from a saved value", () => {
         render(<Harness initial="Kosher; no pork" />);
-        expect(screen.getByRole("button", { name: "Kosher" })).toHaveAttribute("aria-pressed", "true");
-        expect(screen.getByRole("button", { name: "Vegan" })).toHaveAttribute("aria-pressed", "false");
+        expect(chip("Kosher")).toHaveAttribute("aria-pressed", "true");
+        expect(chip("Vegan")).toHaveAttribute("aria-pressed", "false");
         expect(screen.getByPlaceholderText("Other (e.g. no shellfish)")).toHaveValue("no pork");
     });
 });
