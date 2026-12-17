@@ -6,7 +6,9 @@ export type DropMark = { category: string | null; beforeId: string | null };
 /**
  * Pointer-based drag for invite rows and up/down arrow keys on the handle (no drag library). Rows carry
  * `data-invite-row`, `data-category-key` and `data-next-id`; a section's body carries `data-drop-category`
- * so an empty section or the space below the last row can be dropped on.
+ * so an empty section or the space below the last row can be dropped on (`data-drop-before` names the invite
+ * that follows the section's last row when later rows sit on another page). A category on the rail carries
+ * `data-rail-category` and takes the invite at the end of that category.
  */
 export function useInviteDrag({
     enabled,
@@ -28,6 +30,8 @@ export function useInviteDrag({
 
     const findMark = (id: string, x: number, y: number): DropMark | null => {
         const target = document.elementFromPoint(x, y);
+        const rail = target?.closest<HTMLElement>("[data-rail-category]");
+        if (rail) return { category: rail.dataset.railCategory || null, beforeId: null };
         const rowEl = target?.closest<HTMLElement>("[data-invite-row]");
         if (rowEl && rowEl.dataset.inviteRow !== id) {
             const category = rowEl.dataset.categoryKey || null;
@@ -37,7 +41,7 @@ export function useInviteDrag({
         }
         if (rowEl) return markRef.current;
         const zone = target?.closest<HTMLElement>("[data-drop-category]");
-        if (zone) return { category: zone.dataset.dropCategory || null, beforeId: null };
+        if (zone) return { category: zone.dataset.dropCategory || null, beforeId: zone.dataset.dropBefore || null };
         return null;
     };
 

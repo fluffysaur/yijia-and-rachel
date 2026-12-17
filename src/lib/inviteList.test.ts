@@ -3,6 +3,7 @@ import type { InviteGroup, InviteGuest } from "../types/rsvp";
 import {
     applyMove,
     cleanCategoryInput,
+    currentPosition,
     groupByCategory,
     inviteSummary,
     isMixedInvite,
@@ -94,6 +95,27 @@ describe("inviteList", () => {
         expect(stepTarget(rows, "e", 1)).toEqual({ category: "Friends", position: 0 });
         expect(stepTarget(rows, "c", -1)).toEqual({ category: "Family", position: 2 });
         expect(stepTarget(rows, "d", 1)).toBeNull();
+    });
+
+    it("does not step out of a category when told to stay within it", () => {
+        expect(stepTarget(rows, "a", 1, true)).toEqual({ category: "Family", position: 1 });
+        expect(stepTarget(rows, "e", 1, true)).toBeNull();
+        expect(stepTarget(rows, "c", -1, true)).toBeNull();
+    });
+
+    it("reports where an invite sits in its own category so a move can be undone", () => {
+        expect(currentPosition(rows, "a")).toBe(0);
+        expect(currentPosition(rows, "e")).toBe(1);
+        expect(currentPosition(rows, "b")).toBe(1);
+        expect(currentPosition(rows, "missing")).toBe(0);
+        // Moving "e" to the end of Friends and then back to where it was restores its category and place.
+        const moved = applyMove(rows, "e", "Friends", positionFor(rows, "e", "Friends", null));
+        const restored = applyMove(moved, "e", "Family", currentPosition(rows, "e"));
+        expect(groupByCategory(restored).map((section) => section.rows.map((row) => row.id))).toEqual([
+            ["a", "e"],
+            ["c", "b"],
+            ["d"],
+        ]);
     });
 
     it("summarises guests and children without separators other than commas", () => {

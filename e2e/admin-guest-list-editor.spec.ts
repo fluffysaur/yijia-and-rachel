@@ -75,7 +75,8 @@ test.describe("Guest list editor on desktop", () => {
     test("expands an invite, toggles an invite and adds an invite in place", async ({ page }) => {
         const section = await openInvites(page);
         const table = section.getByRole("table", { name: "Invites table" });
-        await expect(table.getByRole("columnheader", { name: "Notion status" })).toBeVisible();
+        await expect(table.getByRole("columnheader", { name: "Status" })).toBeVisible();
+        await expect(table.getByRole("columnheader", { name: "Notion status" })).toHaveCount(0);
 
         await table.getByRole("button", { name: /^Expand Daniel Tan/ }).click();
         const dinner = table.getByRole("checkbox", { name: /^Dinner invite for/ }).first();
@@ -94,11 +95,11 @@ test.describe("Guest list editor on desktop", () => {
         const table = section.getByRole("table", { name: "Invites table" });
         await table.getByRole("button", { name: /^Expand Daniel Tan/ }).click();
         await table.getByRole("checkbox", { name: /^Dinner invite for/ }).first().click();
-        await expect(table.getByText("Not in Notion yet")).toHaveCount(1);
+        await expect(table.getByRole("img", { name: "Not in Notion yet" })).toHaveCount(1);
         await expect(section.getByLabel("1 invite not in Notion yet")).toBeVisible();
         await section.getByRole("button", { name: /^Update Notion/ }).click();
         await expect(page.getByText("Notion is up to date.")).toBeVisible();
-        await expect(table.getByText("Not in Notion yet")).toHaveCount(0);
+        await expect(table.getByRole("img", { name: "Not in Notion yet" })).toHaveCount(0);
     });
 
     test("only the page scrolls vertically, not the invite table", async ({ page, isMobile }) => {
