@@ -208,7 +208,13 @@ function InviteStructure({
                             <Fragment key={guest.id}>
                                 <li className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/10 pl-4 last:border-b-0">
                                     <span className="min-w-0 truncate text-ink">
-                                        {name}
+                                        {guest.isPlusOne && !guest.customName.trim() ? (
+                                            <span className="text-ink/50">
+                                                {guest.slotType === "child" ? "Child's name" : "Guest's +1 name"}
+                                            </span>
+                                        ) : (
+                                            name
+                                        )}
                                         <SlotTag guest={guest} />
                                     </span>
                                     <InvitedCheckbox
