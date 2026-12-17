@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../components/auth/AuthContext";
+import { ContentProvider } from "../components/content/ContentContext";
 import { RsvpModalProvider } from "../components/RsvpModal";
 import * as repository from "../lib/rsvpRepository";
 import type { AdminInviteRow } from "../components/admin";
@@ -74,9 +75,11 @@ async function renderAdminAndOpenEditModal(row: AdminInviteRow = makeRow()) {
     render(
         <MemoryRouter initialEntries={["/admin"]}>
             <AuthProvider>
-                <RsvpModalProvider>
-                    <AdminPage />
-                </RsvpModalProvider>
+                <ContentProvider>
+                    <RsvpModalProvider>
+                        <AdminPage />
+                    </RsvpModalProvider>
+                </ContentProvider>
             </AuthProvider>
         </MemoryRouter>,
     );
@@ -259,9 +262,11 @@ describe("AdminPage active event toggle", () => {
         render(
             <MemoryRouter initialEntries={["/admin?tab=check-in"]}>
                 <AuthProvider>
-                    <RsvpModalProvider>
-                        <AdminPage />
-                    </RsvpModalProvider>
+                    <ContentProvider>
+                        <RsvpModalProvider>
+                            <AdminPage />
+                        </RsvpModalProvider>
+                    </ContentProvider>
                 </AuthProvider>
             </MemoryRouter>,
         );

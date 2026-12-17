@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { MonogramMark } from "./MonogramMark";
 import { useRsvpModal } from "./RsvpModalContext";
 import { useAuth } from "./auth/AuthContext";
+import { useSiteContent } from "./content/ContentContext";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -22,6 +23,7 @@ export function Header() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { openRsvp } = useRsvpModal();
     const { session, signOut } = useAuth();
+    const siteContent = useSiteContent();
     const isAdmin = location.pathname === "/admin";
     const [menuOpen, setMenuOpen] = useState(false);
     const [observedSection, setObservedSection] = useState("");
@@ -29,25 +31,37 @@ export function Header() {
 
     const activeAdminTab = useMemo(() => {
         const param = searchParams.get("tab");
-        if (param === "check-in" || param === "content" || param === "settings") return param;
+        if (param === "check-in" || param === "content" || param === "settings")
+            return param;
         return "overview";
     }, [searchParams]);
 
     const navItems = useMemo(() => {
         if (isAdmin) return [];
-        return siteConfig.navigation.map((item) => ({
-            ...item,
-            sectionId: item.href.replace("#", ""),
-        }));
-    }, [isAdmin]);
+        // Header sits outside the content gate: FAQ and Q&A links show only once content has loaded with items.
+        const content = siteContent.content;
+        const hasItems: Record<string, boolean> = {
+            "#faq": (content?.faq.length ?? 0) > 0,
+            "#qa": (content?.qa.length ?? 0) > 0,
+        };
+        return siteConfig.navigation
+            .filter((item) => hasItems[item.href] !== false)
+            .map((item) => ({
+                ...item,
+                sectionId: item.href.replace("#", ""),
+            }));
+    }, [isAdmin, siteContent.content]);
 
     useEffect(() => {
         const updateHeaderState = () => {
-            setBackgroundProgress(location.pathname === "/" ? clamp(window.scrollY / 96) : 1);
+            setBackgroundProgress(
+                location.pathname === "/" ? clamp(window.scrollY / 96) : 1,
+            );
 
             if (isAdmin) return;
 
-            const probeY = window.scrollY + Math.min(window.innerHeight * 0.42, 360);
+            const probeY =
+                window.scrollY + Math.min(window.innerHeight * 0.42, 360);
             const active = navItems.reduce<string>((current, item) => {
                 const section = document.getElementById(item.sectionId);
                 if (!section) return current;
@@ -67,16 +81,24 @@ export function Header() {
         };
     }, [isAdmin, location.pathname, navItems]);
 
-    const brandLabel = isAdmin ? `${siteConfig.couple.names} Admin` : siteConfig.couple.names;
-    const navHref = (href: string) => (location.pathname === "/" ? href : `/${href}`);
+    const brandLabel = isAdmin
+        ? `${siteConfig.couple.names} Admin`
+        : siteConfig.couple.names;
+    const navHref = (href: string) =>
+        location.pathname === "/" ? href : `/${href}`;
     const activeSection = location.pathname === "/" ? observedSection : "";
     const navLinkClass = (isActive: boolean) =>
         clsx(
             "underline-offset-8 decoration-rose/70 transition hover:text-ink hover:underline",
-            isActive ? "font-semibold text-ink underline" : "font-medium text-ink/80 hover:text-ink",
+            isActive
+                ? "font-semibold text-ink underline"
+                : "font-medium text-ink/80 hover:text-ink",
         );
 
-    const handleSectionClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    const handleSectionClick = (
+        event: MouseEvent<HTMLAnchorElement>,
+        href: string,
+    ) => {
         if (location.pathname !== "/") {
             return;
         }
@@ -88,7 +110,10 @@ export function Header() {
 
         event.preventDefault();
         setMenuOpen(false);
-        window.scrollTo({ top: Math.max(0, section.offsetTop), behavior: "smooth" });
+        window.scrollTo({
+            top: Math.max(0, section.offsetTop),
+            behavior: "smooth",
+        });
     };
 
     const handleAdminTabClick = (tab: (typeof adminTabs)[number]["tab"]) => {
@@ -135,9 +160,15 @@ export function Header() {
                     className="inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-ink sm:gap-3 sm:text-3xl"
                     onClick={handleBrandClick}
                 >
-                    <MonogramMark className="h-9 w-auto text-sage-deep sm:h-10" strokeWidth={5} />
+                    <MonogramMark
+                        className="h-9 w-auto text-sage-deep sm:h-10"
+                        strokeWidth={5}
+                    />
                     {/* Phones show only the monogram (plus "Admin" on /admin) so the menu button always fits. */}
-                    <span data-brand-name="" className="hidden min-w-0 truncate sm:block">
+                    <span
+                        data-brand-name=""
+                        className="hidden min-w-0 truncate sm:block"
+                    >
                         {brandLabel}
                     </span>
                     {isAdmin ? <span className="sm:hidden">Admin</span> : null}
@@ -148,7 +179,10 @@ export function Header() {
                               <button
                                   key={item.tab}
                                   type="button"
-                                  className={clsx("cursor-pointer", navLinkClass(activeAdminTab === item.tab))}
+                                  className={clsx(
+                                      "cursor-pointer",
+                                      navLinkClass(activeAdminTab === item.tab),
+                                  )}
                                   onClick={() => handleAdminTabClick(item.tab)}
                               >
                                   {item.label}
@@ -158,8 +192,12 @@ export function Header() {
                               <a
                                   key={item.href}
                                   href={navHref(item.href)}
-                                  className={navLinkClass(activeSection === item.sectionId)}
-                                  onClick={(event) => handleSectionClick(event, item.href)}
+                                  className={navLinkClass(
+                                      activeSection === item.sectionId,
+                                  )}
+                                  onClick={(event) =>
+                                      handleSectionClick(event, item.href)
+                                  }
                               >
                                   {item.label}
                               </a>
@@ -185,7 +223,9 @@ export function Header() {
                     ) : null}
                     <button
                         className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-ink transition duration-300 hover:border-ink hover:bg-cream lg:hidden"
-                        aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+                        aria-label={
+                            menuOpen ? "Close navigation" : "Open navigation"
+                        }
                         aria-expanded={menuOpen}
                         aria-controls="mobile-navigation"
                         onClick={() => setMenuOpen((value) => !value)}
@@ -194,14 +234,18 @@ export function Header() {
                             size={20}
                             className={clsx(
                                 "absolute transition-all duration-300",
-                                menuOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100",
+                                menuOpen
+                                    ? "rotate-90 scale-75 opacity-0"
+                                    : "rotate-0 scale-100 opacity-100",
                             )}
                         />
                         <X
                             size={20}
                             className={clsx(
                                 "absolute transition-all duration-300",
-                                menuOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0",
+                                menuOpen
+                                    ? "rotate-0 scale-100 opacity-100"
+                                    : "-rotate-90 scale-75 opacity-0",
                             )}
                         />
                     </button>
@@ -213,7 +257,9 @@ export function Header() {
                 inert={!menuOpen}
                 className={clsx(
                     "overflow-hidden border-t border-taupe/10 bg-white/95 shadow-sm transition-all duration-500 ease-out lg:hidden",
-                    menuOpen ? "visible max-h-96 opacity-100" : "invisible pointer-events-none max-h-0 opacity-0",
+                    menuOpen
+                        ? "visible max-h-96 opacity-100"
+                        : "invisible pointer-events-none max-h-0 opacity-0",
                 )}
             >
                 <nav className="section-shell grid gap-2 py-4 text-small">
@@ -235,8 +281,15 @@ export function Header() {
                               <a
                                   key={item.href}
                                   href={navHref(item.href)}
-                                  className={clsx("rounded-xs px-2 py-2", navLinkClass(activeSection === item.sectionId))}
-                                  onClick={(event) => handleSectionClick(event, item.href)}
+                                  className={clsx(
+                                      "rounded-xs px-2 py-2",
+                                      navLinkClass(
+                                          activeSection === item.sectionId,
+                                      ),
+                                  )}
+                                  onClick={(event) =>
+                                      handleSectionClick(event, item.href)
+                                  }
                               >
                                   {item.label}
                               </a>
