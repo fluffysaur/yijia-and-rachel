@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.8.0...v0.8.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **admin:** Update Notion button instead of syncing on every save, restore site content grants ([#122](https://github.com/fluffysaur/yijia-and-rachel/issues/122)) ([cc90f45](https://github.com/fluffysaur/yijia-and-rachel/commit/cc90f45f4211bd96464d019db386aea6a5952e00))
+
 ## [0.8.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.7.0...v0.8.0) (2026-12-17)
 
 
