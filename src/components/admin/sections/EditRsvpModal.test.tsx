@@ -403,7 +403,7 @@ describe("EditRsvpModal people and removal", () => {
         fireEvent.click(screen.getByRole("button", { name: "Add child" }));
         const people = within(screen.getByRole("list", { name: "People on this invite" }));
         expect(people.getAllByRole("listitem")).toHaveLength(3);
-        expect(people.getByText("+1", { selector: "span.uppercase" })).toBeInTheDocument();
+        expect(people.getByText("+1")).toBeInTheDocument();
         expect(people.getByText("Child", { selector: "span.uppercase" })).toBeInTheDocument();
     });
 
