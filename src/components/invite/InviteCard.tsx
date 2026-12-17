@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { siteContent } from "../../content/wedding";
+import { siteConfig } from "../../content/siteConfig";
 import type { Invitation } from "../../lib/inviteOpening";
 
 type InviteCardProps = Pick<Invitation, "addressee" | "events">;
@@ -25,11 +25,11 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                         You are warmly invited to celebrate the wedding of
                     </span>
                     <span className="mt-1 block whitespace-nowrap font-script text-4xl leading-tight text-ink">
-                        {siteContent.couple.names}
+                        {siteConfig.couple.names}
                     </span>
                 </h1>
                 <p className="mt-3 text-caption font-medium uppercase tracking-[0.28em] text-rose-text">
-                    {siteContent.couple.weekdayLabel} · {siteContent.couple.dateLabel}
+                    {siteConfig.couple.weekdayLabel} · {siteConfig.couple.dateLabel}
                 </p>
             </div>
 

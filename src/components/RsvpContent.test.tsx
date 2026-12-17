@@ -6,13 +6,16 @@ import * as rsvpRepository from "../lib/rsvpRepository";
 import { createDemoSessionForPassword, updateRsvpSettings } from "../lib/rsvpRepository";
 import { seedDemoInvite } from "../lib/testing/seedDemoInvite";
 import { AuthProvider } from "./auth/AuthContext";
+import { ContentProvider } from "./content/ContentContext";
 import { RsvpContent } from "./RsvpContent";
 
 function renderRsvpContent() {
     return render(
         <MemoryRouter>
             <AuthProvider>
-                <RsvpContent />
+                <ContentProvider>
+                    <RsvpContent />
+                </ContentProvider>
             </AuthProvider>
         </MemoryRouter>,
     );

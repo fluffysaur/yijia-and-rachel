@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { getTabbableElements } from "../lib/useDialogFocus";
 import { FadeModal } from "./FadeModal";
 import { GalleryModal } from "./GalleryModal";
@@ -10,6 +10,7 @@ import { RsvpModalProvider } from "./RsvpModal";
 import { useRsvpModal } from "./RsvpModalContext";
 import { PrintReceptionSignModal } from "./admin/sections/PrintReceptionSignModal";
 import { AuthProvider } from "./auth/AuthContext";
+import { ContentProvider } from "./content/ContentContext";
 
 vi.mock("qrcode", () => ({
     default: {
@@ -62,7 +63,7 @@ function GalleryModalHarness() {
             </button>
             {activeIndex !== null ? (
                 <GalleryModal
-                    images={siteContent.gallery.slice(0, 3)}
+                    images={siteConfig.gallery.slice(0, 3)}
                     activeIndex={activeIndex}
                     onChange={setActiveIndex}
                     onClose={() => setActiveIndex(null)}
@@ -180,9 +181,11 @@ describe("Modal focus management", () => {
             return render(
                 <MemoryRouter>
                     <AuthProvider>
-                        <RsvpModalProvider>
-                            <RsvpModalHarness />
-                        </RsvpModalProvider>
+                        <ContentProvider>
+                            <RsvpModalProvider>
+                                <RsvpModalHarness />
+                            </RsvpModalProvider>
+                        </ContentProvider>
                     </AuthProvider>
                 </MemoryRouter>,
             );

@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import {
   accessSessionStorageKey,
   clearAccessSession,
-  isDinnerEvent,
   readAccessSession,
   saveAccessSession,
   type AccessRole,
@@ -39,7 +38,6 @@ async function requestSession(password: string, via: SignInSource): Promise<Acce
           expiresAt: number;
           token: string;
           inviteGroupId?: string | null;
-          dinnerEvent?: unknown;
           error?: string;
       }
     | null;
@@ -54,7 +52,6 @@ async function requestSession(password: string, via: SignInSource): Promise<Acce
     expiresAt: payload.expiresAt,
     token: payload.token,
     inviteGroupId: payload.inviteGroupId ?? null,
-    dinnerEvent: isDinnerEvent(payload.dinnerEvent) ? payload.dinnerEvent : null,
   };
 }
 

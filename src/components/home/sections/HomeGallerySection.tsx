@@ -1,15 +1,15 @@
 import { Eye, Images } from "lucide-react";
-import { siteContent } from "../../../content/wedding";
+import { siteConfig } from "../../../content/siteConfig";
 import { Button } from "../../Button";
 
 export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: number) => void }) {
     // 4 portraits (indices 0, 1, 2, 3) and 2 landscapes (indices 4, 5)
-    const p0 = siteContent.gallery[0];
-    const p1 = siteContent.gallery[1];
-    const p2 = siteContent.gallery[2];
-    const p3 = siteContent.gallery[3];
-    const l4 = siteContent.gallery[4];
-    const l5 = siteContent.gallery[5];
+    const p0 = siteConfig.gallery[0];
+    const p1 = siteConfig.gallery[1];
+    const p2 = siteConfig.gallery[2];
+    const p3 = siteConfig.gallery[3];
+    const l4 = siteConfig.gallery[4];
+    const l5 = siteConfig.gallery[5];
 
     return (
         <section

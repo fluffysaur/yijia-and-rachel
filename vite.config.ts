@@ -77,22 +77,7 @@ function localApiPlugin(mode: string): Plugin {
               sendJson(res, 200, {
                 role: "admin",
                 expiresAt,
-                token: tokenFor("admin"),
-                // Fictional placeholder so the local admin session is not treated as stale.
-                dinnerEvent: {
-                  id: "dinner",
-                  label: "Evening Celebration",
-                  title: "Demo Dinner",
-                  date: "2027-06-19",
-                  startTime: "6:30 PM",
-                  endTime: "10:30 PM",
-                  venueName: "Demo Banquet Hall",
-                  address: "1 Example Street, Singapore 000000",
-                  attire: "Demo attire",
-                  description: "Demo details only.",
-                  mapUrl: "https://maps.google.com/?q=Singapore",
-                  mapEmbedUrl: "https://maps.google.com/maps?q=Singapore&output=embed"
-                }
+                token: tokenFor("admin")
               });
               return;
             }

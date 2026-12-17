@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { siteContent } from "../content/wedding";
+import { demoContent } from "../content/wedding";
 import { googleCalendarUrl } from "../lib/calendar";
 import { EventCard } from "./EventCard";
 
-const event = siteContent.ceremony;
+const event = demoContent.ceremony;
 
 function openMenu() {
     const trigger = screen.getByRole("button", { name: /add to calendar/i });

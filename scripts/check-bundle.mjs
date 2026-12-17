@@ -2,7 +2,10 @@
 // Failure output names the field only, never the value. Run after `pnpm run build`.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { dinnerEvent } from "../api/admin/_lib/dinnerEvent.js";
+import { readSeedSections } from "./siteContentSeed.mjs";
+
+// The dinner copy lives only in the seed migration and the database, never in the site bundle.
+const dinnerEvent = readSeedSections().dinner;
 
 const distDir = new URL("../dist", import.meta.url).pathname;
 // Skipped: id is a generic token, date is shared with the public ceremony, and the title is a

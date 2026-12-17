@@ -1,8 +1,10 @@
-import { siteContent } from "../../../content/wedding";
+import { useReadyContent } from "../../content/ContentContext";
 
 const numerals = ["I", "II", "III", "IV", "V"];
 
 export function HomeQaSection() {
+    const { content } = useReadyContent();
+
     return (
         <section
             id="qa"
@@ -17,7 +19,7 @@ export function HomeQaSection() {
 
                 <div className="reveal reveal-delay-1 border border-taupe/15 bg-white/90 shadow-xs">
                     <div className="grid divide-y divide-taupe/15 md:grid-cols-3 md:divide-y-0 md:divide-x md:divide-taupe/15">
-                        {siteContent.qa.map((item, index) => (
+                        {content.qa.map((item, index) => (
                             <article
                                 key={item.question}
                                 className="p-8 md:p-10 flex flex-col justify-between transition-colors duration-300 hover:bg-cream/20"

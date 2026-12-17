@@ -165,6 +165,11 @@ textarea {
     animation: auth-fade-in 1200ms ease-out 300ms both;
 }
 
+/* Invisible for the first 400ms, so a fast content load never flashes a spinner. */
+.content-loading-spinner {
+    animation: auth-fade-in 300ms ease-out 400ms both;
+}
+
 .auth-card-enter {
     animation: auth-card-enter 1150ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
     will-change: opacity, transform;

@@ -1,8 +1,7 @@
-import { siteContent } from "../content/wedding";
-import type { AccessSession } from "./access";
+import { eventsForSession, type AccessRole } from "./access";
 import type { InviteWithRsvp } from "../types/rsvp";
 import { getInviteName } from "../types/rsvp";
-import type { EventDetails } from "../types/wedding";
+import type { EventDetails, SiteContent } from "../types/wedding";
 
 /**
  * When each step of the envelope opening starts, in ms after the seal is tapped.
@@ -35,12 +34,14 @@ export type Invitation = {
     replied: boolean;
 };
 
-export function buildInvitation(session: AccessSession, invite: InviteWithRsvp): Invitation {
-    const events: EventDetails[] = [siteContent.ceremony];
-    if (session.dinnerEvent) events.push(session.dinnerEvent);
+export function buildInvitation(
+    content: Pick<SiteContent, "ceremony" | "dinner">,
+    role: AccessRole | null,
+    invite: InviteWithRsvp,
+): Invitation {
     return {
         addressee: getInviteName(invite.inviteGroup),
-        events,
+        events: eventsForSession(content, role),
         replied: Boolean(invite.rsvp) || Boolean(invite.inviteGroup.hasSubmitted),
     };
 }

@@ -14,14 +14,15 @@ import {
 } from "../components/home";
 import { Layout } from "../components/Layout";
 import { useRsvpModal } from "../components/RsvpModalContext";
-import { siteContent } from "../content/wedding";
+import { ContentGate } from "../components/content/ContentGate";
+import { siteConfig } from "../content/siteConfig";
 
-export function HomePage() {
+function HomeContent() {
     const { openRsvp } = useRsvpModal();
     const location = useLocation();
     // The invite card fades to white before coming here; the home page fades in from it.
     const [arrivedFromInvite] = useState(() => Boolean((location.state as { fromInvite?: boolean } | null)?.fromInvite));
-    const galleryImages = siteContent.gallery;
+    const galleryImages = siteConfig.gallery;
     const [activeGalleryIndex, setActiveGalleryIndex] = useState<number | null>(null);
     const [openFaqItems, setOpenFaqItems] = useState<Set<string>>(new Set());
 
@@ -108,5 +109,14 @@ export function HomePage() {
                 ) : null}
             </main>
         </Layout>
+    );
+}
+
+/** The reveal animations look for their elements on mount, so they only start once the content is on screen. */
+export function HomePage() {
+    return (
+        <ContentGate>
+            <HomeContent />
+        </ContentGate>
     );
 }

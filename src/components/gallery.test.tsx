@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { HomeGallerySection } from "./home/sections/HomeGallerySection";
 import { GalleryModal } from "./GalleryModal";
 
 describe("Gallery Integration", () => {
-  it("contains exactly 29 unique photos in siteContent.gallery", () => {
-    expect(siteContent.gallery.length).toBe(29);
-    const uniqueSrcs = new Set(siteContent.gallery.map((img) => img.src));
+  it("contains exactly 29 unique photos in siteConfig.gallery", () => {
+    expect(siteConfig.gallery.length).toBe(29);
+    const uniqueSrcs = new Set(siteConfig.gallery.map((img) => img.src));
     expect(uniqueSrcs.size).toBe(29);
     // Ensure duplicate -2 files were excluded
-    siteContent.gallery.forEach((img) => {
+    siteConfig.gallery.forEach((img) => {
       expect(img.src).not.toMatch(/-2\.jpg$/);
     });
   });
@@ -39,7 +39,7 @@ describe("Gallery Integration", () => {
 
     render(
       <GalleryModal
-        images={siteContent.gallery}
+        images={siteConfig.gallery}
         activeIndex={0}
         onClose={handleClose}
         onChange={handleChange}
