@@ -2,7 +2,7 @@ import { LogOut, Menu, X } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { clsx } from "clsx";
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { Button } from "./Button";
 import { MonogramMark } from "./MonogramMark";
 import { useRsvpModal } from "./RsvpModalContext";
@@ -34,7 +34,7 @@ export function Header() {
 
     const navItems = useMemo(() => {
         if (isAdmin) return [];
-        return siteContent.navigation.map((item) => ({
+        return siteConfig.navigation.map((item) => ({
             ...item,
             sectionId: item.href.replace("#", ""),
         }));
@@ -66,7 +66,7 @@ export function Header() {
         };
     }, [isAdmin, location.pathname, navItems]);
 
-    const brandLabel = isAdmin ? `${siteContent.couple.names} Admin` : siteContent.couple.names;
+    const brandLabel = isAdmin ? `${siteConfig.couple.names} Admin` : siteConfig.couple.names;
     const navHref = (href: string) => (location.pathname === "/" ? href : `/${href}`);
     const activeSection = location.pathname === "/" ? observedSection : "";
     const navLinkClass = (isActive: boolean) =>

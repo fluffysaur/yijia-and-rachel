@@ -1,13 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { demoContent } from "../../../content/wedding";
 import { demoDinnerEvent } from "../../../data/demo";
 import { defaultInviteMessageTemplates } from "../../../lib/inviteMessage";
 import type { AdminInviteRow } from "../types";
 import { InviteMessageModal } from "./InviteMessageModal";
 
-const auth = vi.hoisted(() => ({ session: null as { dinnerEvent: unknown } | null }));
-vi.mock("../../auth/AuthContext", () => ({ useAuth: () => auth }));
+const siteContent = vi.hoisted(() => ({ content: null as { ceremony: unknown; dinner: unknown } | null }));
+vi.mock("../../content/ContentContext", () => ({ useSiteContent: () => siteContent }));
 
 const deadline = "2027-04-30T16:30:00Z";
 
@@ -41,7 +42,7 @@ let writeText: ReturnType<typeof vi.fn>;
 let openSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-    auth.session = { dinnerEvent: demoDinnerEvent };
+    siteContent.content = { ceremony: demoContent.ceremony, dinner: demoDinnerEvent };
     writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     openSpy = vi.fn();
@@ -73,15 +74,21 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof InviteMessag
 }
 
 describe("InviteMessageModal", () => {
-    it("takes dinner details from the signed-in session and blocks Send without them", () => {
+    it("takes the event details from the site content and blocks Send without them", () => {
         const dinnerRow = { ...row, guests: [{ ...row.guests[0], dinnerInvited: true }] };
         renderModal({ row: dinnerRow });
         expect(screen.getByRole("group", { name: "Invite message preview" })).toHaveTextContent(demoDinnerEvent.venueName);
         cleanup();
 
-        auth.session = { dinnerEvent: null };
+        siteContent.content = { ceremony: demoContent.ceremony, dinner: null };
         renderModal({ row: dinnerRow });
-        expect(screen.getByText(/Sign out, then sign in again/)).toBeInTheDocument();
+        expect(screen.getByText(/dinner details have not loaded/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^Send/ })).toBeDisabled();
+        cleanup();
+
+        siteContent.content = null;
+        renderModal();
+        expect(screen.getByText(/wedding details have not loaded/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /^Send/ })).toBeDisabled();
     });
 

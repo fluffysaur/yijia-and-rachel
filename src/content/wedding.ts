@@ -1,41 +1,17 @@
-import type { EventDetails, GalleryImage } from "../types/wedding";
-import heroImage from "../assets/hero-image.jpg";
-import homeHeroImage from "../assets/home-hero.jpg";
-import homeHeroMobileImage from "../assets/home-hero-mobile.jpg";
-import storyImage from "../assets/story-image.jpg";
+import type { SiteContent } from "../types/wedding";
 
 const weddingDate = "2027-06-19";
 
-export const siteContent = {
-    couple: {
-        names: "Yi Jia & Rachel",
-        firstNames: "Yi Jia and Rachel",
-        dateLabel: "19 June 2027",
-        weekdayLabel: "Saturday",
-        locationLabel: "Singapore",
-    },
-    navigation: [
-        { href: "#story", label: "Story" },
-        { href: "#events", label: "Details" },
-        { href: "#gallery", label: "Gallery" },
-        { href: "#qa", label: "Q&A" },
-        { href: "#faq", label: "FAQ" },
-    ],
-    gate: {
-        image: heroImage,
-        imageAlt: "Yi Jia and Rachel holding hands with engagement ring in front of mountain landscape",
-    },
+// Demo mode and tests only. The live site reads this copy from the site_content table (seeded from
+// the same text by supabase/migrations/*_site_content_seed.sql; src/lib/siteContentSeed.test.ts keeps them equal).
+// Dinner details are never bundled: demo mode uses demoDinnerEvent in src/data/demo.ts.
+export const demoContent = {
     hero: {
         headline: "Yi Jia & Rachel",
         body: "A gentle celebration of faith, family, and the people who have walked with us.",
-        image: homeHeroImage,
-        mobileImage: homeHeroMobileImage,
-        imageAlt: "Yi Jia and Rachel embracing in front of mountain landscape",
     },
     story: {
         title: "Our Story",
-        image: storyImage,
-        imageAlt: "Yi Jia and Rachel smiling together in front of mountain landscape",
         paragraphs: [
             "From a green-tinted drawing of a nurse sparked a love that blossomed to what it is today.",
             "After the very first night they met, Yi Jia had already decided that Rachel was one worth pursuing, as he wrote in his journal.",
@@ -44,7 +20,6 @@ export const siteContent = {
             "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
         ],
     },
-    // Dinner details are not bundled: login sends them only to dinner invitees and admins.
     ceremony: {
         id: "ceremony",
         label: "Morning Celebration",
@@ -60,42 +35,7 @@ export const siteContent = {
         mapUrl: "https://maps.app.goo.gl/ULs7t9s9KTgipg4f8",
         mapEmbedUrl:
             "https://maps.google.com/maps?q=Paya+Lebar+Methodist+Church,+5+Boundary+Rd,+Singapore+549954&output=embed",
-    } satisfies EventDetails,
-    gallery: [
-        { src: "/gallery/DSC05844.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05854.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05863.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05897.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05883.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05974.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05909.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05910.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05946.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05998.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05999.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06006.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06017.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06025.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06034.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06037.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06058.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06060.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06079.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06090.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06097.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06101.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06105.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06137.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06144.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06224.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06239.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06296.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC06310.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-    ] satisfies GalleryImage[],
-    highlights: [
-        { src: "/gallery/DSC05883.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-        { src: "/gallery/DSC05974.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },
-    ] satisfies GalleryImage[],
+    },
     qa: [
         {
             question: "Who said I love you first?",
@@ -128,4 +68,4 @@ export const siteContent = {
         title: "Contact Us",
         body: "Questions or RSVP changes? Reach out to either one of us directly.",
     },
-};
+} satisfies Omit<SiteContent, "dinner">;

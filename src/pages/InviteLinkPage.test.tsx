@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { demoContent } from "../content/wedding";
 import type { AccessRole, AccessSession } from "../lib/access";
 import { SignInError } from "../lib/signInError";
 import type { InviteGroup } from "../types/rsvp";
@@ -13,6 +14,18 @@ const auth = vi.hoisted(() => ({
 
 vi.mock("../components/auth/AuthContext", () => ({
     useAuth: () => ({ role: auth.role, signIn: auth.signIn }),
+}));
+
+const siteContent = vi.hoisted(() => ({
+    state: { status: "loading", content: null, retry: vi.fn() } as {
+        status: "loading" | "error" | "ready";
+        content: { ceremony: unknown; dinner: unknown } | null;
+        retry: () => void;
+    },
+}));
+
+vi.mock("../components/content/ContentContext", () => ({
+    useSiteContent: () => siteContent.state,
 }));
 
 const rsvp = vi.hoisted(() => ({ openRsvp: vi.fn(), getInviteWithRsvp: vi.fn() }));
@@ -60,6 +73,7 @@ const guestSession: AccessSession = { role: "lunch", expiresAt: Date.now() + 100
 describe("InviteLinkPage", () => {
     beforeEach(() => {
         auth.role = null;
+        siteContent.state = { status: "ready", content: { ceremony: demoContent.ceremony, dinner: null }, retry: vi.fn() };
         auth.signIn.mockReset();
         rsvp.openRsvp.mockReset();
         rsvp.getInviteWithRsvp.mockReset().mockResolvedValue({ inviteGroup, rsvp: null });
@@ -74,6 +88,29 @@ describe("InviteLinkPage", () => {
         expect(screen.getByText("Daniel Tan")).toBeInTheDocument();
         expect(auth.signIn).toHaveBeenCalledWith("daniel-tan-maple", { via: "link" });
         expect(rsvp.getInviteWithRsvp).toHaveBeenCalledWith("g-1");
+    });
+
+    it("keeps the opening screen until the wedding details have loaded", async () => {
+        siteContent.state = { status: "loading", content: null, retry: vi.fn() };
+        auth.signIn.mockResolvedValue(guestSession);
+        renderAt("/invite#daniel-tan-maple");
+
+        await waitFor(() => expect(rsvp.getInviteWithRsvp).toHaveBeenCalled());
+        await act(async () => undefined);
+        expect(screen.getByRole("status")).toHaveTextContent("Opening your invitation");
+        expect(screen.queryByRole("button", { name: "Open your invitation" })).toBeNull();
+    });
+
+    it("offers Try again when the wedding details will not load", async () => {
+        siteContent.state = { status: "error", content: null, retry: vi.fn() };
+        auth.signIn.mockResolvedValue(guestSession);
+        renderAt("/invite#daniel-tan-maple");
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't load your invitation details/);
+        expect(screen.queryByRole("button", { name: "Enter your password instead" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        expect(siteContent.state.retry).toHaveBeenCalledTimes(1);
+        expect(auth.signIn).toHaveBeenCalledTimes(1);
     });
 
     it("opens the site when the envelope's details will not load", async () => {

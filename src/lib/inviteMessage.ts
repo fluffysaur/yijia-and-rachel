@@ -1,4 +1,4 @@
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { buildInviteLink } from "./inviteLink";
 import { getInviteName, type InviteGroup, type InviteMessageTemplates } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
@@ -55,7 +55,7 @@ function formatEventDetails(event: EventDetails | undefined) {
 
     return [
         `*${event.title}*`,
-        `${siteContent.couple.dateLabel}, ${event.startTime} - ${event.endTime}`,
+        `${siteConfig.couple.dateLabel}, ${event.startTime} - ${event.endTime}`,
         event.venueName,
         event.address,
     ].join("\n");
@@ -77,7 +77,7 @@ export function formatRsvpDeadline(value: string | null) {
 }
 
 export type SendBlocker = {
-    code: "deadline" | "password" | "dinnerEvent";
+    code: "deadline" | "password" | "details" | "dinnerEvent";
     message: string;
 };
 
@@ -85,6 +85,7 @@ export type SendBlocker = {
 export function getSendBlockers(input: {
     invite: Pick<InviteGroup, "invitePassword" | "guests">;
     rsvpDeadline: string | null;
+    ceremony?: EventDetails | null;
     dinnerEvent?: EventDetails | null;
 }) {
     const blockers: SendBlocker[] = [];
@@ -94,8 +95,10 @@ export function getSendBlockers(input: {
     if (!input.invite.invitePassword?.trim()) {
         blockers.push({ code: "password", message: "This invite has no password yet. Add one before sending." });
     }
-    if (hasDinnerInvite(input.invite) && !input.dinnerEvent) {
-        blockers.push({ code: "dinnerEvent", message: "The dinner details are missing. Sign out, then sign in again." });
+    if (!input.ceremony) {
+        blockers.push({ code: "details", message: "The wedding details have not loaded yet. Reload the page and try again." });
+    } else if (hasDinnerInvite(input.invite) && !input.dinnerEvent) {
+        blockers.push({ code: "dinnerEvent", message: "The dinner details have not loaded yet. Reload the page and try again." });
     }
     return blockers;
 }
@@ -106,7 +109,9 @@ export type InviteMessageInput = {
     /** Site origin, e.g. https://example.com. Each guest's personal link is built from it. */
     siteUrl: string;
     rsvpDeadline: string | null;
-    /** Dinner details (from the login session). Needed when the guest is invited to dinner. */
+    /** The lunch details, from the site content. */
+    ceremony?: EventDetails | null;
+    /** Dinner details, from the site content. Needed when the guest is invited to dinner. */
     dinnerEvent?: EventDetails | null;
     /** Wording for this one message instead of the saved template; placeholders still apply. */
     template?: string;
@@ -114,7 +119,7 @@ export type InviteMessageInput = {
 
 /** The finished message as styled segments, for on-screen preview and for conversion. */
 export function buildInviteSegments(input: InviteMessageInput): InviteSegment[] {
-    const lunchDetails = formatEventDetails(siteContent.ceremony);
+    const lunchDetails = formatEventDetails(input.ceremony ?? undefined);
     const dinnerDetails = hasDinnerInvite(input.invite) ? formatEventDetails(input.dinnerEvent ?? undefined) : "";
     const eventDetails = [lunchDetails, dinnerDetails].filter(Boolean).join("\n\n");
     const template =
@@ -122,7 +127,7 @@ export function buildInviteSegments(input: InviteMessageInput): InviteSegment[] 
 
     // Code-generated blocks go in before parsing so their markup is converted; guest values go in after.
     const codeBlocks: Record<string, string> = {
-        weddingDate: siteContent.couple.dateLabel,
+        weddingDate: siteConfig.couple.dateLabel,
         lunchDetails,
         dinnerDetails,
         eventDetails,

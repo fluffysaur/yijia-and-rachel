@@ -1,7 +1,7 @@
 import type { DinnerMealOption, InviteGroup, InviteGuest, RsvpResponse } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
 
-// Fictional placeholder for demo mode only. Real dinner details come from /api/auth/login.
+// Fictional placeholder for demo mode only. Real dinner details come from /api/content.
 export const demoDinnerEvent: EventDetails = {
   id: "dinner",
   label: "Demo Evening",

@@ -1,4 +1,4 @@
-import { demoDinnerEvent, demoInviteGroups, demoResponses } from "../data/demo";
+import { demoInviteGroups, demoResponses } from "../data/demo";
 import {
   getGuestDisplayName,
   type AdminSummary,
@@ -154,7 +154,6 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
       expiresAt: adminExpiresAt,
       token: `demo-admin-${adminExpiresAt}`,
       inviteGroupId: null,
-      dinnerEvent: demoDinnerEvent,
     };
   }
 
@@ -171,7 +170,6 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
       expiresAt: guestExpiresAt,
       token: `demo-${role}-${invite.id}-${guestExpiresAt}`,
       inviteGroupId: invite.id,
-      dinnerEvent: role === "full" ? demoDinnerEvent : null,
     };
   }
 

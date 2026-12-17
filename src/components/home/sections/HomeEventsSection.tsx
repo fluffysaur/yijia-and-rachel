@@ -1,11 +1,12 @@
 import { EventCard } from "../../EventCard";
-import { siteContent } from "../../../content/wedding";
 import { useAuth } from "../../auth/AuthContext";
+import { useReadyContent } from "../../content/ContentContext";
 import { eventsForSession } from "../../../lib/access";
 
 export function HomeEventsSection() {
-    const { session } = useAuth();
-    const events = eventsForSession(siteContent.ceremony, session);
+    const { role } = useAuth();
+    const { content } = useReadyContent();
+    const events = eventsForSession(content, role);
 
     return (
         <section

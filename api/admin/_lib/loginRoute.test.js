@@ -155,23 +155,20 @@ describe("POST /api/auth/login", () => {
     expect(state.inserted).toBe(1);
   });
 
-  it("sends dinner details only to dinner invitees and admins", async () => {
+  it("sends the session only: dinner details come from /api/content, never from login", async () => {
     const admin = await call("correct-admin-password");
-    expect(admin.body.dinnerEvent).toMatchObject({ id: "dinner" });
+    expect(Object.keys(admin.body).sort()).toEqual(["expiresAt", "inviteGroupId", "role", "token"]);
 
     state.invites = [{ id: "invite-1", invite_password: "marcus-lee-maple" }];
     state.dinnerGuests = [{ id: "guest-1" }];
     const full = await call("marcus-lee-maple");
-    expect(full.body.dinnerEvent).toMatchObject({ id: "dinner" });
+    expect(full.body).toMatchObject({ role: "full", inviteGroupId: "invite-1" });
+    expect(full.body).not.toHaveProperty("dinnerEvent");
 
     state.dinnerGuests = [];
     const lunch = await call("marcus-lee-maple");
+    expect(lunch.body).toMatchObject({ role: "lunch" });
     expect(lunch.body).not.toHaveProperty("dinnerEvent");
-    // Nothing from the dinner event may appear anywhere in a lunch response.
-    const serialized = JSON.stringify(lunch.body);
-    for (const value of Object.values(full.body.dinnerEvent).filter((field) => String(field).length > 8)) {
-      expect(serialized.includes(String(value))).toBe(false);
-    }
   });
 
   it("never signs in the admin from an invite link", async () => {

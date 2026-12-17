@@ -15,7 +15,6 @@ import {
   updateRsvpSettings,
 } from "./rsvpRepository";
 import { seedDemoInvite } from "./testing/seedDemoInvite";
-import { demoDinnerEvent } from "../data/demo";
 
 describe("demo RSVP repository", () => {
   beforeEach(() => {
@@ -34,9 +33,10 @@ describe("demo RSVP repository", () => {
       guests: [{ name: "Dinner One", churchInvited: true, dinnerInvited: true }],
     });
 
-    expect(createDemoSessionForPassword("lunch-only-pass")).toMatchObject({ role: "lunch", dinnerEvent: null });
-    expect(createDemoSessionForPassword("dinner-too-pass")).toMatchObject({ role: "full", dinnerEvent: demoDinnerEvent });
-    expect(createDemoSessionForPassword("admin")).toMatchObject({ role: "admin", dinnerEvent: demoDinnerEvent });
+    expect(createDemoSessionForPassword("lunch-only-pass")).toMatchObject({ role: "lunch" });
+    expect(createDemoSessionForPassword("dinner-too-pass")).toMatchObject({ role: "full" });
+    expect(createDemoSessionForPassword("admin")).toMatchObject({ role: "admin" });
+    expect(createDemoSessionForPassword("admin")).not.toHaveProperty("dinnerEvent");
   });
 
   it("loads seeded invite rows and admin summary in demo mode", async () => {

@@ -1,7 +1,7 @@
 import { Check, Clipboard, Pencil } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "../../auth/AuthContext";
+import { useSiteContent } from "../../content/ContentContext";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { InviteMessagePreview } from "../InviteMessagePreview";
@@ -107,7 +107,9 @@ function InviteMessageContent({
     const panelRef = useRef<HTMLDivElement | null>(null);
     const blockerId = useId();
 
-    const dinnerEvent = useAuth().session?.dinnerEvent ?? null;
+    const content = useSiteContent().content;
+    const ceremony = content?.ceremony ?? null;
+    const dinnerEvent = content?.dinner ?? null;
     const withDinner = hasDinnerInvite(row);
     const savedTemplate = templates ? (withDinner ? templates.dinnerTemplate : templates.lunchTemplate) : "";
 
@@ -119,11 +121,12 @@ function InviteMessageContent({
                       templates,
                       rsvpDeadline,
                       siteUrl: window.location.origin,
+                      ceremony,
                       dinnerEvent,
                       template: override ?? undefined,
                   }
                 : null,
-        [dinnerEvent, override, row, rsvpDeadline, templates],
+        [ceremony, dinnerEvent, override, row, rsvpDeadline, templates],
     );
     const segments = useMemo(() => (input ? buildInviteSegments(input) : []), [input]);
     // Built ahead of the tap so the copy can start inside the tap itself.
@@ -134,7 +137,7 @@ function InviteMessageContent({
                 : null,
         [input],
     );
-    const blockers = templates ? getSendBlockers({ invite: row, rsvpDeadline, dinnerEvent }) : [];
+    const blockers = templates ? getSendBlockers({ invite: row, rsvpDeadline, ceremony, dinnerEvent }) : [];
 
     // Move focus to the new step so keyboard and screen reader users follow along.
     useEffect(() => {

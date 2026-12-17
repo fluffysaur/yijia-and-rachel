@@ -7,6 +7,7 @@ import {
 } from "./inviteMessage";
 import type { InviteGroup } from "../types/rsvp";
 import { demoDinnerEvent as dinnerEvent } from "../data/demo";
+import { demoContent } from "../content/wedding";
 
 const baseInvite: InviteGroup = {
   id: "invite-1",
@@ -49,7 +50,10 @@ const baseInvite: InviteGroup = {
   notes: null,
 };
 
+const ceremony = demoContent.ceremony;
+
 const common = {
+  ceremony,
   dinnerEvent,
   siteUrl: "https://wedding.test",
   rsvpDeadline: "2027-05-01T10:00:00.000Z",
@@ -158,23 +162,27 @@ describe("RSVP deadline", () => {
 
 describe("getSendBlockers", () => {
   it("is empty when deadline and password are set", () => {
-    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: common.rsvpDeadline })).toEqual([]);
+    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: common.rsvpDeadline, ceremony })).toEqual([]);
   });
 
   it("blocks a missing or invalid deadline", () => {
-    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: null }).map((b) => b.code)).toEqual(["deadline"]);
-    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: "nope" }).map((b) => b.code)).toEqual(["deadline"]);
+    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: null, ceremony }).map((b) => b.code)).toEqual(["deadline"]);
+    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: "nope", ceremony }).map((b) => b.code)).toEqual(["deadline"]);
+  });
+
+  it("blocks every guest while the wedding details have not loaded", () => {
+    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: common.rsvpDeadline }).map((b) => b.code)).toEqual(["details"]);
   });
 
   it("blocks a dinner guest when dinner details are missing", () => {
-    const blockers = getSendBlockers({ invite: dinnerInvite, rsvpDeadline: common.rsvpDeadline });
+    const blockers = getSendBlockers({ invite: dinnerInvite, rsvpDeadline: common.rsvpDeadline, ceremony });
     expect(blockers.map((b) => b.code)).toEqual(["dinnerEvent"]);
-    expect(getSendBlockers({ invite: dinnerInvite, rsvpDeadline: common.rsvpDeadline, dinnerEvent })).toEqual([]);
-    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: common.rsvpDeadline })).toEqual([]);
+    expect(getSendBlockers({ invite: dinnerInvite, rsvpDeadline: common.rsvpDeadline, ceremony, dinnerEvent })).toEqual([]);
+    expect(getSendBlockers({ invite: baseInvite, rsvpDeadline: common.rsvpDeadline, ceremony })).toEqual([]);
   });
 
   it("blocks a missing password", () => {
     const invite = { ...baseInvite, invitePassword: "  " };
-    expect(getSendBlockers({ invite, rsvpDeadline: common.rsvpDeadline }).map((b) => b.code)).toEqual(["password"]);
+    expect(getSendBlockers({ invite, rsvpDeadline: common.rsvpDeadline, ceremony }).map((b) => b.code)).toEqual(["password"]);
   });
 });

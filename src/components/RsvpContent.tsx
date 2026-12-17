@@ -12,10 +12,12 @@ import {
 import { filterInviteWithRsvpForRole } from "../lib/access";
 import { validateRsvpDraft } from "../lib/rsvpValidation";
 import { useAuth } from "./auth/AuthContext";
+import { useSiteContent } from "./content/ContentContext";
 import type { InviteWithRsvp, RsvpDraft } from "../types/rsvp";
 
 export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const { role, session, signOut } = useAuth();
+    const dinnerNote = useSiteContent().content?.dinner?.rsvpNote;
     const directInviteGroupId = session?.inviteGroupId ?? null;
     const [selected, setSelected] = useState<InviteWithRsvp | null>(null);
     const [loading, setLoading] = useState(false);
@@ -238,7 +240,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             onSubmit={handleSubmit}
                             submitting={submitting}
                             submitLabel="Save RSVP"
-                            dinnerNote={session?.dinnerEvent?.rsvpNote}
+                            dinnerNote={dinnerNote}
                         />
                     ) : (
                         <RsvpDetail
@@ -259,7 +261,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             inviteGroup={selected.inviteGroup}
                             onSubmit={handleSubmit}
                             submitting={submitting}
-                            dinnerNote={session?.dinnerEvent?.rsvpNote}
+                            dinnerNote={dinnerNote}
                         />
                     ) : (
                         <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose-text">

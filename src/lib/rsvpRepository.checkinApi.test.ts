@@ -70,7 +70,6 @@ describe("getGuestCheckInState API transport", () => {
             expiresAt: Date.now() + 60_000,
             token: "signed-session-token",
             inviteGroupId: "invite-1",
-            dinnerEvent: null,
         });
 
         const mockPayload = {

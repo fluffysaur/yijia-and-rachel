@@ -96,7 +96,7 @@ test.describe("Dinner details visibility", () => {
         await expect(page.getByText(/dinner|banquet|evening/i)).toHaveCount(0);
     });
 
-    test("a saved dinner-level session without dinner details signs in again", async ({ page }) => {
+    test("a saved dinner-level session from before dinner moved to the content API stays signed in", async ({ page }) => {
         await page.goto("/");
         await page.evaluate(() => {
             localStorage.setItem(
@@ -111,6 +111,7 @@ test.describe("Dinner details visibility", () => {
         });
         await page.reload();
 
-        await expect(page.getByPlaceholder("Password")).toBeVisible();
+        await expect(page.getByPlaceholder("Password")).toBeHidden();
+        await expect(page.getByText("Demo Banquet Hall")).toBeVisible();
     });
 });

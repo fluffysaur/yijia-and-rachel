@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { siteContent } from "../content/wedding";
+import { demoContent } from "../content/wedding";
 import type { InviteGroup, InviteGuest } from "../types/rsvp";
 import type { EventDetails } from "../types/wedding";
-import type { AccessSession } from "./access";
 import { buildInvitation } from "./inviteOpening";
 
 const guest = (patch: Partial<InviteGuest>) => ({ isPlusOne: false, customName: null, ...patch }) as InviteGuest;
@@ -13,25 +12,29 @@ const inviteGroup = {
     guests: [guest({ name: "Alex Lim" }), guest({ isPlusOne: true, slotType: "child", name: "Child" })],
 } as InviteGroup;
 
-const lunchSession: AccessSession = { role: "lunch", expiresAt: 1, token: "t", inviteGroupId: "g-1" };
-const dinnerEvent = { ...siteContent.ceremony, id: "dinner", label: "Evening" } as EventDetails;
+const dinner = { ...demoContent.ceremony, id: "dinner", label: "Evening" } as EventDetails;
+const content = { ceremony: demoContent.ceremony, dinner };
+const lunchContent = { ceremony: demoContent.ceremony, dinner: null };
 
 describe("buildInvitation", () => {
     it("addresses the envelope and lists only the lunch for a lunch invite", () => {
-        expect(buildInvitation(lunchSession, { inviteGroup, rsvp: null })).toEqual({
+        expect(buildInvitation(lunchContent, "lunch", { inviteGroup, rsvp: null })).toEqual({
             addressee: "Alex Lim & family",
-            events: [siteContent.ceremony],
+            events: [demoContent.ceremony],
             replied: false,
         });
     });
 
-    it("adds the dinner the session carries", () => {
-        const invitation = buildInvitation({ ...lunchSession, role: "full", dinnerEvent }, { inviteGroup, rsvp: null });
-        expect(invitation.events).toEqual([siteContent.ceremony, dinnerEvent]);
+    it("adds the dinner for a dinner-level role", () => {
+        expect(buildInvitation(content, "full", { inviteGroup, rsvp: null }).events).toEqual([demoContent.ceremony, dinner]);
+    });
+
+    it("keeps the dinner off a lunch role even if the content carries it", () => {
+        expect(buildInvitation(content, "lunch", { inviteGroup, rsvp: null }).events).toEqual([demoContent.ceremony]);
     });
 
     it("counts an RSVP recorded on the site or from Notion as replied", () => {
-        expect(buildInvitation(lunchSession, { inviteGroup: { ...inviteGroup, hasSubmitted: true }, rsvp: null }).replied).toBe(
+        expect(buildInvitation(lunchContent, "lunch", { inviteGroup: { ...inviteGroup, hasSubmitted: true }, rsvp: null }).replied).toBe(
             true,
         );
     });

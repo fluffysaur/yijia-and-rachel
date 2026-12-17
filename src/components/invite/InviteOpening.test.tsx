@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { siteContent } from "../../content/wedding";
+import { demoContent } from "../../content/wedding";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
 import { inviteSoundMutedKey } from "../../lib/inviteSounds";
 import type { EventDetails } from "../../types/wedding";
@@ -18,7 +18,7 @@ vi.mock("../effects/BotanicalFallingLeaves", () => ({
 }));
 
 const dinner: EventDetails = {
-    ...siteContent.ceremony,
+    ...demoContent.ceremony,
     id: "dinner",
     label: "Evening Celebration",
     venueName: "Sample Dinner Hall",
@@ -26,7 +26,7 @@ const dinner: EventDetails = {
     endTime: "10:00 PM",
 };
 
-const lunchOnly: Invitation = { addressee: "Alex & family", events: [siteContent.ceremony], replied: false };
+const lunchOnly: Invitation = { addressee: "Alex & family", events: [demoContent.ceremony], replied: false };
 
 function stubReducedMotion(reduce: boolean) {
     vi.stubGlobal(
@@ -174,7 +174,7 @@ describe("InviteOpening", () => {
         fireEvent.click(seal());
         advance(openingTimeline.done);
 
-        expect(screen.getByText(siteContent.ceremony.venueName)).toBeInTheDocument();
+        expect(screen.getByText(demoContent.ceremony.venueName)).toBeInTheDocument();
         expect(screen.queryByText("Sample Dinner Hall")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "RSVP" }));
         advance(inviteLeaveFadeMs);
@@ -182,7 +182,7 @@ describe("InviteOpening", () => {
     });
 
     it("adds the dinner for a dinner invite and offers to view a sent RSVP", () => {
-        renderOpening({ addressee: "Alex & Sam", events: [siteContent.ceremony, dinner], replied: true });
+        renderOpening({ addressee: "Alex & Sam", events: [demoContent.ceremony, dinner], replied: true });
         expect(screen.getByText("Sample Dinner Hall")).toBeInTheDocument();
         expect(screen.getByText("7:00 PM – 10:00 PM")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "View your RSVP", hidden: true })).toBeInTheDocument();
