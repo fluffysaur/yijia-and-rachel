@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { siteContent } from "../../../content/wedding";
+import { useReadyContent } from "../../content/ContentContext";
 
 export function HomeFaqSection({
     openFaqItems,
@@ -8,6 +8,8 @@ export function HomeFaqSection({
     openFaqItems: Set<string>;
     onToggleFaq: (question: string) => void;
 }) {
+    const { content } = useReadyContent();
+
     return (
         <section
             id="faq"
@@ -19,7 +21,7 @@ export function HomeFaqSection({
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">FAQ</h2>
                 </div>
                 <div className="reveal reveal-delay-1 divide-y divide-taupe/15 border border-taupe/15 bg-white/90 shadow-xs">
-                    {siteContent.faq.map((item) => {
+                    {content.faq.map((item) => {
                         const isOpen = openFaqItems.has(item.question);
 
                         return (

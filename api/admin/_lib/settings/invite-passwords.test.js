@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { invitePasswordWords, normalizeInvitePassword } from "../invitePassword.js";
+import { normalizeInvitePassword } from "../invitePassword.js";
 import { createSessionToken } from "../session.js";
 import { cappedSupabase } from "../testing/cappedSupabase.js";
 
@@ -53,7 +53,7 @@ describe("POST /api/admin/settings/invite-passwords", () => {
     vi.restoreAllMocks();
   });
 
-  it("regenerates all passwords using each main guest's name + word and keeps same-name invites distinct", async () => {
+  it("regenerates all passwords using each main guest's name + 4-digit number and keeps same-name invites distinct", async () => {
     const { token } = createSessionToken("admin");
     const res = await call(token);
 
@@ -64,15 +64,10 @@ describe("POST /api/admin/settings/invite-passwords", () => {
     const passwords = groups.map((g) => g.invite_password);
     expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(4);
 
-    expect(groups[0].invite_password).toMatch(/^marcus-lee-[a-z]+$/);
-    expect(groups[1].invite_password).toMatch(/^marcus-lee-[a-z]+$/);
+    expect(groups[0].invite_password).toMatch(/^marcus-lee-\d{4}$/);
+    expect(groups[1].invite_password).toMatch(/^marcus-lee-\d{4}$/);
     expect(groups[0].invite_password).not.toBe(groups[1].invite_password);
-    expect(groups[2].invite_password).toMatch(/^jose-alvarez-[a-z]+$/);
-    expect(groups[3].invite_password).toMatch(/^guest-[a-z]+$/);
-
-    for (const pw of passwords) {
-      const word = pw.split("-").at(-1);
-      expect(invitePasswordWords).toContain(word);
-    }
+    expect(groups[2].invite_password).toMatch(/^jose-alvarez-\d{4}$/);
+    expect(groups[3].invite_password).toMatch(/^guest-\d{4}$/);
   });
 });

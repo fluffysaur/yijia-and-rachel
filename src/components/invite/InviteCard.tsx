@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { clsx } from "clsx";
-import { siteContent } from "../../content/wedding";
+import { siteConfig } from "../../content/siteConfig";
 import type { Invitation } from "../../lib/inviteOpening";
 
 type InviteCardProps = Pick<Invitation, "addressee" | "events">;
@@ -68,7 +68,7 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
     { addressee, events },
     headingRef,
 ) {
-    const partnerNames = splitCoupleNames(siteContent.couple.names);
+    const partnerNames = splitCoupleNames(siteConfig.couple.names);
 
     return (
         <div className="invite-sheet">
@@ -96,7 +96,7 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                         </span>
                     ) : (
                         <span className="mt-4 block font-script text-[2.75rem] leading-tight text-ink">
-                            {siteContent.couple.names}
+                            {siteConfig.couple.names}
                         </span>
                     )}
                 </h1>
@@ -106,7 +106,7 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                         className="h-px w-4 bg-gold/55"
                     />
                     <p className="whitespace-nowrap pl-[0.04em] font-display text-base font-medium tracking-[0.04em] text-rose-text">
-                        {siteContent.couple.weekdayLabel}, {siteContent.couple.dateLabel}
+                        {siteConfig.couple.weekdayLabel}, {siteConfig.couple.dateLabel}
                     </p>
                     <span
                         aria-hidden="true"

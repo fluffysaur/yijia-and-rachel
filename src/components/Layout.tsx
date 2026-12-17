@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { Header } from "./Header";
 
 export function Layout({ children, showHeader = true }: { children: ReactNode; showHeader?: boolean }) {
@@ -13,9 +13,9 @@ export function Layout({ children, showHeader = true }: { children: ReactNode; s
             {children}
             <footer className="relative border-t border-taupe/10 bg-white py-10">
                 <div className="section-shell flex flex-col gap-3 text-small text-taupe md:flex-row md:items-center md:justify-between">
-                    <p className="font-display text-2xl text-ink">{siteContent.couple.names}</p>
+                    <p className="font-display text-2xl text-ink">{siteConfig.couple.names}</p>
                     <p>
-                        {siteContent.couple.dateLabel} · {siteContent.couple.locationLabel}
+                        {siteConfig.couple.dateLabel} · {siteConfig.couple.locationLabel}
                     </p>
                 </div>
             </footer>

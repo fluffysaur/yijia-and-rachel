@@ -9,6 +9,7 @@ import {
   readAccessSession,
   saveAccessSession,
   sessionDurationForRole,
+  type AccessRole,
   type AccessSession,
 } from "./access";
 import type { InviteGroup, RsvpResponse } from "../types/rsvp";
@@ -56,38 +57,27 @@ describe("access helpers", () => {
     saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "shared-token" });
     expect(readAccessSession()).toBeNull();
 
-    saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token", dinnerEvent: demoDinnerEvent });
-    expect(readAccessSession()).toMatchObject({ role: "admin", dinnerEvent: { id: "dinner" } });
+    saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token" });
+    expect(readAccessSession()).toMatchObject({ role: "admin", token: "admin-token" });
     clearAccessSession();
   });
 
-  it("drops dinner-level sessions saved without dinner details so they sign in again", () => {
+  it("keeps sessions saved by an earlier version signed in, ignoring the dinner details they carried", () => {
     localStorage.clear();
     const base = { expiresAt: Date.now() + 60_000, token: "token", inviteGroupId: "invite-1" };
 
+    // Earlier versions stored the dinner event inside the session and signed dinner roles out without it.
+    for (const role of ["full", "admin", "lunch"] as const) {
+      localStorage.setItem(accessSessionStorageKey, JSON.stringify({ ...base, role, dinnerEvent: demoDinnerEvent }));
+      const session = readAccessSession();
+      expect(session).toMatchObject({ role, token: "token" });
+      expect(session).not.toHaveProperty("dinnerEvent");
+    }
+
     saveAccessSession({ ...base, role: "full" });
-    expect(readAccessSession()).toBeNull();
-
+    expect(readAccessSession()).toMatchObject({ role: "full" });
     saveAccessSession({ role: "admin", expiresAt: base.expiresAt, token: "admin-token" });
-    expect(readAccessSession()).toBeNull();
-
-    saveAccessSession({ ...base, role: "full", dinnerEvent: { ...demoDinnerEvent, venueName: undefined } as unknown as EventDetails });
-    expect(readAccessSession()).toBeNull();
-
-    saveAccessSession({ ...base, role: "full", dinnerEvent: demoDinnerEvent });
-    expect(readAccessSession()?.dinnerEvent).toEqual(demoDinnerEvent);
-
-    // Lunch sessions never carry dinner details and stay valid without them.
-    saveAccessSession({ ...base, role: "lunch" });
-    expect(readAccessSession()).toMatchObject({ role: "lunch", dinnerEvent: null });
-    clearAccessSession();
-  });
-
-  it("ignores dinner details stored on a lunch session", () => {
-    localStorage.clear();
-    saveAccessSession({ role: "lunch", expiresAt: Date.now() + 60_000, token: "token", inviteGroupId: "invite-1", dinnerEvent: demoDinnerEvent });
-    const session = readAccessSession();
-    expect(eventsForSession({ id: "ceremony" } as EventDetails, session).map((event) => event.id)).toEqual(["ceremony"]);
+    expect(readAccessSession()).toMatchObject({ role: "admin" });
     clearAccessSession();
   });
 
@@ -108,19 +98,17 @@ describe("access helpers", () => {
     expect(readAccessSession()).toBeNull();
   });
 
-  it("shows the dinner event only to dinner-level sessions that carry it", () => {
+  it("shows the dinner event only to dinner-level roles when the content carries it", () => {
     const ceremony = { id: "ceremony", title: "Church" } as EventDetails;
-    const dinnerEvent = { id: "dinner", title: "Dinner" } as EventDetails;
-    const base = { expiresAt: 2000, token: "token", inviteGroupId: "invite-1" };
-    const ids = (session: Parameters<typeof eventsForSession>[1]) =>
-      eventsForSession(ceremony, session).map((event) => event.id);
+    const dinner = { id: "dinner", title: "Dinner" } as EventDetails;
+    const ids = (content: { dinner: EventDetails | null }, role: AccessRole | null) =>
+      eventsForSession({ ceremony, ...content }, role).map((event) => event.id);
 
-    expect(ids(null)).toEqual(["ceremony"]);
-    expect(ids({ ...base, role: "lunch" })).toEqual(["ceremony"]);
-    expect(ids({ ...base, role: "lunch", dinnerEvent })).toEqual(["ceremony"]);
-    expect(ids({ ...base, role: "full" })).toEqual(["ceremony"]);
-    expect(ids({ ...base, role: "full", dinnerEvent })).toEqual(["ceremony", "dinner"]);
-    expect(ids({ ...base, role: "admin", dinnerEvent })).toEqual(["ceremony", "dinner"]);
+    expect(ids({ dinner }, null)).toEqual(["ceremony"]);
+    expect(ids({ dinner }, "lunch")).toEqual(["ceremony"]);
+    expect(ids({ dinner: null }, "full")).toEqual(["ceremony"]);
+    expect(ids({ dinner }, "full")).toEqual(["ceremony", "dinner"]);
+    expect(ids({ dinner }, "admin")).toEqual(["ceremony", "dinner"]);
   });
 
   it("removes dinner invitation and attendance flags for lunch access", () => {

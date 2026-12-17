@@ -3,11 +3,6 @@ import * as server from "./invitePassword.js";
 import * as client from "../../../src/lib/invitePassword.ts";
 
 describe("invitePassword (server) and client parity", () => {
-  it("keeps the 128-word list identical between server and client", () => {
-    expect(server.invitePasswordWords).toHaveLength(128);
-    expect(server.invitePasswordWords).toEqual([...client.invitePasswordWords]);
-  });
-
   it("keeps slug formatting identical between server and client", () => {
     const names = [
       "Marcus Lee",
@@ -57,10 +52,10 @@ describe("invitePassword (server) and client parity", () => {
     spy.mockRestore();
   });
 
-  it("generates unique passwords for duplicate names and more than 128 same-name guests", () => {
-    const taken = new Set(["marcusleemaple"]);
-    const generated = Array.from({ length: 135 }, () => server.createUniquePasswordForName("Marcus Lee", taken));
-    expect(generated.every((value) => value !== "marcus-lee-maple")).toBe(true);
-    expect(new Set(generated.map(server.normalizeInvitePassword)).size).toBe(135);
+  it("generates unique passwords for duplicate names", () => {
+    const taken = new Set(["marcuslee1000"]);
+    const generated = Array.from({ length: 200 }, () => server.createUniquePasswordForName("Marcus Lee", taken));
+    expect(generated.every((value) => value !== "marcus-lee-1000")).toBe(true);
+    expect(new Set(generated.map(server.normalizeInvitePassword)).size).toBe(200);
   });
 });

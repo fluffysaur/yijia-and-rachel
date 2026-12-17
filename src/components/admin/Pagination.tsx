@@ -13,6 +13,7 @@ export function Pagination({
     start,
     end,
     onPageChange,
+    compact = false,
 }: {
     page: number;
     pageCount: number;
@@ -20,8 +21,45 @@ export function Pagination({
     start: number;
     end: number;
     onPageChange: (page: number) => void;
+    /** One slim line (range plus previous and next) for the phone fullscreen list. */
+    compact?: boolean;
 }) {
     if (total <= 0) return null;
+
+    if (compact) {
+        return (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-taupe/15 bg-white pl-4 pr-1">
+                <p className="text-caption text-ink/75" aria-live="polite">
+                    {start}–{end} of {total}
+                </p>
+                {pageCount > 1 ? (
+                    <nav aria-label="Pagination" className="flex items-center">
+                        <button
+                            type="button"
+                            className="inline-flex size-11 cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Previous page"
+                            disabled={page <= 1}
+                            onClick={() => onPageChange(page - 1)}
+                        >
+                            <ChevronLeft size={16} className="shrink-0" aria-hidden="true" />
+                        </button>
+                        <span className="min-w-12 text-center text-caption text-ink/75" aria-hidden="true">
+                            {page}/{pageCount}
+                        </span>
+                        <button
+                            type="button"
+                            className="inline-flex size-11 cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Next page"
+                            disabled={page >= pageCount}
+                            onClick={() => onPageChange(page + 1)}
+                        >
+                            <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                        </button>
+                    </nav>
+                ) : null}
+            </div>
+        );
+    }
 
     return (
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

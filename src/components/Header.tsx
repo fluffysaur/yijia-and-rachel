@@ -2,7 +2,7 @@ import { LogOut, Menu, X } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { clsx } from "clsx";
-import { siteContent } from "../content/wedding";
+import { siteConfig } from "../content/siteConfig";
 import { Button } from "./Button";
 import { MonogramMark } from "./MonogramMark";
 import { useRsvpModal } from "./RsvpModalContext";
@@ -34,7 +34,7 @@ export function Header() {
 
     const navItems = useMemo(() => {
         if (isAdmin) return [];
-        return siteContent.navigation.map((item) => ({
+        return siteConfig.navigation.map((item) => ({
             ...item,
             sectionId: item.href.replace("#", ""),
         }));
@@ -66,6 +66,7 @@ export function Header() {
         };
     }, [isAdmin, location.pathname, navItems]);
 
+    const brandLabel = isAdmin ? `${siteConfig.couple.names} Admin` : siteConfig.couple.names;
     const navHref = (href: string) => (location.pathname === "/" ? href : `/${href}`);
     const activeSection = location.pathname === "/" ? observedSection : "";
     const navLinkClass = (isActive: boolean) =>
@@ -129,11 +130,16 @@ export function Header() {
             <div className="section-shell flex min-h-16 items-center justify-between gap-4">
                 <Link
                     to={isAdmin ? "/admin" : "/"}
-                    className="inline-flex min-h-11 items-center gap-2 font-display text-2xl whitespace-nowrap text-ink sm:gap-3 sm:text-3xl"
+                    aria-label={brandLabel}
+                    className="inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-ink sm:gap-3 sm:text-3xl"
                     onClick={handleBrandClick}
                 >
                     <MonogramMark className="h-9 w-auto text-sage-deep sm:h-10" strokeWidth={5} />
-                    <span>{isAdmin ? "Yi Jia & Rachel Admin" : siteContent.couple.names}</span>
+                    {/* Phones show only the monogram (plus "Admin" on /admin) so the menu button always fits. */}
+                    <span data-brand-name="" className="hidden min-w-0 truncate sm:block">
+                        {brandLabel}
+                    </span>
+                    {isAdmin ? <span className="sm:hidden">Admin</span> : null}
                 </Link>
                 <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
                     {isAdmin
@@ -158,7 +164,7 @@ export function Header() {
                               </a>
                           ))}
                 </nav>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                     {!isAdmin ? (
                         <Button
                             className="hidden sm:inline-flex"

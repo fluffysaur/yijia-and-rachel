@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { siteContent } from "../content/wedding";
+import { demoContent } from "../content/wedding";
 import { googleCalendarUrl } from "../lib/calendar";
 import { EventCard } from "./EventCard";
 
-const event = siteContent.ceremony;
+const event = demoContent.ceremony;
 
 function openMenu() {
     const trigger = screen.getByRole("button", { name: /add to calendar/i });
@@ -43,7 +43,7 @@ describe("EventCard calendar menu", () => {
 
         const link = screen.getByRole("link", { name: /Apple, Outlook & others/ });
         expect(link.getAttribute("href")).toMatch(/^data:text\/calendar/);
-        expect(link).toHaveAttribute("download", `${event.id}.ics`);
+        expect(link).toHaveAttribute("download", `yijia-rachel-${event.id}.ics`);
     });
 
     it("closes on Escape and returns focus to the button", () => {

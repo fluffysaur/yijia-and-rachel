@@ -1,6 +1,6 @@
 import { MessageSquareText, Pencil, RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useAuth } from "../../auth/AuthContext";
+import { useSiteContent } from "../../content/ContentContext";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
 import { InviteMessagePreview } from "../InviteMessagePreview";
@@ -36,7 +36,9 @@ export function AdminInviteMessageSettings() {
     const [resetError, setResetError] = useState<string | null>(null);
     const sectionRef = useRef<HTMLElement | null>(null);
 
-    const dinnerEvent = useAuth().session?.dinnerEvent ?? null;
+    const content = useSiteContent().content;
+    const ceremony = content?.ceremony ?? null;
+    const dinnerEvent = content?.dinner ?? null;
     const active = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
     const emptyTab = draft ? tabs.find((tab) => !draft[tab.key].trim()) : undefined;
     const canEdit = Boolean(draft) && !loading && !loadError;
@@ -48,9 +50,10 @@ export function AdminInviteMessageSettings() {
             templates: draft,
             siteUrl: window.location.origin,
             rsvpDeadline: exampleRsvpDeadline,
+            ceremony,
             dinnerEvent,
         });
-    }, [active, dinnerEvent, draft]);
+    }, [active, ceremony, dinnerEvent, draft]);
 
     useEffect(() => {
         let current = true;

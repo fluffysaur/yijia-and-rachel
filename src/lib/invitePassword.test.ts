@@ -3,22 +3,10 @@ import {
     createInvitePassword,
     createUniquePasswordForName,
     formatInviteNameSlug,
-    invitePasswordWords,
     normalizeInvitePassword,
 } from "./invitePassword";
 
 describe("invitePassword (client)", () => {
-    it("uses 128 short, common, easy-to-spell lowercase words", () => {
-        expect(invitePasswordWords).toHaveLength(128);
-        expect(new Set(invitePasswordWords).size).toBe(128);
-        for (const word of invitePasswordWords) {
-            expect(word).toMatch(/^[a-z]{3,6}$/);
-        }
-        for (const retired of ["quill", "zinnia", "thistle", "saffron"]) {
-            expect(invitePasswordWords).not.toContain(retired);
-        }
-    });
-
     it("formats guest names into slugs, dropping accents and punctuation, and falls back to guest", () => {
         expect(formatInviteNameSlug("Marcus Lee")).toBe("marcus-lee");
         expect(formatInviteNameSlug("José Álvarez")).toBe("jose-alvarez");
@@ -31,11 +19,12 @@ describe("invitePassword (client)", () => {
         expect(formatInviteNameSlug("")).toBe("guest");
     });
 
-    it("generates <guest-name>-<word> passwords", () => {
+    it("generates <guest-name>-<4-digit-number> passwords", () => {
         const generated = createInvitePassword("Marcus Lee");
-        expect(generated.startsWith("marcus-lee-")).toBe(true);
-        const word = generated.slice("marcus-lee-".length);
-        expect((invitePasswordWords as readonly string[]).includes(word)).toBe(true);
+        expect(generated).toMatch(/^marcus-lee-\d{4}$/);
+        const num = Number(generated.slice("marcus-lee-".length));
+        expect(num).toBeGreaterThanOrEqual(1000);
+        expect(num).toBeLessThanOrEqual(9999);
     });
 
     it("normalizes passwords by ignoring case, spaces, and hyphens", () => {
@@ -45,20 +34,20 @@ describe("invitePassword (client)", () => {
         expect(normalizeInvitePassword("---")).toBe("");
     });
 
-    it("gives same-name guests different words and avoids normalized collisions", () => {
-        const taken = new Set<string>(["marcusleemaple"]);
+    it("gives same-name guests different numbers and avoids normalized collisions", () => {
+        const taken = new Set<string>(["marcuslee1000"]);
         const first = createUniquePasswordForName("Marcus Lee", taken);
         const second = createUniquePasswordForName("Marcus Lee", taken);
 
-        expect(first).not.toBe("marcus-lee-maple");
-        expect(second).not.toBe("marcus-lee-maple");
+        expect(first).not.toBe("marcus-lee-1000");
+        expect(second).not.toBe("marcus-lee-1000");
         expect(normalizeInvitePassword(first)).not.toBe(normalizeInvitePassword(second));
     });
 
-    it("still produces unique passwords even when all 128 words for a name are taken", () => {
+    it("produces unique passwords across many same-name guests", () => {
         const taken = new Set<string>();
-        const passwords = Array.from({ length: 135 }, () => createUniquePasswordForName("Marcus Lee", taken));
-        expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(135);
+        const passwords = Array.from({ length: 200 }, () => createUniquePasswordForName("Marcus Lee", taken));
+        expect(new Set(passwords.map(normalizeInvitePassword)).size).toBe(200);
     });
 
     it("uses crypto.getRandomValues cleanly", () => {
@@ -66,7 +55,7 @@ describe("invitePassword (client)", () => {
             (array as Uint32Array)[0] = 0;
             return array;
         });
-        expect(createInvitePassword("Marcus Lee")).toBe(`marcus-lee-${invitePasswordWords[0]}`);
+        expect(createInvitePassword("Marcus Lee")).toBe("marcus-lee-1000");
         spy.mockRestore();
     });
 });
