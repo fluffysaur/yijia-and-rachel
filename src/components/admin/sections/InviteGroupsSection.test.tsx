@@ -104,8 +104,8 @@ describe("InviteGroupsSection", () => {
     );
   });
 
-  it("flags an invite not yet saved to Notion and offers Retry", () => {
-    const onRetryNotion = vi.fn();
+  it("counts waiting invites on the Update Notion button", () => {
+    const onUpdateNotion = vi.fn();
     render(
       <InviteGroupsSection
         rows={[{ ...mockRows[0], notionSyncPending: true }]}
@@ -119,12 +119,13 @@ describe("InviteGroupsSection", () => {
         onToggleCheckIn={vi.fn()}
         onInviteMessage={vi.fn()}
         onEditRsvp={vi.fn()}
-        onRetryNotion={onRetryNotion}
+        onUpdateNotion={onUpdateNotion}
       />,
     );
-    expect(screen.getAllByText(/Not saved to Notion/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole("button", { name: /^Retry/ })[0]);
-    expect(onRetryNotion).toHaveBeenCalledWith(expect.objectContaining({ id: "invite-1" }));
+    expect(screen.getAllByText("Not in Notion yet").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("1 invite not in Notion yet")).toHaveTextContent("1");
+    fireEvent.click(screen.getByRole("button", { name: /^Update Notion/ }));
+    expect(onUpdateNotion).toHaveBeenCalledTimes(1);
   });
 
   it("marks invites Notion changed and shows their count on the Sync button", () => {
@@ -142,11 +143,11 @@ describe("InviteGroupsSection", () => {
         onToggleCheckIn={vi.fn()}
         onInviteMessage={vi.fn()}
         onEditRsvp={vi.fn()}
-        onRetryNotion={vi.fn()}
+        onUpdateNotion={vi.fn()}
       />,
     );
     expect(screen.getAllByText("Notion changed").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Not saved to Notion/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not in Notion yet/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("1 invite changed in Notion")).toHaveTextContent("1");
   });
 

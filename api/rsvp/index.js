@@ -1,6 +1,6 @@
 // Guest RSVP read and submit. The invite always comes from the signed session, never the request,
 // so a guest can only see or change their own invite. Replaces the anon-callable Supabase RPCs.
-import { pushToNotionSafely } from "../admin/_lib/notionPush.js";
+import { markNotionPending } from "../admin/_lib/notionPush.js";
 import { jsonMethod, readBearerSession } from "../admin/_lib/session.js";
 import { getServiceClient, mapInviteGroup, mapResponse } from "../admin/_lib/supabase.js";
 
@@ -99,8 +99,12 @@ export default async function handler(req, res) {
         return;
       }
 
-      // The RSVP is saved; Notion failures are logged and marked for retry, never surfaced to guests.
-      await pushToNotionSafely(supabase, { groupIds: [session.inviteGroupId], includePlusOneName: true });
+      // The RSVP is saved; it reaches Notion with the admin's next update. A failure here never reaches guests.
+      try {
+        await markNotionPending(supabase, { groupIds: [session.inviteGroupId] });
+      } catch (markError) {
+        console.error("Unable to flag the RSVP for Notion.", markError);
+      }
     }
 
     const result = await readInviteWithRsvp(supabase, session.inviteGroupId);

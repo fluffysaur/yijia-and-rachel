@@ -1,4 +1,4 @@
-import { pushToNotionSafely } from "../../_lib/notionPush.js";
+import { markNotionPending } from "../../_lib/notionPush.js";
 import { jsonMethod, requireAdmin } from "../../_lib/session.js";
 import { getServiceClient, mapInviteGroup } from "../../_lib/supabase.js";
 
@@ -26,10 +26,10 @@ export default async function handler(req, res) {
       .single();
     if (error) throw error;
 
-    // Marking sent sets RSVP = Invited in Notion for guests who have not replied yet.
-    if (invitedAt) await pushToNotionSafely(supabase, { groupIds: [req.query.id] });
+    // Marking sent sets RSVP = Invited, in the next Notion update, for guests who have not replied yet.
+    const notionPending = invitedAt ? await markNotionPending(supabase, { groupIds: [req.query.id] }) : false;
 
-    res.status(200).json({ invite: mapInviteGroup(data) });
+    res.status(200).json({ invite: mapInviteGroup(data), notionPending });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Unable to update invite status." });
   }

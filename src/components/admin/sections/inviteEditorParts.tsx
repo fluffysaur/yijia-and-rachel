@@ -13,20 +13,21 @@ export function SlotTag({ guest }: { guest: Pick<InviteGuest, "slotType" | "isPl
     );
 }
 
-/** Drag handle with a 44px target; arrow keys move the invite one place. */
-export function DragHandle({ label, active, ...props }: { label: string; active?: boolean } & ComponentProps<"button">) {
+/** Bare drag grip (no button box) with a 44px target; arrow keys move the invite one place. */
+export function DragHandle({ label, active, ...props }: { label: string; active?: boolean } & ComponentProps<"span">) {
     return (
-        <button
-            type="button"
+        <span
+            role="button"
+            tabIndex={0}
             aria-label={label}
             title="Drag, or use the up and down arrow keys"
-            className={`inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs border text-ink/70 transition hover:border-ink hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                active ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+            className={`inline-flex size-11 shrink-0 touch-none select-none items-center justify-center rounded-xs transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
+                active ? "cursor-grabbing text-ink" : "cursor-grab text-ink/40"
             }`}
             {...props}
         >
             <GripVertical size={16} aria-hidden="true" />
-        </button>
+        </span>
     );
 }
 
@@ -154,6 +155,15 @@ export function NotionChangedTag() {
         >
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-rose" />
             Notion changed
+        </span>
+    );
+}
+
+/** Marks an invite whose changes are waiting for "Update Notion". */
+export function NotionWaitingTag() {
+    return (
+        <span className="text-sm text-ink/60" title="Press Update Notion to send this change.">
+            Not in Notion yet
         </span>
     );
 }

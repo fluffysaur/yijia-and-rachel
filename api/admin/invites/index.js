@@ -1,5 +1,5 @@
 import { cleanCategory } from "../_lib/inviteOrder.js";
-import { moveInvite, pushInvites } from "../_lib/inviteWrites.js";
+import { markInvitesPending, moveInvite } from "../_lib/inviteWrites.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
   buildGroupNormalizedName,
@@ -29,13 +29,13 @@ function cleanNewGuest(guest, index) {
     dinner_meal: normalizeDinnerMealOption(undefined),
     dietary_preference: "",
     remarks: "",
-    // Flagged until Notion has the invite, so a failed push stays visible and retryable.
+    // Flagged until the next Notion update creates its page.
     notion_sync_pending: index === 0,
   };
 }
 
 // Invites are created here (the website owns the guest list, issue #91) or by the one-time Notion
-// seed (api/admin/notion-sync.js). Each save is pushed to Notion in the background.
+// seed (api/admin/notion-sync.js). Saves reach Notion when the admin presses "Update Notion".
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["GET", "POST"])) return;
   if (!requireAdmin(req, res)) return;
@@ -77,7 +77,7 @@ export default async function handler(req, res) {
 
       // Inserting in the middle renumbers only this category; the new invite goes last unless a position is given.
       const movedIds = await moveInvite(supabase, group.id, category, input.position);
-      const { notionPending } = await pushInvites(supabase, [group.id, ...movedIds], { category, hasCategory: true });
+      const { notionPending } = await markInvitesPending(supabase, group.id, movedIds);
       const { data: saved, error: savedError } = await supabase.from("invite_groups").select("*").eq("id", group.id).single();
       if (savedError) throw savedError;
       const { data: savedGuests, error: savedGuestsError } = await supabase

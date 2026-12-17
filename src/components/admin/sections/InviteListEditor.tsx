@@ -6,7 +6,7 @@ import { groupByCategory, inviteSummary, isMixedInvite, orderInvites, positionFo
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag } from "./inviteEditorParts";
+import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -19,7 +19,6 @@ export function InviteListEditor({
     canEdit,
     onEditRsvp,
     onInviteMessage,
-    onRetryNotion,
     onMoveInvite,
     onAddInvite,
 }: {
@@ -31,7 +30,6 @@ export function InviteListEditor({
     canEdit: boolean;
     onEditRsvp: (row: AdminInviteRow) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
-    onRetryNotion?: (row: AdminInviteRow) => void;
     onMoveInvite?: (id: string, category: string | null, position: number) => void;
     onAddInvite?: (name: string, category: string | null, position: number) => void;
 }) {
@@ -201,18 +199,8 @@ export function InviteListEditor({
                                                     <NotionChangedTag />
                                                 </p>
                                             ) : row.notionSyncPending ? (
-                                                <p className="flex items-center gap-2 pb-1 text-sm text-rose-text">
-                                                    Not saved to Notion
-                                                    {onRetryNotion ? (
-                                                        <button
-                                                            type="button"
-                                                            className="inline-flex min-h-11 cursor-pointer items-center font-medium underline decoration-rose/40 underline-offset-4"
-                                                            aria-label={`Retry saving ${name} to Notion`}
-                                                            onClick={() => onRetryNotion(row)}
-                                                        >
-                                                            Retry
-                                                        </button>
-                                                    ) : null}
+                                                <p className="pb-1">
+                                                    <NotionWaitingTag />
                                                 </p>
                                             ) : null}
                                         </div>

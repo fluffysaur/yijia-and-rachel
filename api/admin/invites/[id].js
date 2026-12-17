@@ -1,7 +1,7 @@
 import { normalizeInvitePassword } from "../_lib/invitePassword.js";
 import { applyGuestEdits } from "../_lib/notionSync.js";
 import { cleanCategory } from "../_lib/inviteOrder.js";
-import { moveInvite, pushInvites } from "../_lib/inviteWrites.js";
+import { markInvitesPending, moveInvite } from "../_lib/inviteWrites.js";
 import { archiveGroupPages } from "../_lib/notionPush.js";
 import { selectAll } from "../_lib/paged.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
@@ -32,18 +32,14 @@ function cleanGuest(guest) {
 const addableSlots = new Set(["plus_one", "child"]);
 
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["PUT", "POST", "DELETE"])) return;
+  if (!jsonMethod(req, res, ["PUT", "DELETE"])) return;
   if (!requireAdmin(req, res)) return;
 
   try {
     const supabase = getServiceClient();
 
-    // POST retries the Notion push of an invite left "Not saved to Notion" (issue #91).
-    if (req.method === "POST") {
-      res.status(200).json(await pushInvites(supabase, [req.query.id]));
-      return;
-    }
-    // DELETE archives the invite's Notion page first; if that fails the invite is kept, never lost.
+    // DELETE archives the invite's Notion page straight away, not on the next "Update Notion": once the
+    // invite is gone nothing could be flagged, and a Sync would add it back. If that fails it is kept.
     if (req.method === "DELETE") {
       const archived = await archiveGroupPages(supabase, [req.query.id]);
       if (archived && archived.failed > 0) {
@@ -132,7 +128,7 @@ export default async function handler(req, res) {
     }
 
     const now = new Date().toISOString();
-    // New +1 or child slots from the editor go last on the invite; Notion gets them in the push below.
+    // New +1 or child slots from the editor go last on the invite; Notion gets them in the next update.
     const newSlots = (Array.isArray(input.addGuests) ? input.addGuests : [])
       .filter((slot) => addableSlots.has(slot?.slotType))
       .map((slot, index) => ({
@@ -199,7 +195,7 @@ export default async function handler(req, res) {
     }
 
     if (removedGuests.length) {
-      // Slots have no Notion page of their own; the push below renumbers the host's slot keys and
+      // Slots have no Notion page of their own; the next Notion update renumbers the host's slot keys and
       // lowers its +1 / kids counts.
       const { error: removeError } = await supabase
         .from("invite_guests")
@@ -236,9 +232,7 @@ export default async function handler(req, res) {
     // Moving to a category or position renumbers only that category.
     const movedIds = reorder ? await moveInvite(supabase, req.query.id, category, input.position) : [];
 
-    // Every save flows back to Notion in the background; a failure leaves the invite pending
-    // ("Not saved to Notion") for Retry or the next Sync.
-    const { notionPending } = await pushInvites(supabase, [req.query.id, ...movedIds], { category, hasCategory: reorder });
+    const { notionPending } = await markInvitesPending(supabase, req.query.id, movedIds);
 
     const { data: finalGuests, error: finalGuestsError } = await supabase
       .from("invite_guests")

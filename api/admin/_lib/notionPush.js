@@ -1,6 +1,7 @@
 // Push website RSVP / sent state (issue #4) and table edits (issue #5) for synced guests to Notion.
-// Rows are flagged notion_sync_pending before writing and cleared on success, so anything
-// left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
+// Website saves never write to Notion themselves: they flag rows notion_sync_pending (markNotionPending),
+// and the admin's "Update Notion" button or a Notion Sync pushes everything flagged. The flag is cleared
+// on success, so anything Notion refused stays waiting for the next press.
 // A page edited in Notion since we last saw it is not overwritten: the guest stays pending and
 // the next sync review shows it as a conflict for the admin to settle (issue #28). Since #114 that
 // holds the whole write, structure included, and marks the invite "Notion changed". Only a Sort-only
@@ -13,7 +14,6 @@ import { updateNotionChangedIds } from "./notionChanged.js";
 import {
     archiveNotionPage,
     createNotionPage,
-    fetchNotionCategoryPages,
     fetchNotionDataSource,
     fetchNotionPage,
     notionTiming,
@@ -32,7 +32,7 @@ import {
 import { chunk, forEachConcurrent, selectAll } from "./paged.js";
 
 const guestColumns =
-    "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending,notion_last_edited_at";
+    "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending,notion_last_edited_at,updated_at";
 
 /** Whether the Notion page was edited after the edit time the website last saw for it. */
 function editedInNotionSince(page, guest) {
@@ -154,11 +154,44 @@ async function linkGroupToPage(supabase, group, guests, host, pageId) {
     if (error) throw error;
 }
 
-async function setPending(supabase, ids, pending) {
+async function setPending(supabase, ids) {
     for (const part of chunk(ids)) {
-        const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: pending }).in("id", part);
+        const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: true }).in("id", part);
         if (error) throw error;
     }
+}
+
+/**
+ * Clear the flag of pushed guests, unless the row was saved again after this push read it: that newer
+ * edit has not been sent, so it keeps waiting.
+ */
+async function clearPushed(supabase, guests) {
+    await forEachConcurrent(guests, async (guest) => {
+        const query = supabase.from("invite_guests").update({ notion_sync_pending: false }).eq("id", guest.id);
+        const { error } = await (guest.updated_at ? query.eq("updated_at", guest.updated_at) : query);
+        if (error) throw error;
+    });
+}
+
+/**
+ * Flag saved invites (groupIds) or guests (guestIds) as waiting for the next Notion update. `touch`
+ * stamps the rows as edited now; leave it off for invites that were only renumbered, so they don't look
+ * newer than a real Notion edit. Returns whether anything is waiting (false when Notion is not configured).
+ */
+export async function markNotionPending(supabase, { groupIds = null, guestIds = null, touch = true }) {
+    if (!readNotionConfig() || !(groupIds ?? guestIds)?.length) return false;
+    const { guests } = await loadTargets(supabase, {
+        groupIds,
+        guestIds,
+        pendingOnly: false,
+        includeStructure: await readCutover(supabase),
+    });
+    const values = { notion_sync_pending: true, ...(touch ? { updated_at: new Date().toISOString() } : {}) };
+    for (const part of chunk(guests.map((guest) => guest.id))) {
+        const { error } = await supabase.from("invite_guests").update(values).in("id", part);
+        if (error) throw error;
+    }
+    return guests.length > 0;
 }
 
 function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, includeTable, includePlusOneName }) {
@@ -224,7 +257,6 @@ export async function pushToNotion(
     await setPending(
         supabase,
         guests.filter((guest) => !guest.notion_sync_pending).map((guest) => guest.id),
-        true,
     );
 
     const done = [];
@@ -301,7 +333,7 @@ export async function pushToNotion(
                 const rows = groupGuests.get(guest.invite_group_id) ?? [];
                 await linkGroupToPage(supabase, groups.get(guest.invite_group_id), rows, rows.find((row) => row.id === guest.id), pageId);
             }
-            done.push(guest.id);
+            done.push(guest);
             doneGroups.add(guest.invite_group_id);
         } catch (error) {
             result.failed += 1;
@@ -309,7 +341,7 @@ export async function pushToNotion(
         }
     }
 
-    await setPending(supabase, done, false);
+    await clearPushed(supabase, done);
     if (structure) {
         await updateNotionChangedIds(supabase, {
             add: [...heldGroups],
@@ -356,19 +388,6 @@ export async function archiveGroupPages(supabase, groupIds, { gapMs = 340, fetch
         }
     }
     return result;
-}
-
-/** Notion pages of one category keyed by id, so renumbering reads them in one query. Empty on failure. */
-export async function loadCategoryPages(category, fetchImpl = fetch) {
-    const config = readNotionConfig();
-    if (!config) return new Map();
-    try {
-        const pages = await fetchNotionCategoryPages(config, category, fetchImpl);
-        return new Map(pages.map((page) => [String(page.id), page]));
-    } catch (error) {
-        console.error("Notion category read failed", error);
-        return new Map();
-    }
 }
 
 /** Fire-and-log wrapper for request handlers: a Notion problem must never fail the caller. */
