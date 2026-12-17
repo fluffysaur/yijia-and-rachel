@@ -35,7 +35,8 @@ This project follows specific design system invariants and verification rules.
 6. **Hero-Scoped Ambient Animations**:
    - Particle/canvas ambient animations (falling petals or leaves) are confined to the Hero section to keep reading sections legible.
    - One exception: the personal invite envelope (`/invite`) lets a few petals fall once as the card lifts, then stops (`BotanicalFallingLeaves` with `once`).
-   - Must respect `prefers-reduced-motion`.
+   - One more exception: the winged-letter loader (`WingedLetter` on white, and the letter flying on the `/invite` stage until the envelope lands). It is a small looping animation of transform and opacity only, never a particle or canvas effect.
+   - Must respect `prefers-reduced-motion`: the letter stays still and the stage fades instead.
 
 7. **Verification & Workflow**:
    - Always run `pnpm run check` (lint 0 warnings, build, unit tests) before completing work, and `pnpm run test:e2e` when UI flows changed.

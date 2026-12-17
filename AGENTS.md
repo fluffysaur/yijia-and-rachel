@@ -25,7 +25,7 @@ Full design invariants are in [GEMINI.md](GEMINI.md). Read it before touching UI
 - **Stationery geometry:** micro-radii (`rounded-xs` / `rounded-none`), fine hairlines (`border-taupe/15` to `border-taupe/20`), subtle double-hairline matting frames. Avoid `rounded-lg`/`rounded-xl`/`rounded-2xl`.
 - **Shared `<Button>`:** always use `src/components/Button.tsx` with tracked uppercase styling (`text-control font-medium uppercase tracking-[0.14em]`). Match companion control heights (`size-11` / `min-h-11`).
 - **Typography & contrast:** Cormorant Garamond (`font-display`) headings, Pinyon Script (`font-script`) hero headline, `text-base leading-relaxed` body text, charcoal (`text-ink` / `text-ink/80`) over ivory/cream.
-- **Hero-scoped ambient animations:** keep particle/canvas effects inside Hero only (one exception: a single petal fall on the `/invite` envelope) and respect `prefers-reduced-motion`.
+- **Hero-scoped ambient animations:** keep particle/canvas effects inside Hero only (exceptions: a single petal fall on the `/invite` envelope, and the small winged-letter loader) and respect `prefers-reduced-motion`.
 
 ## Formatting & Code Style
 

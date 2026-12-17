@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import { LoaderCircle } from "lucide-react";
-import { Button } from "../components/Button";
 import { useAuth } from "../components/auth/AuthContext";
 import { useSiteContent } from "../components/content/ContentContext";
-import { InviteOpening } from "../components/invite/InviteOpening";
+import { InviteOpening, type InviteLoadError } from "../components/invite/InviteOpening";
 import { useRsvpModal } from "../components/RsvpModalContext";
-import { siteConfig } from "../content/siteConfig";
 import { parseInviteLinkHash } from "../lib/inviteLink";
 import { buildInvitation } from "../lib/inviteOpening";
 import { getInviteWithRsvp } from "../lib/rsvpRepository";
@@ -37,7 +34,6 @@ export function InviteLinkPage() {
     // The guest's invite once signed in; the envelope opens when the site copy has loaded too.
     const [invite, setInvite] = useState<InviteWithRsvp | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const alertRef = useRef<HTMLParagraphElement | null>(null);
 
     // Otherwise <Navigate> below replaces the whole entry, hash included.
     const signingIn = Boolean(password) && !startedAsAdmin;
@@ -81,10 +77,6 @@ export function InviteLinkPage() {
     const contentFailed = Boolean(invite) && contentStatus === "error";
     const failureMessage = contentFailed ? "We couldn't load your invitation details. Check your connection and try again." : failure;
 
-    useEffect(() => {
-        if (failureMessage) alertRef.current?.focus();
-    }, [failureMessage]);
-
     if (startedAsAdmin) {
         return (
             <Navigate
@@ -104,72 +96,31 @@ export function InviteLinkPage() {
         );
     }
 
-    if (invite && contentStatus === "ready") {
-        return (
-            <InviteOpening
-                {...buildInvitation(content, role, invite)}
-                onRsvp={() => {
-                    navigate("/", { replace: true, state: fromInviteState });
-                    openRsvp();
-                }}
-                onViewSite={() => navigate("/", { replace: true, state: fromInviteState })}
-            />
-        );
-    }
+    const loadError: InviteLoadError | null = failureMessage
+        ? {
+              message: failureMessage,
+              onRetry: () => {
+                  if (contentFailed) {
+                      retryContent();
+                      return;
+                  }
+                  setFailure(null);
+                  setAttempt((value) => value + 1);
+              },
+              onPassword: contentFailed ? undefined : () => navigate("/", { replace: true }),
+          }
+        : null;
 
+    // One stage throughout: the winged letter flies while we sign in, then lands as the sealed envelope.
     return (
-        <main className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12 text-ink">
-            <section className="relative w-full max-w-md border border-taupe/15 bg-white p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.08)] before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/15 md:p-10">
-                <p className="text-label font-medium uppercase tracking-[0.24em] text-rose-text">
-                    {siteConfig.couple.dateLabel}
-                </p>
-                <h1 className="mt-3 font-display text-5xl leading-none text-ink">{siteConfig.couple.names}</h1>
-                {failureMessage ? (
-                    <div className="mt-6 grid gap-4">
-                        <p
-                            ref={alertRef}
-                            role="alert"
-                            tabIndex={-1}
-                            className="border border-rose/30 bg-white p-3 text-small text-rose-text outline-none"
-                        >
-                            {failureMessage}
-                        </p>
-                        <Button
-                            type="button"
-                            onClick={() => {
-                                if (contentFailed) {
-                                    retryContent();
-                                    return;
-                                }
-                                setFailure(null);
-                                setAttempt((value) => value + 1);
-                            }}
-                        >
-                            Try again
-                        </Button>
-                        {contentFailed ? null : (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => navigate("/", { replace: true })}
-                            >
-                                Enter your password instead
-                            </Button>
-                        )}
-                    </div>
-                ) : (
-                    <p
-                        role="status"
-                        className="mt-6 inline-flex items-center gap-2 text-base leading-relaxed text-ink/80"
-                    >
-                        <LoaderCircle
-                            aria-hidden="true"
-                            className="size-4 motion-safe:animate-spin"
-                        />
-                        Opening your invitation…
-                    </p>
-                )}
-            </section>
-        </main>
+        <InviteOpening
+            invitation={invite && contentStatus === "ready" ? buildInvitation(content, role, invite) : null}
+            loadError={loadError}
+            onRsvp={() => {
+                navigate("/", { replace: true, state: fromInviteState });
+                openRsvp();
+            }}
+            onViewSite={() => navigate("/", { replace: true, state: fromInviteState })}
+        />
     );
 }

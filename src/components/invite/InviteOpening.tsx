@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
+import { LetterWings } from "../WingedLetter";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
 import {
@@ -10,17 +11,55 @@ import {
     type InviteSound,
     type InviteSoundPlayer,
 } from "../../lib/inviteSounds";
+import { flight, poseTransform } from "../../lib/letterFlight";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 import { InviteCard } from "./InviteCard";
 import { Monogram } from "./Monogram";
+import { useLetterFlight, type FlightStage } from "./useLetterFlight";
 import "./inviteEnvelope.css";
 
-type Phase = "sealed" | "opening" | "open";
+/**
+ * "loading" and "error" are the stage before the invitation arrives (the winged letter still flies or
+ * rests); "landing" is the swoop into the sealed envelope. The seal can be pressed from "sealed" on.
+ */
+type Phase = "loading" | "error" | "landing" | "sealed" | "opening" | "open";
 
-type InviteOpeningProps = Invitation & {
+/** What the stage shows when the invitation could not be loaded. */
+export type InviteLoadError = {
+    message: string;
+    onRetry: () => void;
+    /** Left out when a password would not help, so the button stays hidden. */
+    onPassword?: () => void;
+};
+
+type InviteOpeningProps = {
+    /** Null while the guest is being signed in and the invitation loads. */
+    invitation: Invitation | null;
+    /** With no invitation yet: the reason the wait ended. */
+    loadError?: InviteLoadError | null;
     onRsvp: () => void;
     onViewSite: () => void;
 };
+
+/** How long the loader waits before it adds the "scenic route" line. */
+export const inviteSlowMs = 6000;
+
+/** The swoop to the centre takes `flight.landMs`; with reduced motion the envelope just fades in. */
+const reducedLandMs = 500;
+
+/** True once `active` has lasted `ms`; starts over each time `active` turns on again. */
+function useElapsed(active: boolean, ms: number) {
+    const [elapsed, setElapsed] = useState(false);
+    useEffect(() => {
+        if (!active) return;
+        const timer = window.setTimeout(() => setElapsed(true), ms);
+        return () => {
+            window.clearTimeout(timer);
+            setElapsed(false);
+        };
+    }, [active, ms]);
+    return elapsed;
+}
 
 /** How long the page fades to white before the home page shows (the home page then fades in as long). */
 export const inviteLeaveFadeMs = 1100;
@@ -28,13 +67,24 @@ export const inviteLeaveFadeMs = 1100;
 const petalCount = { mobile: 6, desktop: 10 };
 
 /**
- * The sealed envelope a personal invite link opens on. Tapping the seal plays the opening: the folded
- * note card rises out, the envelope glides away and the card unfolds. It always plays through, so a
- * stray tap can't skip it. Reduced motion opens straight to the card with a crossfade.
+ * The stage a personal invite link opens on. While the guest signs in it shows a winged letter flying in
+ * loops; once the invitation is ready the letter swoops to the centre and becomes the sealed envelope (the
+ * same drawing, so nothing jumps). Tapping the seal plays the opening: the folded note card rises out,
+ * the envelope glides away and the card unfolds. It always plays through, so a stray tap can't skip it.
+ * Reduced motion shows a still letter, fades to the envelope and opens straight to the card.
  */
-export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }: InviteOpeningProps) {
+export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite }: InviteOpeningProps) {
     const [reducedMotion] = useState(prefersReducedMotion);
-    const [phase, setPhase] = useState<Phase>("sealed");
+    // "waiting" until the invitation arrives; mounted with one, the stage starts sealed.
+    const [stage, setPhase] = useState<"waiting" | "landing" | "sealed" | "opening" | "open">(invitation ? "sealed" : "waiting");
+    if (invitation && stage === "waiting") setPhase("landing");
+    const phase: Phase = stage === "waiting" ? (loadError ? "error" : "loading") : stage;
+    // Where the letter starts, so the first frame already has it small and off to the side.
+    const [cameFromLoader] = useState(() => !invitation);
+    const flyerRef = useRef<HTMLDivElement | null>(null);
+    const trailRef = useRef<HTMLDivElement | null>(null);
+    const alertRef = useRef<HTMLParagraphElement | null>(null);
+    const slow = useElapsed(phase === "loading", inviteSlowMs);
     // "sequence" when the opening ran; "fade" when motion is reduced.
     const [arrival, setArrival] = useState<"sequence" | "fade">("sequence");
     const [petals, setPetals] = useState(false);
@@ -68,6 +118,28 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
     useEffect(() => {
         if (phase === "open") headingRef.current?.focus({ preventScroll: true });
     }, [phase]);
+
+    // The seal wakes once the letter has landed. A timer, not `animationend`, so it can't be missed.
+    useEffect(() => {
+        if (phase !== "landing") return;
+        const timer = window.setTimeout(() => setPhase("sealed"), reducedMotion ? reducedLandMs : flight.landMs);
+        return () => window.clearTimeout(timer);
+    }, [phase, reducedMotion]);
+
+    useEffect(() => {
+        if (phase === "error") alertRef.current?.focus();
+    }, [phase, loadError?.message]);
+
+    const flightStage: FlightStage = reducedMotion
+        ? "off"
+        : phase === "loading"
+          ? "loop"
+          : phase === "landing"
+            ? "land"
+            : phase === "error"
+              ? "rest"
+              : "done";
+    useLetterFlight(flightStage, flyerRef, trailRef);
 
     const sound = useCallback(
         (name: InviteSound) => {
@@ -132,6 +204,8 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
             className="invite-stage relative grid min-h-dvh place-items-center px-4 py-24"
             data-phase={phase}
             data-arrival={arrival}
+            data-reduced={reducedMotion ? "" : undefined}
+            data-flew={cameFromLoader ? "" : undefined}
         >
             {!reducedMotion && (
                 <button
@@ -158,81 +232,152 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
             <div className="invite-unit">
                 <div className="invite-card">
                     {phase !== "open" && (
-                        <div
-                            className="invite-envelope"
-                            aria-hidden={phase === "opening" ? true : undefined}
-                        >
-                            <p className="invite-kicker font-script text-5xl leading-tight text-ivory">You&rsquo;re invited</p>
-                            <div className="invite-env-part invite-env-back" />
-                            <div className="invite-env-part invite-env-pocket">
-                                <div className="invite-env-pocket-paper" />
+                        <div className="invite-envelope">
+                            <div
+                                ref={trailRef}
+                                className="invite-trail"
+                                aria-hidden="true"
+                            >
+                                {Array.from({ length: flight.dots }, (_, index) => (
+                                    <i
+                                        key={index}
+                                        className="invite-trail-dot"
+                                    />
+                                ))}
                             </div>
-                            <div className="invite-env-part invite-env-flap">
-                                <div className="invite-env-flap-turn">
-                                    <svg
-                                        className="invite-env-flap-front"
-                                        viewBox="0 0 540 212"
-                                        preserveAspectRatio="none"
-                                        aria-hidden="true"
+                            <div
+                                ref={flyerRef}
+                                className="invite-flyer"
+                                aria-hidden={phase === "sealed" ? undefined : true}
+                                style={cameFromLoader && !reducedMotion ? { transform: poseTransform(flight.start) } : undefined}
+                            >
+                                <LetterWings />
+                                <div className="invite-env-part invite-env-back" />
+                                <div className="invite-env-part invite-env-pocket">
+                                    <div className="invite-env-pocket-paper" />
+                                </div>
+                                <div className="invite-env-part invite-env-flap">
+                                    <div className="invite-env-flap-turn">
+                                        <svg
+                                            className="invite-env-flap-front"
+                                            viewBox="0 0 540 212"
+                                            preserveAspectRatio="none"
+                                            aria-hidden="true"
+                                        >
+                                            <defs>
+                                                <linearGradient
+                                                    id="invite-flap-paper"
+                                                    x1="0"
+                                                    y1="0"
+                                                    x2="0"
+                                                    y2="1"
+                                                >
+                                                    <stop
+                                                        offset="0"
+                                                        stopColor="#f6ecdc"
+                                                    />
+                                                    <stop
+                                                        offset="1"
+                                                        stopColor="#ead9c2"
+                                                    />
+                                                </linearGradient>
+                                            </defs>
+                                            <path
+                                                d="M0 0H540L270 212Z"
+                                                fill="url(#invite-flap-paper)"
+                                                stroke="rgba(192,164,107,.9)"
+                                                strokeWidth="1.5"
+                                                vectorEffect="non-scaling-stroke"
+                                            />
+                                            <path
+                                                d="M20 3L270 194L520 3"
+                                                fill="none"
+                                                stroke="rgba(192,164,107,.35)"
+                                                strokeWidth="1"
+                                                vectorEffect="non-scaling-stroke"
+                                            />
+                                        </svg>
+                                        <div className="invite-env-flap-liner" />
+                                    </div>
+                                </div>
+                                <div className="invite-env-part invite-seal-slot">
+                                    <i className="invite-ripple" />
+                                    <button
+                                        type="button"
+                                        className="invite-seal"
+                                        aria-label="Open your invitation"
+                                        disabled={phase !== "sealed"}
+                                        onPointerDown={pressSeal}
+                                        onClick={openSeal}
                                     >
-                                        <defs>
-                                            <linearGradient
-                                                id="invite-flap-paper"
-                                                x1="0"
-                                                y1="0"
-                                                x2="0"
-                                                y2="1"
-                                            >
-                                                <stop
-                                                    offset="0"
-                                                    stopColor="#f6ecdc"
-                                                />
-                                                <stop
-                                                    offset="1"
-                                                    stopColor="#ead9c2"
-                                                />
-                                            </linearGradient>
-                                        </defs>
-                                        <path
-                                            d="M0 0H540L270 212Z"
-                                            fill="url(#invite-flap-paper)"
-                                            stroke="rgba(192,164,107,.9)"
-                                            strokeWidth="1.5"
-                                            vectorEffect="non-scaling-stroke"
-                                        />
-                                        <path
-                                            d="M20 3L270 194L520 3"
-                                            fill="none"
-                                            stroke="rgba(192,164,107,.35)"
-                                            strokeWidth="1"
-                                            vectorEffect="non-scaling-stroke"
-                                        />
-                                    </svg>
-                                    <div className="invite-env-flap-liner" />
+                                        <span className="invite-seal-ring" />
+                                        <Monogram className="invite-seal-monogram size-12" />
+                                    </button>
                                 </div>
                             </div>
-                            <div className="invite-env-part invite-seal-slot">
-                                <button
-                                    type="button"
-                                    className="invite-seal"
-                                    aria-label="Open your invitation"
-                                    disabled={phase !== "sealed"}
-                                    onPointerDown={pressSeal}
-                                    onClick={openSeal}
+                            <p
+                                className="invite-kicker font-script text-5xl leading-tight text-ivory"
+                                aria-hidden={phase === "sealed" ? undefined : true}
+                            >
+                                You&rsquo;re invited
+                            </p>
+                            <p
+                                className="invite-hint text-label uppercase tracking-[0.24em] text-gold"
+                                aria-hidden={phase === "sealed" ? undefined : true}
+                            >
+                                Tap the seal to open
+                            </p>
+                            {(phase === "loading" || phase === "landing") && (
+                                <div
+                                    role="status"
+                                    className="invite-status"
                                 >
-                                    <span className="invite-seal-ring" />
-                                    <Monogram className="invite-seal-monogram size-12" />
-                                </button>
-                            </div>
-                            <p className="invite-hint text-label uppercase tracking-[0.24em] text-gold">Tap the seal to open</p>
+                                    <p className="font-display text-2xl italic text-ivory">Your invitation is on its way…</p>
+                                    {slow && (
+                                        <p className="invite-status-slow text-base leading-relaxed text-ivory/80">
+                                            It’s taking the scenic route. Nearly there.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {phase === "error" && loadError && (
+                                <div className="invite-status grid gap-4">
+                                    <p
+                                        ref={alertRef}
+                                        role="alert"
+                                        tabIndex={-1}
+                                        className="font-display text-xl italic text-ivory outline-none"
+                                    >
+                                        {loadError.message}
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        variant="light"
+                                        onClick={loadError.onRetry}
+                                    >
+                                        Try again
+                                    </Button>
+                                    {loadError.onPassword ? (
+                                        <Button
+                                            type="button"
+                                            variant="inverse"
+                                            onClick={loadError.onPassword}
+                                        >
+                                            Enter your password instead
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            )}
                         </div>
                     )}
 
-                    <InviteCard
-                        ref={headingRef}
-                        addressee={addressee}
-                        events={events}
-                    />
+                    {invitation && (
+                        <InviteCard
+                            ref={headingRef}
+                            addressee={invitation.addressee}
+                            events={invitation.events}
+                        />
+                    )}
                 </div>
 
                 <div
@@ -244,7 +389,7 @@ export function InviteOpening({ addressee, events, replied, onRsvp, onViewSite }
                         variant="light"
                         onClick={() => leave(onRsvp)}
                     >
-                        {replied ? "View your RSVP" : "RSVP"}
+                        {invitation?.replied ? "View your RSVP" : "RSVP"}
                     </Button>
                     <Button
                         type="button"
