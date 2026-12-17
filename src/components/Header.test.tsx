@@ -94,4 +94,15 @@ describe("Header brand link", () => {
         const mobileLabel = Array.from(brandLink.querySelectorAll("span")).find((span) => span.textContent === "Admin");
         expect(mobileLabel).toHaveClass("sm:hidden");
     });
+
+    it("hides the header RSVP button on phones without conflicting inline-flex", () => {
+        renderHeader("/");
+
+        const headerRsvpButton = screen
+            .getAllByRole("button", { name: "RSVP" })
+            .find((button) => !button.closest("#mobile-navigation"));
+        expect(headerRsvpButton).toBeDefined();
+        expect(headerRsvpButton).toHaveClass("hidden", "sm:inline-flex");
+        expect(headerRsvpButton).not.toHaveClass("inline-flex");
+    });
 });

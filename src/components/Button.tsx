@@ -23,25 +23,32 @@ type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   children: ReactNode;
 };
 
+const baseButtonClasses =
+  "min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 text-control font-medium uppercase tracking-[0.14em] transition";
+
+const STANDALONE_DISPLAY_RE = /(?:^|\s)(?:hidden|block|inline-block|flex|inline-flex|grid|inline-grid)(?=\s|$)/;
+
+function buttonClasses(variant: keyof typeof variants, className?: string, extra?: string) {
+  return clsx(
+    !STANDALONE_DISPLAY_RE.test(className ?? "") && "inline-flex",
+    baseButtonClasses,
+    extra,
+    variants[variant],
+    className,
+  );
+}
+
 export function Button({ className, variant = "primary", ...props }: ButtonProps) {
   return (
     <button
-      className={clsx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 text-control font-medium uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-50",
-        variants[variant],
-        className
-      )}
+      className={buttonClasses(variant, className, "disabled:cursor-not-allowed disabled:opacity-50")}
       {...props}
     />
   );
 }
 
 export function LinkButton({ className, variant = "primary", to, href, children, ...props }: LinkButtonProps) {
-  const classes = clsx(
-    "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 text-control font-medium uppercase tracking-[0.14em] transition",
-    variants[variant],
-    className
-  );
+  const classes = buttonClasses(variant, className);
 
   if (to) {
     return (
