@@ -41,6 +41,8 @@ test.describe("Invite templates and send flow", () => {
         await page.goto("/admin");
 
         const notInvited = page.getByRole("button", { name: "Not invited" });
+        // Wait for the list to render first: counting an empty page would make `before` 0.
+        await expect(notInvited.first()).toBeVisible();
         const before = await notInvited.count();
         await notInvited.first().click();
 
