@@ -22,6 +22,19 @@ describe("demo RSVP repository", () => {
     localStorage.clear();
   });
 
+  it("seeds demo invites with a category and a manual order within it", async () => {
+    const invites = await listAdminInvites();
+    const categories = [...new Set(invites.map((invite) => invite.category))];
+    expect(categories).toEqual(["Family", "Friends"]);
+    for (const category of categories) {
+      const orders = invites
+        .filter((invite) => invite.category === category)
+        .map((invite) => invite.sortOrder)
+        .sort((a, b) => Number(a) - Number(b));
+      expect(orders).toEqual(orders.map((_, index) => index));
+    }
+  });
+
   it("gives demo dinner details only to dinner invitees and admins", async () => {
     await seedDemoInvite({
       groupName: "Lunch Only",

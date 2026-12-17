@@ -1,10 +1,12 @@
 // Pure helpers for syncing the Notion Guest List into invite_groups / invite_guests.
 // One invited Notion row is one invite (an invite_groups row): the main guest plus their +1 and kid slots.
-// Notion owns: who is invited, church/dinner invites, +1/kid slots and table.
-// The website owns: passwords, messages, RSVP answers, and check-ins. +1 names (custom_name) are shared:
-// a non-blank Notion "Plus One Name" is pulled in, and website names are written back to Notion.
-// Shared fields edited on both sides since the last sync are reported as conflicts (issue #28).
+// Field ownership lives in guestListOwnership.js (issue #90). Until the one-time cutover Notion seeds
+// everything, including each invite's category and order. After it the website wins every site-owned
+// field (names, invites, slots, sent state, RSVP, dietary, table, category, order) and only
+// Notion-owned columns flow in. Shared fields edited on both sides since the last sync are still
+// reported as conflicts (issue #28); an admin's explicit "Notion" choice is the one way in.
 import { attendanceStatus, dietaryFromNotion, needsInvitedStatus, sameDietary } from "./notionWriteback.js";
+import { keepSiteFields } from "./guestListOwnership.js";
 import { mapInviteGuest, normalizeName } from "./supabase.js";
 
 const slotLabels = { plus_one: "Plus One", child: "Child" };
@@ -50,6 +52,7 @@ export function parseNotionPage(page) {
     churchKids: count(props["Church Kids"]),
     dinnerKids: count(props["Dinner Kids"]),
     tableName: selectName(props.Table),
+    category: selectName(props.Category),
     rsvpStatus: props.RSVP?.status?.name?.trim() || props.RSVP?.select?.name?.trim() || null,
     plusOneName: plainText(props["Plus One Name"]) || null,
     dietary: dietaryFromNotion(page),
@@ -103,6 +106,8 @@ export function buildPlannedGroups(rows) {
   const stats = { notionRows: rows.length, notInvited: 0, missingName: 0 };
   const warnings = [];
   const groups = [];
+  // Rows arrive in Notion's category then creation order, so a group's order is its position in its category.
+  const positionInCategory = new Map();
 
   for (const row of rows) {
     if (!row.name) {
@@ -132,9 +137,14 @@ export function buildPlannedGroups(rows) {
       ...buildSlots(row, "plus_one", row.churchPlusOnes, row.dinnerPlusOnes),
       ...buildSlots(row, "child", row.churchKids, row.dinnerKids),
     ];
+    const category = row.category ?? null;
+    const sortOrder = positionInCategory.get(category) ?? 0;
+    positionInCategory.set(category, sortOrder + 1);
     groups.push({
       key: `solo:${row.pageId}`,
       groupName: row.name,
+      category,
+      sortOrder,
       guests: [host, ...slots].map((guest, index) => ({ ...guest, sortOrder: index })),
     });
   }
@@ -299,8 +309,12 @@ function fieldsDiffer(current, fields) {
  * Guests changed on both sides are listed in `conflicts`; `conflictChoices` ({ guestId: "notion" |
  * "website" }) picks the side to keep, defaulting to the newer edit. Keeping the website leaves the
  * guest pending so the write-back after the sync pushes it; keeping Notion copies Notion's values in.
+ * `cutover` is true once the cutover sync has run. Before it (seed mode) group creates and updates
+ * carry Notion's category and order. After it the website keeps every site-owned field: matched
+ * groups and guests are never renamed, moved, re-slotted, re-invited or re-RSVPed from Notion, new
+ * slots and Notion replies are not pulled, and no group is deleted: Notion deletions are ignored.
  */
-export function diffNotionSync(plannedResult, existing, { conflictChoices = {} } = {}) {
+export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, cutover = false } = {}) {
   const { groups: planned, warnings, stats } = plannedResult;
   const diff = {
     groupCreates: [],
@@ -323,6 +337,8 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
     notionSeen: [],
     // planned group key → existing group id, or `new:<key>` for groups to create
     groupRefs: {},
+    // false in seed mode (before the cutover): category and order come from Notion in this sync.
+    cutover,
   };
 
   const claimedGroups = new Set();
@@ -366,6 +382,18 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
   const tableEditPending = (notionKey) =>
     Boolean(guestByNotionKey.get(notionHostPageId(notionKey))?.notionSyncPending) && !notionWinsField(notionKey, "table");
 
+  // Update keys an admin explicitly took from Notion in the conflict review: the only way in after the cutover.
+  const notionChosenKeys = (plannedGuest, hostConflict) => {
+    const keys = [];
+    const key = plannedGuest.key;
+    if (notionWinsField(key, "table")) keys.push("tableName");
+    if (key.endsWith(":plus_one:1") && notionWinsField(key, "plusOneName")) keys.push("customName");
+    if (!plannedGuest.isPlusOne && notionWinsField(key, "rsvp")) keys.push("rsvp");
+    if (!plannedGuest.isPlusOne && notionWinsField(key, "dietary")) keys.push("dietaryPreference");
+    if (hostConflict?.choice === "notion") keys.push("notionSyncPending");
+    return keys;
+  };
+
   const findGroup = (plannedGroup) => {
     const free = existing.filter((group) => !claimedGroups.has(group.id));
     const byKey = free.find((group) => group.notionGroupKey === plannedGroup.key);
@@ -399,25 +427,42 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
       claimedGroups.add(match.id);
       groupRef = match.id;
       const changes = [];
-      if (match.groupName !== plannedGroup.groupName) {
-        changes.push(`name "${match.groupName}" → "${plannedGroup.groupName}"`);
+      // After the cutover the website owns the name; before it Notion's name wins.
+      const groupName = cutover ? match.groupName : plannedGroup.groupName;
+      if (match.groupName !== groupName) {
+        changes.push(`name "${match.groupName}" → "${groupName}"`);
+      }
+      const seed = cutover ? {} : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder };
+      if (!cutover && (match.category ?? null) !== plannedGroup.category) {
+        changes.push(`category "${match.category ?? "none"}" → "${plannedGroup.category ?? "none"}"`);
+      }
+      if (!cutover && (match.sortOrder ?? 0) !== plannedGroup.sortOrder) {
+        changes.push(`order ${match.sortOrder ?? 0} → ${plannedGroup.sortOrder}`);
       }
       if (changes.length || match.notionGroupKey !== plannedGroup.key) {
         diff.groupUpdates.push({
           id: match.id,
-          groupName: plannedGroup.groupName,
+          groupName,
           notionGroupKey: plannedGroup.key,
+          ...seed,
           changes: changes.length ? changes : ["linked to Notion"],
         });
       }
     } else {
       groupRef = `new:${plannedGroup.key}`;
-      diff.groupCreates.push({ ref: groupRef, groupName: plannedGroup.groupName, notionGroupKey: plannedGroup.key });
+      diff.groupCreates.push({
+        ref: groupRef,
+        groupName: plannedGroup.groupName,
+        notionGroupKey: plannedGroup.key,
+        ...(cutover ? {} : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder }),
+      });
     }
     diff.groupRefs[plannedGroup.key] = groupRef;
 
     // A website RSVP (guest form or admin edit) always wins over Notion.
     const siteOwned = match?.rsvpSource === "site";
+    // After the cutover the website owns everything about an existing invite.
+    const siteKeeps = cutover && Boolean(match);
     const localGuests = match ? match.guests.filter((guest) => !guest.notionPageId) : [];
     const freeLocal = (predicate) =>
       localGuests
@@ -425,7 +470,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
         .sort((a, b) => a.sortOrder - b.sortOrder)[0];
 
     for (const plannedGuest of plannedGroup.guests) {
-      const fields = guestFields(plannedGuest);
+      let fields = guestFields(plannedGuest);
       let current = guestByNotionKey.get(plannedGuest.key);
       if (current && claimedGuests.has(current.id)) current = undefined;
       if (!current && match) {
@@ -452,12 +497,17 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
       }
 
       if (!current) {
-        diff.guestInserts.push({ groupRef, groupName: plannedGroup.groupName, ...fields });
+        // Slots are site-owned after the cutover, so a new Notion slot is not added to an existing invite.
+        if (!siteKeeps) diff.guestInserts.push({ groupRef, groupName: plannedGroup.groupName, ...fields });
         continue;
       }
 
       claimedGuests.add(current.id);
       if (!plannedGuest.isPlusOne) hostIdByPage.set(plannedGuest.key, current.id);
+      if (siteKeeps) {
+        if (groupOfGuest.get(current.id).id !== groupRef) continue;
+        fields = keepSiteFields("guest", fields, current, notionChosenKeys(plannedGuest, hostConflict));
+      }
       if (plannedGuest.key.endsWith(":plus_one:1") && !plannedGuest.customName && current.customName?.trim()) {
         const hostId = hostIdByPage.get(notionHostPageId(plannedGuest.key));
         if (hostId) diff.plusOneNameWritebacks.push(hostId);
@@ -495,19 +545,23 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
 
     const mainGuests = plannedGroup.guests.filter((guest) => !guest.isPlusOne);
     const allReplied =
-      !siteOwned && mainGuests.length > 0 && mainGuests.every((guest) => notionReply(guest.rsvpStatus));
+      !siteOwned && !siteKeeps && mainGuests.length > 0 && mainGuests.every((guest) => notionReply(guest.rsvpStatus));
     if (allReplied && match?.rsvpSource !== "notion") {
       diff.rsvpCreates.push({ groupRef, groupName: plannedGroup.groupName, responderName: mainGuests[0].name });
-    } else if (!allReplied && match?.rsvpSource === "notion") {
+    } else if (!allReplied && !siteKeeps && match?.rsvpSource === "notion") {
       diff.rsvpDeletes.push({ groupId: match.id, groupName: plannedGroup.groupName });
     }
-    if (!match?.invitedAt && plannedGroup.guests.some((guest) => notionMarksInvited(guest.rsvpStatus))) {
+    if (!siteKeeps && !match?.invitedAt && plannedGroup.guests.some((guest) => notionMarksInvited(guest.rsvpStatus))) {
       diff.invitedUpdates.push({ groupRef, groupName: plannedGroup.groupName });
     }
   }
 
   for (const group of existing) {
     if (!claimedGroups.has(group.id)) {
+      // After the cutover the website owns the guest list: a group with no Notion row is either
+      // website-created or a Notion deletion, and neither removes anything here (#91 archives
+      // Notion pages when the site deletes; #93 may surface missing Notion rows in the review).
+      if (cutover) continue;
       const remaining = group.guests.filter((guest) => !claimedGuests.has(guest.id));
       diff.groupDeletes.push({
         id: group.id,
@@ -518,6 +572,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {} }
       if (group.hasRsvp) diff.flaggedCount += 1;
       continue;
     }
+    if (cutover) continue;
     for (const guest of group.guests) {
       if (claimedGuests.has(guest.id)) continue;
       diff.guestDeletes.push({

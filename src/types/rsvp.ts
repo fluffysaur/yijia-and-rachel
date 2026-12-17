@@ -54,6 +54,10 @@ export type InviteGroup = {
   hasSubmitted?: boolean;
   /** The Notion Guest List row behind this invite. */
   notionGroupKey?: string | null;
+  /** Free-text grouping for the guest list, e.g. "Family". Null when uncategorised. */
+  category?: string | null;
+  /** Manual position within the category, 0-based. */
+  sortOrder?: number;
 };
 
 /** "Alex", "Alex & Sam" (named +1), "Alex & family" (kids) or "Alex, Sam & family" (both). */

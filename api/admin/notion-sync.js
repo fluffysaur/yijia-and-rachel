@@ -1,3 +1,4 @@
+import { CUTOVER_SETTING_KEY } from "./_lib/guestListOwnership.js";
 import { jsonMethod, requireAdmin } from "./_lib/session.js";
 import { fetchNotionGuestPages, readNotionConfig } from "./_lib/notionClient.js";
 import { buildPlannedGroups, diffNotionSync, parseNotionPage } from "./_lib/notionSync.js";
@@ -11,7 +12,7 @@ const INSERT_CHUNK_SIZE = 500;
 export async function loadExisting(supabase) {
   // Paged: a truncated read makes the diff re-insert guests that already exist (issue #17).
   const [groups, guests, responses] = await Promise.all([
-    selectAll(supabase, "invite_groups", "id,group_name,notion_group_key,invited_at"),
+    selectAll(supabase, "invite_groups", "id,group_name,notion_group_key,invited_at,category,sort_order"),
     selectAll(
       supabase,
       "invite_guests",
@@ -32,6 +33,8 @@ export async function loadExisting(supabase) {
     groupName: group.group_name,
     notionGroupKey: group.notion_group_key,
     invitedAt: group.invited_at ?? null,
+    category: group.category ?? null,
+    sortOrder: Number(group.sort_order ?? 0),
     // Only website RSVPs are protected; Notion-sourced ones just mirror Notion.
     hasRsvp: sourceByGroup.get(group.id) === "site",
     rsvpSource: sourceByGroup.get(group.id) ?? null,
@@ -58,10 +61,18 @@ export async function loadExisting(supabase) {
   }));
 }
 
+/** Whether the one-time cutover sync has run (issue #90). Absent means seed mode: Notion seeds category and order. */
+export async function readCutover(supabase) {
+  const { data, error } = await supabase.from("site_settings").select("key,value").eq("key", CUTOVER_SETTING_KEY);
+  if (error) throw error;
+  return Boolean(data?.[0]?.value);
+}
+
 async function computeDiff(supabase, config, conflictChoices) {
   const pages = await fetchNotionGuestPages(config);
   const planned = buildPlannedGroups(pages.map(parseNotionPage));
-  const diff = diffNotionSync(planned, await loadExisting(supabase), { conflictChoices });
+  const cutover = await readCutover(supabase);
+  const diff = diffNotionSync(planned, await loadExisting(supabase), { conflictChoices, cutover });
   return { diff, planned, pages };
 }
 
@@ -152,6 +163,8 @@ export async function applyDiff(supabase, { diff, planned }) {
         creates.map((create, index) => ({
           group_name: create.groupName,
           notion_group_key: create.notionGroupKey,
+          // Seed mode only: the diff leaves these off after the cutover.
+          ...(diff.cutover ? {} : { category: create.category ?? null, sort_order: create.sortOrder ?? 0 }),
           invite_password: passwords[offset + index],
           normalized_name: buildGroupNormalizedName(
             create.groupName,
@@ -206,14 +219,18 @@ export async function applyDiff(supabase, { diff, planned }) {
     return groupId && !groupId.startsWith("new:") && touchedGroups.has(groupId);
   });
   await forEachConcurrent(groupRefreshes, async (plannedGroup) => {
+    // After the cutover the website owns the name, category and order: only the Notion link is written.
+    const seed = diff.cutover
+      ? {}
+      : {
+          group_name: plannedGroup.groupName,
+          normalized_name: buildGroupNormalizedName(plannedGroup.groupName, plannedGroup.guests),
+          category: plannedGroup.category ?? null,
+          sort_order: plannedGroup.sortOrder ?? 0,
+        };
     const { error } = await supabase
       .from("invite_groups")
-      .update({
-        group_name: plannedGroup.groupName,
-        notion_group_key: plannedGroup.key,
-        normalized_name: buildGroupNormalizedName(plannedGroup.groupName, plannedGroup.guests),
-        updated_at: now,
-      })
+      .update({ notion_group_key: plannedGroup.key, ...seed, updated_at: now })
       .eq("id", diff.groupRefs[plannedGroup.key]);
     if (error) throw error;
   });
@@ -254,7 +271,16 @@ export async function applyDiff(supabase, { diff, planned }) {
     if (error) throw error;
   }
 
+  // The first successful seed sync is the cutover: from now on the website owns the guest list.
+  if (!diff.cutover) {
+    const { error } = await supabase
+      .from("site_settings")
+      .upsert({ key: CUTOVER_SETTING_KEY, value: now, updated_at: now }, { onConflict: "key" });
+    if (error) throw error;
+  }
+
   return {
+    categorySeeded: !diff.cutover,
     groupsCreated: diff.groupCreates.length,
     groupsUpdated: diff.groupUpdates.length,
     groupsDeleted: diff.groupDeletes.length,

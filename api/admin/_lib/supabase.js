@@ -70,6 +70,8 @@ export function mapInviteGroup(row, guestRows = null) {
     notes: row.notes ? String(row.notes) : null,
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
     notionGroupKey: row.notion_group_key ?? row.notionGroupKey ?? null,
+    category: row.category ?? null,
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
   };
 }
 

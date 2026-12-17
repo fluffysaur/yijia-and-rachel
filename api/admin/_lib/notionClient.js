@@ -7,7 +7,13 @@ export function readNotionConfig() {
   return { token, dataSourceId };
 }
 
-/** Fetch every live page of the Notion Guest List data source. */
+// Notion's own order seeds the website's category and manual order at the cutover (issue #90).
+export const guestListSorts = [
+  { property: "Category", direction: "ascending" },
+  { timestamp: "created_time", direction: "ascending" },
+];
+
+/** Fetch every live page of the Notion Guest List data source, in category then creation order. */
 export async function fetchNotionGuestPages({ token, dataSourceId }, fetchImpl = fetch) {
   const pages = [];
   let cursor;
@@ -20,7 +26,7 @@ export async function fetchNotionGuestPages({ token, dataSourceId }, fetchImpl =
         "Notion-Version": notionVersion,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
+      body: JSON.stringify({ page_size: 100, sorts: guestListSorts, ...(cursor ? { start_cursor: cursor } : {}) }),
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
