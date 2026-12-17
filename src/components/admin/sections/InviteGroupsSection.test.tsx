@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render as rtlRender, screen, fireEvent, within } from "@testing-library/react";
+import { act, render as rtlRender, screen, fireEvent, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { InviteGroupsSection } from "./InviteGroupsSection";
@@ -424,5 +424,182 @@ describe("InviteGroupsSection mobile bar", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Notion Sync" }));
     expect(onSyncNotion).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("InviteGroupsSection phone fullscreen", () => {
+  const baseProps = {
+    onSyncNotion: vi.fn(),
+    onRefresh: vi.fn(),
+    loading: false,
+    refreshing: false,
+    onExport: vi.fn(),
+    onToggleCheckIn: vi.fn(),
+    onInviteMessage: vi.fn(),
+    onEditRsvp: vi.fn(),
+  };
+
+  let fullscreenElement: Element | null = null;
+
+  function Harness() {
+    const [filter, setFilter] = useState("");
+    return <InviteGroupsSection {...baseProps} rows={mockRows} filter={filter} onFilterChange={setFilter} />;
+  }
+
+  function stubFullscreenApi() {
+    const request = vi.fn(() => {
+      fullscreenElement = document.body;
+      return Promise.resolve();
+    });
+    const exit = vi.fn(() => {
+      fullscreenElement = null;
+      return Promise.resolve();
+    });
+    Object.defineProperty(Element.prototype, "requestFullscreen", { configurable: true, writable: true, value: request });
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, writable: true, value: exit });
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => fullscreenElement });
+    return { request, exit };
+  }
+
+  function stubMatchMedia(matches: (query: string) => boolean) {
+    window.matchMedia = ((query: string) => ({
+      matches: matches(query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  }
+
+  afterEach(() => {
+    fullscreenElement = null;
+    Reflect.deleteProperty(Element.prototype, "requestFullscreen");
+    Reflect.deleteProperty(document, "exitFullscreen");
+    Reflect.deleteProperty(document, "fullscreenElement");
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("requests browser fullscreen and follows a native exit", () => {
+    const { request } = stubFullscreenApi();
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("fullscreen-bar")).toBeInTheDocument();
+
+    act(() => {
+      fullscreenElement = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    expect(screen.queryByTestId("fullscreen-bar")).toBeNull();
+    expect(screen.getByRole("button", { name: /fullscreen table/i })).toBeInTheDocument();
+  });
+
+  it("falls back to the CSS layout when the Fullscreen API is rejected or missing", async () => {
+    const { request } = stubFullscreenApi();
+    request.mockImplementation(() => Promise.reject(new Error("denied")));
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    await act(async () => {});
+    expect(screen.getByTestId("fullscreen-bar")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /exit fullscreen/i }));
+    Reflect.deleteProperty(Element.prototype, "requestFullscreen");
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(screen.getByTestId("fullscreen-bar")).toBeInTheDocument();
+  });
+
+  it("swaps the title and count line for a slim bar with icon-only tabs that keep accessible names", () => {
+    render(<Harness />);
+    expect(screen.getByText(/Guest list is managed in Notion/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+
+    expect(screen.queryByText(/Guest list is managed in Notion/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Invites & RSVP/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Edit templates" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Invites" })).toBeInTheDocument();
+    expect(screen.getByText("1 invites")).toBeInTheDocument();
+
+    for (const name of ["Master", "Church", "Dinner"]) {
+      const tab = screen.getByRole("button", { name });
+      expect(tab).toHaveAttribute("title", name);
+      expect(tab.textContent).toBe("");
+    }
+    expect(screen.getByRole("button", { name: "Search invites" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exit fullscreen (Esc)" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Church" }));
+    expect(screen.getByRole("button", { name: "Church" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("expands search into an input and keeps the more menu order", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Search invites" }));
+    const input = screen.getByLabelText("Filter invites");
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "alice" } });
+    expect(input).toHaveValue("alice");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close search" }));
+    expect(screen.queryByLabelText("Filter invites")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Notion Sync",
+      "Refresh",
+      "Exit fullscreen",
+      "Export CSV",
+    ]);
+  });
+
+  it("hides the bar while scrolling down and keeps it while the more menu is open", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    const bar = screen.getByTestId("fullscreen-bar");
+    const scroller = screen.getByRole("list", { name: /invite/i }).parentElement as HTMLElement;
+
+    act(() => {
+      scroller.scrollTop = 120;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    expect(bar).toHaveAttribute("data-hidden", "true");
+    expect(bar.className).toContain("-translate-y-full");
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(bar).toHaveAttribute("data-hidden", "false");
+  });
+
+  it("drops the slide transition when the visitor prefers reduced motion", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(screen.getByTestId("fullscreen-bar").className).toContain("transition-transform");
+    fireEvent.click(screen.getByRole("button", { name: "Exit fullscreen (Esc)" }));
+
+    stubMatchMedia((query) => query.includes("prefers-reduced-motion"));
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(screen.getByTestId("fullscreen-bar").className).not.toContain("transition-transform");
+  });
+
+  it("keeps the desktop fullscreen layout from lg up", () => {
+    const { request } = stubFullscreenApi();
+    stubMatchMedia((query) => query.includes("min-width"));
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(screen.queryByTestId("fullscreen-bar")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: /Invites & RSVP/ })).toBeInTheDocument();
+  });
+
+  it("shows the compact pager in fullscreen", () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({ ...mockRows[0], id: `invite-${index}` }));
+    render(<InviteGroupsSection {...baseProps} rows={many} filter="" onFilterChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
+    expect(screen.getByText("1–50 of 60")).toBeInTheDocument();
+    expect(screen.queryByText(/Showing/)).toBeNull();
   });
 });

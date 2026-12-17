@@ -10,8 +10,10 @@ import {
     Minimize2,
     MoreHorizontal,
     RefreshCw,
+    Search,
     SlidersHorizontal,
     Utensils,
+    X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
@@ -21,6 +23,10 @@ import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
 import { usePagination } from "../../../lib/usePagination";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
+import { useFullscreenApi } from "../../../lib/useFullscreenApi";
+import { useScrollHidden } from "../../../lib/useScrollDirection";
+import { prefersReducedMotion } from "../../../lib/reducedMotion";
 import {
     dinnerMealOptions,
     getGuestDisplayName,
@@ -258,6 +264,17 @@ export function InviteGroupsSection({
     const filterButtonRef = useRef<HTMLButtonElement | null>(null);
     const moreMenuRef = useRef<HTMLDivElement | null>(null);
     const moreMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const sectionRef = useRef<HTMLElement | null>(null);
+    const listScrollerRef = useRef<HTMLDivElement | null>(null);
+    const searchInputRef = useRef<HTMLInputElement | null>(null);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const isDesktop = useMediaQuery("(min-width: 1024px)");
+    // Phones get a slim bar and the browser Fullscreen API; desktop keeps the existing layout.
+    const compactFullscreen = isFullscreen && !isDesktop;
+    const barHiddenByScroll = useScrollHidden(listScrollerRef, compactFullscreen);
+    const barHidden = barHiddenByScroll && !moreMenuOpen && !filtersOpen && !searchOpen;
+    const exitFullscreen = () => setIsFullscreen(false);
+    useFullscreenApi(sectionRef, compactFullscreen, exitFullscreen);
 
     const activeFilterCount = countActiveFilters({
         rsvp: rsvpFilter,
@@ -350,11 +367,16 @@ export function InviteGroupsSection({
         document.body.style.overflow = "hidden";
 
         return () => {
+            setSearchOpen(false);
             window.removeEventListener("keydown", handleKeyDown);
             document.documentElement.style.overflow = originalHtmlOverflow;
             document.body.style.overflow = originalBodyOverflow;
         };
     }, [isFullscreen]);
+
+    useEffect(() => {
+        if (searchOpen) searchInputRef.current?.focus();
+    }, [searchOpen]);
 
     const search = filter.trim().toLowerCase();
 
@@ -500,6 +522,12 @@ export function InviteGroupsSection({
     const activePagination =
         view === "master" ? masterPagination : view === "church" ? churchPagination : dinnerPagination;
 
+    const activePage = activePagination.page;
+
+    useEffect(() => {
+        if (listScrollerRef.current) listScrollerRef.current.scrollTop = 0;
+    }, [activePage, view]);
+
     const visibleMasterRows = view === "master" ? masterRows : rows;
     const visibleRowCount =
         view === "master" ? masterRows.length : view === "church" ? churchRows.length : dinnerRows.length;
@@ -627,7 +655,7 @@ export function InviteGroupsSection({
                 type="button"
                 onClick={() => toggleRowMenu(rowKey, row)}
             >
-                <MoreHorizontal size={16} />
+                <MoreHorizontal size={16} className="shrink-0" />
             </button>
         </div>
     );
@@ -864,245 +892,377 @@ export function InviteGroupsSection({
             </tr>
         ));
 
-    return (
-        <section
-            id="invites"
-            className={`scroll-mt-24 transition-all ${
-                isFullscreen
-                    ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white p-6 sm:px-10 sm:py-8 md:px-12 lg:px-16 lg:py-10"
-                    : "rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs"
-            }`}
-            aria-busy={loading || refreshing}
-        >
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
-                    <p className="mt-1 text-base leading-relaxed text-ink/80">
-                        Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in.
-                    </p>
-                </div>
-                <div className="ml-auto hidden w-full flex-wrap justify-end gap-2 md:w-auto lg:flex">
-                    <Button onClick={onSyncNotion}>
-                        <CloudDownload size={16} />
-                        Notion Sync
-                    </Button>
-                    <Button
-                        variant="secondary"
-                        className="min-w-11 px-3"
-                        onClick={onRefresh}
-                        disabled={refreshing}
-                        aria-label="Refresh invites"
-                        title={refreshing ? "Refreshing" : "Refresh"}
-                    >
-                        <RefreshCw size={16} className={refreshing ? "animate-spin" : undefined} />
-                    </Button>
-                    <button
-                        className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
-                            isFullscreen
-                                ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
-                                : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
-                        }`}
-                        type="button"
-                        onClick={() => setIsFullscreen((prev) => !prev)}
-                        aria-label={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
-                        title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
-                    >
-                        {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-                        <span className={isFullscreen ? "inline" : "hidden sm:inline"}>
-                            {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-                        </span>
-                    </button>
-                    <button
-                        ref={toolbarMenuTriggerRef}
-                        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 px-3 text-ink transition hover:border-ink hover:bg-cream"
-                        type="button"
-                        aria-expanded={toolbarMenuOpen}
-                        aria-label="CSV actions"
-                        title="CSV actions"
-                        onClick={toggleToolbarMenu}
-                    >
-                        <MoreHorizontal size={16} />
-                    </button>
-                </div>
-            </div>
-
-            <div className="sticky top-16 z-30 -mx-2 mt-3 border-b border-taupe/15 bg-white px-2 py-3 lg:static lg:mx-0 lg:mt-5 lg:border-0 lg:p-0">
-                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+    const renderMoreMenu = () => (
+        <div ref={moreMenuRef} className="relative lg:hidden">
+            <button
+                ref={moreMenuTriggerRef}
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                aria-label="More actions"
+                onClick={() => setMoreMenuOpen((value) => !value)}
+            >
+                <MoreHorizontal size={16} className="shrink-0" />
+            </button>
+            {moreMenuOpen ? (
+                <div
+                    role="menu"
+                    aria-label="More actions"
+                    className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
+                    onKeyDown={handleMoreMenuKeyDown}
+                >
                     {[
-                        { value: "master", label: "Master", icon: List },
-                        { value: "church", label: "Church", icon: Church },
-                        { value: "dinner", label: "Dinner", icon: Utensils },
-                    ].map(({ value, label, icon: Icon }) => (
+                        { label: "Notion Sync", icon: CloudDownload, onSelect: onSyncNotion, disabled: false },
+                        { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
+                        {
+                            label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
+                            icon: isFullscreen ? Minimize2 : Maximize2,
+                            onSelect: () => setIsFullscreen((prev) => !prev),
+                            disabled: false,
+                        },
+                        {
+                            label: "Export CSV",
+                            icon: Download,
+                            onSelect: () => onExport(visibleMasterRows),
+                            disabled: false,
+                        },
+                    ].map(({ label, icon: Icon, onSelect, disabled }) => (
                         <button
-                            key={value}
-                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                view === value
-                                    ? "border-ink bg-ink text-white shadow-xs"
-                                    : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
-                            }`}
+                            key={label}
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                             type="button"
-                            aria-pressed={view === value}
-                            onClick={() => setView(value as TableView)}
+                            role="menuitem"
+                            disabled={disabled}
+                            onClick={() => {
+                                closeMoreMenu(false);
+                                onSelect();
+                            }}
                         >
-                            <Icon size={16} />
+                            <Icon size={16} className="shrink-0" aria-hidden="true" />
                             {label}
                         </button>
                     ))}
                 </div>
+            ) : null}
+        </div>
+    );
 
-                <div className="mt-3 flex gap-2 lg:mt-4">
+    const renderFilterPanel = (className: string) => (
+        <div id="invite-filters" className={`${className} ${filtersOpen ? "grid" : "hidden"}`}>
+            <FilterSelect
+                value={rsvpFilter}
+                onChange={(value) => setRsvpFilter(value as RsvpFilter)}
+                ariaLabel="Filter RSVP status"
+            >
+                <option value="all">All RSVPs</option>
+                <option value="rsvped">RSVPed</option>
+                <option value="pending">Pending</option>
+            </FilterSelect>
+            <FilterSelect
+                value={checkInFilter}
+                onChange={(value) => setCheckInFilter(value as CheckInFilter)}
+                ariaLabel="Filter check-in status"
+            >
+                <option value="all">All check-ins</option>
+                <option value="checked">Checked in</option>
+                <option value="not_checked">Not checked in</option>
+            </FilterSelect>
+            <FilterSelect
+                value={dietaryFilter}
+                onChange={(value) => setDietaryFilter(value as DietaryFilter)}
+                ariaLabel="Filter dietary preference"
+            >
+                <option value="all">All dietary</option>
+                <option value="none">No dietary</option>
+                <option value="present">Dietary present</option>
+            </FilterSelect>
+            <FilterSelect
+                value={mealFilter}
+                onChange={(value) => setMealFilter(value as MealFilter)}
+                ariaLabel="Filter meal option"
+            >
+                <option value="all">All meals</option>
+                {dinnerMealOptions.map((option) => (
+                    <option key={option} value={option}>
+                        {option}
+                    </option>
+                ))}
+            </FilterSelect>
+        </div>
+    );
+
+    const reducedMotion = prefersReducedMotion();
+    const tabs = [
+        { value: "master", label: "Master", icon: List },
+        { value: "church", label: "Church", icon: Church },
+        { value: "dinner", label: "Dinner", icon: Utensils },
+    ] as const;
+    const barButtonClass =
+        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs border text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+    const renderFullscreenBar = () => (
+        <div
+            data-testid="fullscreen-bar"
+            data-hidden={barHidden}
+            className={`absolute inset-x-0 top-0 z-30 border-b border-taupe/15 bg-white px-2 pt-1 ${
+                reducedMotion ? "" : "transition-transform duration-200"
+            } ${barHidden ? "-translate-y-full" : "translate-y-0"}`}
+        >
+            <div className="flex items-center gap-1">
+                {searchOpen ? (
                     <input
-                        className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        ref={searchInputRef}
+                        className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                         value={filter}
                         onChange={(event) => onFilterChange(event.target.value)}
                         placeholder="Filter by name, meal, dietary, remarks"
                         aria-label="Filter invites"
                     />
-                    <button
-                        ref={filterButtonRef}
-                        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden ${
-                            activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
-                        }`}
-                        type="button"
-                        aria-expanded={filtersOpen}
-                        aria-controls="invite-filters"
-                        aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
-                        onClick={() => setFiltersOpen((value) => !value)}
-                    >
-                        <SlidersHorizontal size={16} />
-                        {activeFilterCount > 0 ? (
-                            <span className="text-xs font-semibold" data-testid="active-filter-count">
-                                {activeFilterCount}
-                            </span>
-                        ) : null}
-                    </button>
-                    <div ref={moreMenuRef} className="relative lg:hidden">
-                        <button
-                            ref={moreMenuTriggerRef}
-                            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                            type="button"
-                            aria-haspopup="menu"
-                            aria-expanded={moreMenuOpen}
-                            aria-label="More actions"
-                            onClick={() => setMoreMenuOpen((value) => !value)}
+                ) : (
+                    <div className="flex min-w-0 flex-1 items-baseline gap-2 pl-1">
+                        <h2 className="font-display text-xl text-ink">Invites</h2>
+                        <span
+                            className="truncate text-caption text-ink/70"
+                            title={
+                                view === "master"
+                                    ? undefined
+                                    : `${visibleRowCount} attendees shown`
+                            }
                         >
-                            <MoreHorizontal size={16} />
-                        </button>
-                        {moreMenuOpen ? (
-                            <div
-                                role="menu"
-                                aria-label="More actions"
-                                className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
-                                onKeyDown={handleMoreMenuKeyDown}
-                            >
-                                {[
-                                    { label: "Notion Sync", icon: CloudDownload, onSelect: onSyncNotion, disabled: false },
-                                    { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
-                                    {
-                                        label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
-                                        icon: isFullscreen ? Minimize2 : Maximize2,
-                                        onSelect: () => setIsFullscreen((prev) => !prev),
-                                        disabled: false,
-                                    },
-                                    {
-                                        label: "Export CSV",
-                                        icon: Download,
-                                        onSelect: () => onExport(visibleMasterRows),
-                                        disabled: false,
-                                    },
-                                ].map(({ label, icon: Icon, onSelect, disabled }) => (
-                                    <button
-                                        key={label}
-                                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={disabled}
-                                        onClick={() => {
-                                            closeMoreMenu(false);
-                                            onSelect();
-                                        }}
-                                    >
-                                        <Icon size={16} />
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
-                        ) : null}
-                    </div>
-                </div>
-
-                <div
-                    id="invite-filters"
-                    className={`mt-3 grid-cols-2 gap-3 md:grid-cols-4 lg:grid ${filtersOpen ? "grid" : "hidden"}`}
-                >
-                    <FilterSelect
-                        value={rsvpFilter}
-                        onChange={(value) => setRsvpFilter(value as RsvpFilter)}
-                        ariaLabel="Filter RSVP status"
-                    >
-                        <option value="all">All RSVPs</option>
-                        <option value="rsvped">RSVPed</option>
-                        <option value="pending">Pending</option>
-                    </FilterSelect>
-                    <FilterSelect
-                        value={checkInFilter}
-                        onChange={(value) => setCheckInFilter(value as CheckInFilter)}
-                        ariaLabel="Filter check-in status"
-                    >
-                        <option value="all">All check-ins</option>
-                        <option value="checked">Checked in</option>
-                        <option value="not_checked">Not checked in</option>
-                    </FilterSelect>
-                    <FilterSelect
-                        value={dietaryFilter}
-                        onChange={(value) => setDietaryFilter(value as DietaryFilter)}
-                        ariaLabel="Filter dietary preference"
-                    >
-                        <option value="all">All dietary</option>
-                        <option value="none">No dietary</option>
-                        <option value="present">Dietary present</option>
-                    </FilterSelect>
-                    <FilterSelect
-                        value={mealFilter}
-                        onChange={(value) => setMealFilter(value as MealFilter)}
-                        ariaLabel="Filter meal option"
-                    >
-                        <option value="all">All meals</option>
-                        {dinnerMealOptions.map((option) => (
-                            <option key={option} value={option}>
-                                {option}
-                            </option>
-                        ))}
-                    </FilterSelect>
-                </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink/75">
-                    <span>
-                        <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
-                        {view === "master" ? "invites" : "attendees"}
-                    </span>
-                    <Link
-                        to={inviteTemplatesPath}
-                        className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 transition hover:text-taupe"
-                    >
-                        Edit templates
-                    </Link>
-                </p>
-                {view !== "master" ? (
-                    <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
-                        <Check size={12} className="text-sage-text" />
-                        <span>
-                            {view === "church"
-                                ? `${churchCheckedInCount} of ${churchAttendeeCount} checked in`
-                                : `${dinnerCheckedInCount} of ${dinnerAttendeeCount} checked in`}
+                            {view === "master"
+                                ? `${visibleRowCount} invites`
+                                : `${view === "church" ? churchCheckedInCount : dinnerCheckedInCount}/${
+                                      view === "church" ? churchAttendeeCount : dinnerAttendeeCount
+                                  } checked in`}
                         </span>
                     </div>
-                ) : null}
+                )}
+                <button
+                    className={`${barButtonClass} border-ink bg-ink text-white hover:bg-ink/90 hover:text-white`}
+                    type="button"
+                    onClick={exitFullscreen}
+                    aria-label="Exit fullscreen (Esc)"
+                    title="Exit fullscreen (Esc)"
+                >
+                    <Minimize2 size={16} className="shrink-0" />
+                </button>
+                <button
+                    className={`${barButtonClass} ${
+                        searchOpen || filter.trim() ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                    }`}
+                    type="button"
+                    aria-expanded={searchOpen}
+                    aria-label={searchOpen ? "Close search" : "Search invites"}
+                    title={searchOpen ? "Close search" : "Search invites"}
+                    onClick={() => setSearchOpen((value) => !value)}
+                >
+                    {searchOpen ? (
+                        <X size={16} className="shrink-0" />
+                    ) : (
+                        <Search size={16} className="shrink-0" />
+                    )}
+                </button>
+                <button
+                    ref={filterButtonRef}
+                    className={`${barButtonClass} gap-1 ${
+                        activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                    }`}
+                    type="button"
+                    aria-expanded={filtersOpen}
+                    aria-controls="invite-filters"
+                    aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
+                    onClick={() => setFiltersOpen((value) => !value)}
+                >
+                    <SlidersHorizontal size={16} className="shrink-0" />
+                    {activeFilterCount > 0 ? (
+                        <span className="text-xs font-semibold" data-testid="active-filter-count">
+                            {activeFilterCount}
+                        </span>
+                    ) : null}
+                </button>
+                {renderMoreMenu()}
             </div>
+            <div className="mt-1 grid grid-cols-3 gap-1 pb-1">
+                {tabs.map(({ value, label, icon: Icon }) => (
+                    <button
+                        key={value}
+                        className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                            view === value
+                                ? "border-ink bg-ink text-white shadow-xs"
+                                : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                        }`}
+                        type="button"
+                        aria-pressed={view === value}
+                        aria-label={label}
+                        title={label}
+                        onClick={() => setView(value)}
+                    >
+                        <Icon size={20} className="shrink-0" aria-hidden="true" />
+                    </button>
+                ))}
+            </div>
+            {renderFilterPanel(
+                "absolute inset-x-0 top-full grid-cols-2 gap-3 border-b border-taupe/15 bg-white p-3 shadow-md",
+            )}
+        </div>
+    );
 
-            {refreshing ? (
+    return (
+        <section
+            ref={sectionRef}
+            id="invites"
+            className={`scroll-mt-24 transition-all ${
+                compactFullscreen
+                    ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)]"
+                    : isFullscreen
+                      ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white p-6 sm:px-10 sm:py-8 md:px-12 lg:px-16 lg:py-10"
+                      : "rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs"
+            }`}
+            aria-busy={loading || refreshing}
+        >
+            {compactFullscreen ? renderFullscreenBar() : null}
+
+            {compactFullscreen ? null : (
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div>
+                        <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
+                        <p className="mt-1 text-base leading-relaxed text-ink/80">
+                            Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in.
+                        </p>
+                    </div>
+                    <div className="ml-auto hidden w-full flex-wrap justify-end gap-2 md:w-auto lg:flex">
+                        <Button onClick={onSyncNotion}>
+                            <CloudDownload size={16} className="shrink-0" />
+                            Notion Sync
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            className="min-w-11 px-3"
+                            onClick={onRefresh}
+                            disabled={refreshing}
+                            aria-label="Refresh invites"
+                            title={refreshing ? "Refreshing" : "Refresh"}
+                        >
+                            <RefreshCw size={16} className={refreshing ? "shrink-0 animate-spin" : "shrink-0"} />
+                        </Button>
+                        <button
+                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
+                                isFullscreen
+                                    ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
+                                    : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
+                            }`}
+                            type="button"
+                            onClick={() => setIsFullscreen((prev) => !prev)}
+                            aria-label={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
+                            title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
+                        >
+                            {isFullscreen ? <Minimize2 size={16} className="shrink-0" /> : <Maximize2 size={16} className="shrink-0" />}
+                            <span className={isFullscreen ? "inline" : "hidden sm:inline"}>
+                                {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                            </span>
+                        </button>
+                        <button
+                            ref={toolbarMenuTriggerRef}
+                            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 px-3 text-ink transition hover:border-ink hover:bg-cream"
+                            type="button"
+                            aria-expanded={toolbarMenuOpen}
+                            aria-label="CSV actions"
+                            title="CSV actions"
+                            onClick={toggleToolbarMenu}
+                        >
+                            <MoreHorizontal size={16} className="shrink-0" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {compactFullscreen ? null : (
+                <div className="sticky top-16 z-30 -mx-2 mt-3 border-b border-taupe/15 bg-white px-2 py-3 lg:static lg:mx-0 lg:mt-5 lg:border-0 lg:p-0">
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+                        {[
+                            { value: "master", label: "Master", icon: List },
+                            { value: "church", label: "Church", icon: Church },
+                            { value: "dinner", label: "Dinner", icon: Utensils },
+                        ].map(({ value, label, icon: Icon }) => (
+                            <button
+                                key={value}
+                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    view === value
+                                        ? "border-ink bg-ink text-white shadow-xs"
+                                        : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                                }`}
+                                type="button"
+                                aria-pressed={view === value}
+                                onClick={() => setView(value as TableView)}
+                            >
+                                <Icon size={16} className="shrink-0" aria-hidden="true" />
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="mt-3 flex gap-2 lg:mt-4">
+                        <input
+                            className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                            value={filter}
+                            onChange={(event) => onFilterChange(event.target.value)}
+                            placeholder="Filter by name, meal, dietary, remarks"
+                            aria-label="Filter invites"
+                        />
+                        <button
+                            ref={filterButtonRef}
+                            className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden ${
+                                activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                            }`}
+                            type="button"
+                            aria-expanded={filtersOpen}
+                            aria-controls="invite-filters"
+                            aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
+                            onClick={() => setFiltersOpen((value) => !value)}
+                        >
+                            <SlidersHorizontal size={16} className="shrink-0" />
+                            {activeFilterCount > 0 ? (
+                                <span className="text-xs font-semibold" data-testid="active-filter-count">
+                                    {activeFilterCount}
+                                </span>
+                            ) : null}
+                        </button>
+                        {renderMoreMenu()}
+                    </div>
+
+                    {renderFilterPanel("mt-3 grid-cols-2 gap-3 md:grid-cols-4 lg:grid")}
+                </div>
+            )}
+
+            {compactFullscreen ? null : (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink/75">
+                        <span>
+                            <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
+                            {view === "master" ? "invites" : "attendees"}
+                        </span>
+                        <Link
+                            to={inviteTemplatesPath}
+                            className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 transition hover:text-taupe"
+                        >
+                            Edit templates
+                        </Link>
+                    </p>
+                    {view !== "master" ? (
+                        <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
+                            <Check size={12} className="shrink-0 text-sage-text" />
+                            <span>
+                                {view === "church"
+                                    ? `${churchCheckedInCount} of ${churchAttendeeCount} checked in`
+                                    : `${dinnerCheckedInCount} of ${dinnerAttendeeCount} checked in`}
+                            </span>
+                        </div>
+                    ) : null}
+                </div>
+            )}
+
+            {refreshing && !compactFullscreen ? (
                 <p className="mt-4 inline-flex items-center gap-2 text-sm text-ink/75">
                     <LoaderCircle size={16} className="animate-spin text-ink" />
                     Refreshing dashboard...
@@ -1111,8 +1271,14 @@ export function InviteGroupsSection({
 
             {/* Mobile stacked cards */}
             <div
-                className={`mt-5 lg:hidden ${
-                    isFullscreen ? "min-h-0 flex-1 overflow-y-auto" : ""
+                ref={listScrollerRef}
+                data-testid="invite-list-scroller"
+                className={`lg:hidden ${
+                    compactFullscreen
+                        ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-29"
+                        : isFullscreen
+                          ? "mt-5 min-h-0 flex-1 overflow-y-auto"
+                          : "mt-5"
                 }`}
             >
                 {loading ? (
@@ -1259,6 +1425,7 @@ export function InviteGroupsSection({
                     start={activePagination.start}
                     end={activePagination.end}
                     onPageChange={activePagination.setPage}
+                    compact={compactFullscreen}
                 />
             )}
 
@@ -1281,7 +1448,7 @@ export function InviteGroupsSection({
                                   onExport(visibleMasterRows);
                               }}
                           >
-                              <Download size={16} />
+                              <Download size={16} className="shrink-0" />
                               Download CSV
                           </button>
                       </div>,
