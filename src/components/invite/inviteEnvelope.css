@@ -5,7 +5,7 @@
  */
 
 .invite-stage {
-    --card-w: min(82vw, 22rem);
+    --card-w: min(86vw, 22rem);
     background: radial-gradient(ellipse 80% 70% at 50% 44%, #6a574f 0, #2b221f 62%, #1a1412 100%);
     animation: invite-fade-in 800ms ease-out both;
 }
@@ -47,13 +47,13 @@ html:has(.invite-leave) {
 }
 
 .invite-stage:not([data-phase="open"]) .invite-unit {
-    transform: translateY(calc(var(--card-w) * 0.36 + 3.75rem));
+    transform: translateY(calc(var(--card-w) * 0.44 + 3.75rem));
 }
 
 .invite-card {
     position: relative;
     width: 100%;
-    aspect-ratio: 5 / 7;
+    aspect-ratio: 9 / 14;
 }
 
 /* Envelope: drawn around the card's folded upper half. */
@@ -195,7 +195,7 @@ html:has(.invite-leave) {
     filter: drop-shadow(0 1px 0 rgba(60, 50, 25, 0.55));
 }
 
-/* The note card: a 5:7 sheet folded on its middle crease. */
+/* The note card: a 9:14 sheet folded on its middle crease. */
 .invite-sheet {
     position: absolute;
     inset: 0;
@@ -224,7 +224,7 @@ html:has(.invite-leave) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 1.5rem 1rem 1rem;
+    padding: 2rem 2.25rem 1.75rem;
 }
 
 .invite-card-panel {
@@ -245,10 +245,9 @@ html:has(.invite-leave) {
 .invite-card-bottom {
     display: flex;
     flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: 1.25rem;
-    padding: 1rem 1.5rem 1.5rem;
-    list-style: none;
+    padding: 1.75rem 2.25rem 2rem;
 }
 
 /* The faint line of the crease once the card lies open. */
@@ -268,25 +267,25 @@ html:has(.invite-leave) {
 }
 
 .invite-card-top::before {
-    inset: 0.5rem 0.5rem 0;
+    inset: 0.25rem 0.25rem 0;
     border-bottom: 0;
 }
 
 .invite-card-top::after {
-    inset: 0.75rem 0.75rem 0;
+    inset: 0.5rem 0.5rem 0;
     border-bottom: 0;
-    border-color: rgba(192, 164, 107, 0.2);
+    border-color: rgba(192, 164, 107, 0.22);
 }
 
 .invite-card-bottom::before {
-    inset: 0 0.5rem 0.5rem;
+    inset: 0 0.25rem 0.25rem;
     border-top: 0;
 }
 
 .invite-card-bottom::after {
-    inset: 0 0.75rem 0.75rem;
+    inset: 0 0.5rem 0.5rem;
     border-top: 0;
-    border-color: rgba(192, 164, 107, 0.2);
+    border-color: rgba(192, 164, 107, 0.22);
 }
 
 /* The cover is the lower panel's outside: upright once the panel is folded up. */
@@ -295,6 +294,7 @@ html:has(.invite-leave) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    padding: 2rem;
     transform: rotateX(180deg);
     background: #f7efe2 repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.035) 3px 4px);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
@@ -303,14 +303,22 @@ html:has(.invite-leave) {
 .invite-card-cover::before {
     content: "";
     position: absolute;
-    inset: 0.5rem;
+    inset: 0.25rem;
     pointer-events: none;
     border: 1px solid rgba(192, 164, 107, 0.55);
 }
 
+.invite-card-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0.5rem;
+    pointer-events: none;
+    border: 1px solid rgba(192, 164, 107, 0.22);
+}
+
 /* Sealed and opening: the card is folded and tucked in the envelope; the buttons wait. */
 .invite-stage:not([data-phase="open"]) .invite-sheet {
-    transform: scale(0.88);
+    transform: scale(0.86);
 }
 
 .invite-stage:not([data-phase="open"]) .invite-card-panel {
@@ -420,12 +428,12 @@ html:has(.invite-leave) {
 @keyframes invite-sheet-move {
     0%,
     22.2% {
-        transform: translateY(0) scale(0.88);
+        transform: translateY(0) scale(0.86);
         animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
     }
     36.5%,
     58.7% {
-        transform: translateY(calc(var(--card-w) * -0.42)) scale(0.88);
+        transform: translateY(calc(var(--card-w) * -0.42)) scale(0.86);
         animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
     }
     71.4%,
@@ -438,7 +446,7 @@ html:has(.invite-leave) {
 @keyframes invite-unit-move {
     0%,
     58.7% {
-        transform: translateY(calc(var(--card-w) * 0.36 + 3.75rem));
+        transform: translateY(calc(var(--card-w) * 0.44 + 3.75rem));
         animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
     }
     71.4%,
