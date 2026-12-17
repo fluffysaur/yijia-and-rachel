@@ -1,0 +1,146 @@
+import { GripVertical, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { Button } from "../../Button";
+import type { InviteGuest } from "../../../types/rsvp";
+
+/** Small hairline tag marking a +1 or child slot. */
+export function SlotTag({ guest }: { guest: Pick<InviteGuest, "slotType" | "isPlusOne"> }) {
+    if (!guest.isPlusOne) return null;
+    return (
+        <span className="ml-2 inline-block rounded-xs border border-taupe/30 px-2 text-xs font-medium uppercase tracking-[0.12em] text-ink/70">
+            {guest.slotType === "child" ? "Child" : "+1"}
+        </span>
+    );
+}
+
+/** Drag handle with a 44px target; arrow keys move the invite one place. */
+export function DragHandle({ label, active, ...props }: { label: string; active?: boolean } & ComponentProps<"button">) {
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            title="Drag, or use the up and down arrow keys"
+            className={`inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs border text-ink/70 transition hover:border-ink hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                active ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+            }`}
+            {...props}
+        >
+            <GripVertical size={16} aria-hidden="true" />
+        </button>
+    );
+}
+
+/** A thin hairline with a small "+" that opens the inline name field. */
+export function AddDivider({ label, onAdd }: { label: string; onAdd: () => void }) {
+    return (
+        <div className="relative flex h-3 items-center" role="presentation">
+            <span className="h-px w-full bg-taupe/15" aria-hidden="true" />
+            <button
+                type="button"
+                aria-label={label}
+                title={label}
+                onClick={onAdd}
+                className="absolute left-1/2 top-1/2 inline-flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center focus-visible:outline-none"
+            >
+                <span className="inline-flex size-5 items-center justify-center rounded-xs border border-taupe/30 bg-white text-ink/70 transition hover:border-ink hover:text-ink">
+                    <Plus size={12} aria-hidden="true" />
+                </span>
+            </button>
+        </div>
+    );
+}
+
+/** Name field that adds an invite on Enter or Add and closes on Escape or Cancel. */
+export function InlineAddInvite({
+    label = "New invite name",
+    submitLabel = "Add",
+    onSubmit,
+    onCancel,
+}: {
+    label?: string;
+    submitLabel?: string;
+    onSubmit: (name: string) => void;
+    onCancel: () => void;
+}) {
+    const [name, setName] = useState("");
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        inputRef.current?.focus();
+    }, []);
+
+    const submit = () => {
+        const trimmed = name.trim();
+        if (trimmed) onSubmit(trimmed);
+    };
+
+    return (
+        <form
+            className="flex flex-wrap gap-2 py-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+            }}
+            onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    onCancel();
+                }
+            }}
+        >
+            <input
+                ref={inputRef}
+                aria-label={label}
+                placeholder={label.includes("category") ? "Category name" : "Main guest name"}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="min-h-11 min-w-0 basis-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            />
+            <Button type="submit" className="flex-1 px-4" disabled={!name.trim()}>
+                {submitLabel}
+            </Button>
+            <Button type="button" variant="secondary" className="flex-1 px-4" onClick={onCancel}>
+                Cancel
+            </Button>
+        </form>
+    );
+}
+
+/** A plain checkbox with a 44px target for an invited-to-event toggle. */
+export function InvitedCheckbox({
+    checked,
+    label,
+    onChange,
+    disabled,
+}: {
+    checked: boolean;
+    label: string;
+    onChange: (checked: boolean) => void;
+    disabled?: boolean;
+}) {
+    return (
+        <label className="inline-flex size-11 cursor-pointer items-center justify-center">
+            <input
+                type="checkbox"
+                className="size-5 cursor-pointer accent-ink"
+                aria-label={label}
+                checked={checked}
+                disabled={disabled}
+                onChange={(event) => onChange(event.target.checked)}
+            />
+        </label>
+    );
+}
+
+/** Marks an invite not yet sent; opens the invite message. */
+export function NotInvitedTag({ onClick }: { onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            className="inline-flex min-h-11 cursor-pointer items-center text-sm text-ink/70 underline decoration-taupe/40 underline-offset-4 transition hover:text-ink"
+            onClick={onClick}
+        >
+            Not invited
+        </button>
+    );
+}

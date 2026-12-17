@@ -70,12 +70,16 @@ function Harness({
     saveError = null,
     onSave = vi.fn(),
     onClose = vi.fn(),
+    categories = [],
+    onRemove,
 }: {
     initialState: AdminRsvpEditState;
     open?: boolean;
     saveError?: string | null;
     onSave?: () => void;
     onClose?: () => void;
+    categories?: string[];
+    onRemove?: () => void;
 }) {
     const [editingRow, setEditingRow] = useState<AdminRsvpEditState | null>(initialState);
 
@@ -88,6 +92,8 @@ function Harness({
             saveError={saveError}
             onSave={onSave}
             onClose={onClose}
+            categories={categories}
+            onRemove={onRemove}
         />
     );
 }
@@ -286,7 +292,8 @@ describe("EditRsvpModal attending toggles", () => {
     it("shows 44px toggle tiles instead of checkboxes and flips attendance", () => {
         render(<Harness initialState={makeEditState({ withRsvp: true })} />);
 
-        expect(screen.queryByRole("checkbox")).toBeNull();
+        // Attendance uses toggle tiles; the only checkboxes are the invited-to-event ones.
+        expect(screen.queryByRole("checkbox", { name: /attend/i })).toBeNull();
         const church = screen.getByRole("button", { name: "Church" });
         expect(church).toHaveAttribute("aria-pressed", "true");
         expect(church.className).toContain("min-h-11");
@@ -379,5 +386,52 @@ describe("EditRsvpModal on phones", () => {
         expect(screen.getByRole("heading", { name: "Review invite" })).toBeInTheDocument();
         expect(screen.getByRole("alert")).toHaveTextContent("Invite password is required.");
         expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    });
+});
+
+describe("EditRsvpModal people and removal", () => {
+    it("lists people with church and dinner checkboxes and adds a +1 and a child", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} />);
+
+        const church = screen.getByRole("checkbox", { name: "Church for Demo Guest" });
+        expect(church).toBeChecked();
+        fireEvent.click(church);
+        expect(screen.getByRole("checkbox", { name: "Church for Demo Guest" })).not.toBeChecked();
+
+        fireEvent.click(screen.getByRole("button", { name: "Add +1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        const people = within(screen.getByRole("list", { name: "People on this invite" }));
+        expect(people.getAllByRole("listitem")).toHaveLength(3);
+        expect(people.getByText("+1")).toBeInTheDocument();
+        expect(people.getByText("Child", { selector: "span.uppercase" })).toBeInTheDocument();
+    });
+
+    it("edits the category with autocomplete from existing categories", () => {
+        mockPhone(false);
+        render(<Harness initialState={makeEditState({ withRsvp: false })} categories={["Family", "Friends"]} />);
+        const input = screen.getByLabelText("Category");
+        expect(input).toHaveAttribute("placeholder", "No category");
+        expect(document.querySelectorAll("datalist option")).toHaveLength(2);
+        fireEvent.change(input, { target: { value: "Colleagues" } });
+        expect(screen.getByLabelText("Category")).toHaveValue("Colleagues");
+    });
+
+    it("asks before removing an invite, and Keep returns to the footer", () => {
+        mockPhone(false);
+        const onRemove = vi.fn();
+        render(<Harness initialState={makeEditState({ withRsvp: false })} onRemove={onRemove} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+        expect(screen.getByText("Remove this invite?")).toBeInTheDocument();
+        expect(screen.getByText(/Notion pages are archived and can be restored for 30 days/)).toBeInTheDocument();
+        expect(onRemove).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(screen.queryByText("Remove this invite?")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+        fireEvent.click(screen.getByRole("button", { name: "Remove invite" }));
+        expect(onRemove).toHaveBeenCalledTimes(1);
     });
 });

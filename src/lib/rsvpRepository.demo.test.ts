@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { formatInviteNameSlug, normalizeInvitePassword } from "./invitePassword";
 import {
+  createAdminInvite,
   createDemoSessionForPassword,
+  deleteAdminInvite,
   getAdminSummary,
   getInviteMessageTemplates,
   getRsvpSettings,
@@ -324,5 +326,69 @@ describe("demo RSVP repository", () => {
     expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt }));
     await updateAdminInviteStatus(created.id, null);
     expect(await listAdminInvites()).toContainEqual(expect.objectContaining({ id: created.id, invitedAt: null }));
+  });
+
+  it("creates an invite in a category at a position and removes it again", async () => {
+    const before = await listAdminInvites();
+    const familyBefore = before.filter((invite) => invite.category === "Family").length;
+    const created = await createAdminInvite({ groupName: "New Person", category: "Family", position: 0 });
+    expect(created).toMatchObject({ groupName: "New Person", category: "Family", sortOrder: 0 });
+    expect(created.invitePassword).toBeTruthy();
+
+    const after = await listAdminInvites();
+    const family = after.filter((invite) => invite.category === "Family").sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder));
+    expect(family).toHaveLength(familyBefore + 1);
+    expect(family[0].id).toBe(created.id);
+
+    await deleteAdminInvite(created.id);
+    expect((await listAdminInvites()).some((invite) => invite.id === created.id)).toBe(false);
+  });
+
+  it("stores an empty category as none and moves an invite between categories", async () => {
+    const created = await createAdminInvite({ groupName: "Loose End", category: "  " });
+    expect(created.category).toBeNull();
+
+    const moved = await updateAdminInviteGroup({
+      id: created.id,
+      invitePassword: created.invitePassword ?? "",
+      notes: "",
+      guests: [],
+      category: "Friends",
+      position: 0,
+    });
+    expect(moved).toMatchObject({ category: "Friends", sortOrder: 0 });
+  });
+
+  it("changes who is invited and adds a +1 and a child to an invite", async () => {
+    const [invite] = await listAdminInvites();
+    const main = invite.guests[0];
+    const saved = await updateAdminInviteGroup({
+      id: invite.id,
+      invitePassword: invite.invitePassword ?? "",
+      notes: "",
+      guests: [
+        {
+          id: main.id,
+          customName: main.customName,
+          churchAttending: true,
+          dinnerAttending: true,
+          dinnerMeal: main.dinnerMeal,
+          dietaryPreference: "",
+          remarks: "",
+          churchCheckedIn: false,
+          dinnerCheckedIn: false,
+          churchInvited: true,
+          dinnerInvited: false,
+        },
+      ],
+      addGuests: [
+        { slotType: "plus_one", churchInvited: true, dinnerInvited: false },
+        { slotType: "child", churchInvited: true, dinnerInvited: true },
+      ],
+    });
+    expect(saved.guests[0]).toMatchObject({ dinnerInvited: false, dinnerAttending: false });
+    const added = saved.guests.slice(-2);
+    expect(added.map((guest) => guest.slotType)).toEqual(["plus_one", "child"]);
+    expect(added.every((guest) => guest.isPlusOne)).toBe(true);
   });
 });

@@ -30,11 +30,14 @@ import {
     setAdminCheckIn,
     setAdminGuestTable,
     updateAdminInviteGroup,
+    createAdminInvite,
+    deleteAdminInvite,
     updateAdminInviteStatus,
     updateAdminRsvp,
     type AdminGuestEdit,
 } from "../lib/rsvpRepository";
-import type { AdminSummary, CheckInEventType, InviteMessageTemplates } from "../types/rsvp";
+import type { AdminSummary, CheckInEventType, InviteGuest, InviteMessageTemplates } from "../types/rsvp";
+import { applyMove, cleanCategoryInput, listCategories } from "../lib/inviteList";
 
 type AdminTab = "overview" | "check-in" | "content" | "settings";
 
@@ -55,6 +58,7 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
         remarks: guest.remarks,
         churchCheckedIn: guest.churchCheckedIn,
         dinnerCheckedIn: guest.dinnerCheckedIn,
+        slotType: guest.slotType,
     }));
 
     return {
@@ -90,6 +94,7 @@ export function AdminPage() {
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
     const [savingRsvpEdit, setSavingRsvpEdit] = useState(false);
+    const [removingInvite, setRemovingInvite] = useState(false);
     const [activeCheckInEvent, setActiveCheckInEventState] = useState<CheckInEventType>("ceremony");
     const [savingActiveEvent, setSavingActiveEvent] = useState(false);
     const hasPartialEditSaveRef = useRef(false);
@@ -143,8 +148,12 @@ export function AdminPage() {
         }
 
         const isSubmitted = editingRow.rsvpStatus === "submitted";
-        const mappedGuests: AdminGuestEdit[] = editingRow.editGuests.map((guest) => ({
+        const mappedGuests: AdminGuestEdit[] = editingRow.editGuests
+            .filter((guest) => !guest.isNew)
+            .map((guest) => ({
             id: guest.id,
+            churchInvited: guest.church,
+            dinnerInvited: guest.dinner,
             customName: guest.isPlusOne && guest.customName.trim() ? guest.customName.trim() : null,
             churchAttending: isSubmitted ? Boolean(guest.church && guest.churchAttending) : false,
             dinnerAttending: isSubmitted ? Boolean(guest.dinner && guest.dinnerAttending) : false,
@@ -154,6 +163,16 @@ export function AdminPage() {
             churchCheckedIn: guest.churchCheckedIn,
             dinnerCheckedIn: guest.dinnerCheckedIn,
         }));
+        const addGuests = editingRow.editGuests
+            .filter((guest) => guest.isNew)
+            .map((guest) => ({
+                slotType: guest.slotType === "child" ? ("child" as const) : ("plus_one" as const),
+                churchInvited: guest.church,
+                dinnerInvited: guest.dinner,
+            }));
+        const original = rows.find((item) => item.id === editingRow.id);
+        const nextCategory = cleanCategoryInput(editingRow.category);
+        const categoryChanged = (original?.category ?? null) !== nextCategory;
 
         setSavingRsvpEdit(true);
         setEditModalError(null);
@@ -164,6 +183,9 @@ export function AdminPage() {
                 invitePassword: String(editingRow.invitePassword ?? "").trim(),
                 guests: mappedGuests,
                 notes: editingRow.notes ?? "",
+                groupName: editingRow.groupName,
+                addGuests,
+                ...(categoryChanged ? { category: nextCategory } : {}),
             });
             inviteSavedThisAttempt = true;
             hasPartialEditSaveRef.current = true;
@@ -257,6 +279,87 @@ export function AdminPage() {
             }
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to update table.");
+        }
+    };
+
+    /** Move an invite (drag, arrow keys); the list updates first and reloads if the save fails. */
+    const moveInvite = async (id: string, category: string | null, position: number) => {
+        const row = rows.find((item) => item.id === id);
+        if (!row) return;
+        setMessage(null);
+        setRows((current) => applyMove(current, id, category, position));
+        try {
+            const saved = await updateAdminInviteGroup({
+                id,
+                invitePassword: row.invitePassword ?? "",
+                notes: row.notes ?? "",
+                guests: [],
+                category,
+                position,
+            });
+            setRows((current) => current.map((item) => (item.id === id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to move the invite.");
+            await loadAdminData();
+        }
+    };
+
+    const addInvite = async (name: string, category: string | null, position: number) => {
+        setMessage(null);
+        try {
+            const created = await createAdminInvite({ groupName: name, category, position });
+            setRows((current) => applyMove([...current, { ...created, rsvp: null }], created.id, category, position));
+            setSummary(await getAdminSummary());
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to add the invite.");
+        }
+    };
+
+    const toggleGuestInvited = async (
+        row: AdminInviteRow,
+        guest: InviteGuest,
+        event: "church" | "dinner",
+        value: boolean,
+    ) => {
+        setMessage(null);
+        try {
+            const saved = await updateAdminInviteGroup({
+                id: row.id,
+                invitePassword: row.invitePassword ?? "",
+                notes: row.notes ?? "",
+                guests: [
+                    {
+                        id: guest.id,
+                        customName: guest.customName,
+                        churchAttending: guest.churchAttending,
+                        dinnerAttending: guest.dinnerAttending,
+                        dinnerMeal: guest.dinnerMeal,
+                        dietaryPreference: guest.dietaryPreference,
+                        remarks: guest.remarks,
+                        churchCheckedIn: guest.churchCheckedIn,
+                        dinnerCheckedIn: guest.dinnerCheckedIn,
+                        churchInvited: event === "church" ? value : guest.churchInvited,
+                        dinnerInvited: event === "dinner" ? value : guest.dinnerInvited,
+                    },
+                ],
+            });
+            setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to update the invite.");
+        }
+    };
+
+    const removeInvite = async () => {
+        if (!editingRow || removingInvite) return;
+        setRemovingInvite(true);
+        try {
+            await deleteAdminInvite(editingRow.id);
+            closeEditModal();
+            await loadAdminData();
+        } catch (error) {
+            setEditModalError(error instanceof Error ? error.message : "Unable to remove the invite.");
+        } finally {
+            setRemovingInvite(false);
         }
     };
 
@@ -463,6 +566,9 @@ export function AdminPage() {
                             setEditingRow={setEditingRow}
                             saving={savingRsvpEdit}
                             saveError={editModalError}
+                            categories={listCategories(rows)}
+                            removing={removingInvite}
+                            onRemove={() => void removeInvite()}
                             onSave={() => void saveRsvpEdit()}
                             onClose={() => {
                                 if (savingRsvpEdit) return;
@@ -507,6 +613,11 @@ export function AdminPage() {
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
                                     onRetryNotion={(row) => void retryNotion(row)}
+                                    onMoveInvite={(id, category, position) => void moveInvite(id, category, position)}
+                                    onAddInvite={(name, category, position) => void addInvite(name, category, position)}
+                                    onToggleGuestInvited={(row, guest, event, value) =>
+                                        void toggleGuestInvited(row, guest, event, value)
+                                    }
                                     onEditRsvp={(row) => {
                                         if (editModalCloseTimeoutRef.current) {
                                             window.clearTimeout(editModalCloseTimeoutRef.current);
