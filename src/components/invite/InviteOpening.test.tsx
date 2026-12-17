@@ -174,6 +174,7 @@ describe("InviteOpening", () => {
         fireEvent.click(seal());
         advance(openingTimeline.done);
 
+        expect(screen.getByText("Church Ceremony")).toBeInTheDocument();
         expect(screen.getByText(siteContent.ceremony.venueName)).toBeInTheDocument();
         expect(screen.queryByText("Sample Dinner Hall")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "RSVP" }));
@@ -183,6 +184,8 @@ describe("InviteOpening", () => {
 
     it("adds the dinner for a dinner invite and offers to view a sent RSVP", () => {
         renderOpening({ addressee: "Alex & Sam", events: [siteContent.ceremony, dinner], replied: true });
+        expect(screen.getByText("Church Ceremony")).toBeInTheDocument();
+        expect(screen.getByText("Dinner Banquet")).toBeInTheDocument();
         expect(screen.getByText("Sample Dinner Hall")).toBeInTheDocument();
         expect(screen.getByText("7:00 PM – 10:00 PM")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "View your RSVP", hidden: true })).toBeInTheDocument();
