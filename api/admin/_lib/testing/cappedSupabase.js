@@ -15,6 +15,7 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
       let payload = null;
       let window = null;
       let returning = false;
+      let single = false;
       const builder = {
         select: () => {
           if (op !== "select") returning = true;
@@ -27,11 +28,15 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
         order: (column, { ascending = true } = {}) => (orders.push([column, ascending ? 1 : -1]), builder),
         range: (from, to) => ((window = [from, to + 1]), builder),
         eq: (column, value) => (filters.push((row) => row[column] === value), builder),
+        is: (column, value) => (filters.push((row) => (row[column] ?? null) === value), builder),
+        single: () => ((single = true), builder),
+        maybeSingle: () => ((single = true), builder),
         not: (column, _op, value) => (filters.push((row) => row[column] !== value), builder),
         in: (column, values) => (filters.push((row) => values.includes(row[column])), builder),
         then(resolve, reject) {
           try {
             requests.push({ table, op });
+            const done = (result) => resolve(single ? { ...result, data: [result.data ?? []].flat()[0] ?? null } : result);
             const rows = tables[table];
             const matched = rows.filter((row) => filters.every((filter) => filter(row)));
             if (op === "insert") {
@@ -40,7 +45,7 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
                 ...row,
               }));
               rows.push(...inserted);
-              resolve({ data: returning ? inserted : null, error: null });
+              done({ data: returning ? inserted : null, error: null });
               return;
             }
             if (op === "upsert") {
@@ -49,17 +54,17 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
                 if (existing) Object.assign(existing, row);
                 else rows.push({ ...row });
               }
-              resolve({ data: null, error: null });
+              done({ data: null, error: null });
               return;
             }
             if (op === "update") {
               matched.forEach((row) => Object.assign(row, payload));
-              resolve({ data: returning ? matched : null, error: null });
+              done({ data: returning ? matched : null, error: null });
               return;
             }
             if (op === "delete") {
               tables[table] = rows.filter((row) => !matched.includes(row));
-              resolve({ data: null, error: null });
+              done({ data: null, error: null });
               return;
             }
             const sorted = [...matched].sort((a, b) => {
@@ -70,7 +75,7 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
               return 0;
             });
             const [from, to] = window ?? [0, sorted.length];
-            resolve({ data: sorted.slice(from, Math.min(to, from + maxRows)), error: null });
+            done({ data: sorted.slice(from, Math.min(to, from + maxRows)), error: null });
           } catch (error) {
             reject(error);
           }

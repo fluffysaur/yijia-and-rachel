@@ -24,6 +24,7 @@ import {
     getInviteMessageTemplates,
     getRsvpSettings,
     listAdminInvites,
+    retryAdminNotionPush,
     setActiveCheckInEvent,
     setAdminCheckIn,
     setAdminGuestTable,
@@ -255,6 +256,16 @@ export function AdminPage() {
             }
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to update table.");
+        }
+    };
+
+    const retryNotion = async (row: AdminInviteRow) => {
+        try {
+            const saved = await retryAdminNotionPush(row.id);
+            setMessage(saved ? "Saved to Notion." : "Notion still couldn't be updated. Try again shortly.");
+            await loadAdminData();
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Unable to retry the Notion update.");
         }
     };
 
@@ -494,6 +505,7 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
+                                    onRetryNotion={(row) => void retryNotion(row)}
                                     onEditRsvp={(row) => {
                                         if (editModalCloseTimeoutRef.current) {
                                             window.clearTimeout(editModalCloseTimeoutRef.current);

@@ -42,20 +42,34 @@ export async function fetchNotionGuestPages({ token, dataSourceId }, fetchImpl =
   return pages;
 }
 
+/** Pause used between Notion requests and when Notion asks us to slow down (replaced in tests). */
+export const notionTiming = {
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  /** Extra attempts after a 429 (rate limited) response, waiting for Retry-After each time. */
+  rateLimitRetries: 3,
+};
+
 async function notionRequest({ token }, path, init, fetchImpl) {
-  const response = await fetchImpl(`https://api.notion.com/v1/${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Notion-Version": notionVersion,
-      "Content-Type": "application/json",
-    },
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(`Notion API error (${response.status}): ${payload?.message ?? "unknown error"}`);
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetchImpl(`https://api.notion.com/v1/${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Notion-Version": notionVersion,
+        "Content-Type": "application/json",
+      },
+    });
+    if (response.status === 429 && attempt < notionTiming.rateLimitRetries) {
+      const waitSeconds = Number(response.headers?.get?.("retry-after"));
+      await notionTiming.sleep((Number.isFinite(waitSeconds) && waitSeconds > 0 ? waitSeconds : 1) * 1000);
+      continue;
+    }
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(`Notion API error (${response.status}): ${payload?.message ?? "unknown error"}`);
+    }
+    return payload;
   }
-  return payload;
 }
 
 export function fetchNotionPage(config, pageId, fetchImpl = fetch) {
@@ -64,6 +78,50 @@ export function fetchNotionPage(config, pageId, fetchImpl = fetch) {
 
 export function updateNotionPage(config, pageId, properties, fetchImpl = fetch) {
   return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ properties }) }, fetchImpl);
+}
+
+/** Create a Guest List row. Writing a new Category name creates that select option in Notion. */
+export function createNotionPage(config, properties, fetchImpl = fetch) {
+  return notionRequest(
+    config,
+    "pages",
+    {
+      method: "POST",
+      body: JSON.stringify({ parent: { type: "data_source_id", data_source_id: config.dataSourceId }, properties }),
+    },
+    fetchImpl,
+  );
+}
+
+/** Move a page to Notion's trash (restorable for 30 days) instead of deleting it. */
+export function archiveNotionPage(config, pageId, fetchImpl = fetch) {
+  return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ in_trash: true }) }, fetchImpl);
+}
+
+/** Every live page whose Category is `category` (null: no category), with their current Sort. */
+export async function fetchNotionCategoryPages(config, category, fetchImpl = fetch) {
+  const pages = [];
+  let cursor;
+  do {
+    const payload = await notionRequest(
+      config,
+      `data_sources/${config.dataSourceId}/query`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          page_size: 100,
+          filter: category
+            ? { property: "Category", select: { equals: category } }
+            : { property: "Category", select: { is_empty: true } },
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      },
+      fetchImpl,
+    );
+    pages.push(...(payload?.results ?? []).filter((page) => page.object === "page" && !page.in_trash && !page.archived));
+    cursor = payload?.has_more ? payload.next_cursor : undefined;
+  } while (cursor);
+  return pages;
 }
 
 export function fetchNotionDataSource(config, fetchImpl = fetch) {

@@ -58,6 +58,8 @@ export type InviteGroup = {
   category?: string | null;
   /** Manual position within the category, 0-based. */
   sortOrder?: number;
+  /** True while the invite's latest changes have not reached Notion (shown as "Not saved to Notion"). */
+  notionSyncPending?: boolean;
 };
 
 /** "Alex", "Alex & Sam" (named +1), "Alex & family" (kids) or "Alex, Sam & family" (both). */
