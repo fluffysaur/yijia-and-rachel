@@ -123,9 +123,27 @@ export default defineConfig(({ mode }) => ({
     },
   },
   test: {
-    environment: "jsdom",
     globals: true,
     setupFiles: "./src/test/setup.ts",
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "api/**/*.test.js"]
+    // jsdom is slow to start, so only component tests (.tsx) get it by default. A .ts test that needs
+    // browser features opts in with "// @vitest-environment jsdom" on its first line.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["src/**/*.{test,spec}.ts", "api/**/*.test.js"]
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          include: ["src/**/*.{test,spec}.tsx"]
+        }
+      }
+    ]
   }
 }));

@@ -69,7 +69,7 @@ test.describe("Guest list editor on a phone", () => {
     });
 });
 
-test.describe("Guest list editor on desktop", () => {
+test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
     test("expands an invite, toggles an invite and adds an invite in place", async ({ page }) => {
