@@ -98,7 +98,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         const dialog = await renderAdminAndOpenEditModal();
 
         fireEvent.change(within(dialog).getByLabelText("Invite password"), { target: { value: "   " } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         const alert = within(dialog).getByRole("alert");
         expect(alert).toHaveTextContent("Invite password is required.");
@@ -115,7 +115,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         const deleteRsvpSpy = vi.spyOn(repository, "deleteAdminRsvp");
 
         const dialog = await renderAdminAndOpenEditModal();
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => {
             expect(within(dialog).getByRole("alert")).toHaveTextContent("Invite password must be unique.");
@@ -146,7 +146,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         fireEvent.change(within(dialog).getByLabelText("Guest RSVP remarks"), {
             target: { value: "Updated guest remark" },
         });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => {
             const alert = within(dialog).getByRole("alert");
@@ -160,7 +160,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         expect(within(dialog).getByLabelText("Guest RSVP remarks")).toHaveValue("Updated guest remark");
 
         // Retry with preserved edits
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => {
             expect(updateRsvpSpy).toHaveBeenCalledTimes(2);
@@ -190,7 +190,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         const dialog = await renderAdminAndOpenEditModal(row);
 
         fireEvent.change(within(dialog).getByLabelText("RSVP status"), { target: { value: "pending" } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
         fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
 
         await waitFor(() => {
@@ -204,7 +204,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         expect(within(dialog).getByLabelText("Invite password")).not.toBeDisabled();
 
         // Retry deleting the RSVP
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
         fireEvent.click(within(dialog).getByRole("button", { name: "Delete reply & save" }));
 
         await waitFor(() => {
@@ -224,7 +224,7 @@ describe("AdminPage Edit Invite & RSVP save errors", () => {
         expect(listInvitesSpy).toHaveBeenCalledTimes(1);
 
         fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Saved note" } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => {
             expect(within(dialog).getByRole("alert")).toHaveTextContent(/invite changes were saved/i);

@@ -38,7 +38,7 @@ test.describe("Guest list editor on a phone", () => {
         await sheet.getByLabel("Category").fill("Colleagues");
         await sheet.getByRole("button", { name: "Add child" }).click();
         await expect(sheet.getByRole("list", { name: "People on this invite" }).getByRole("listitem")).toHaveCount(2);
-        await sheet.getByRole("button", { name: "Save changes" }).click();
+        await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();
         await expect(list.getByRole("heading", { name: /Colleagues/ })).toBeVisible();
         await expect(list.getByRole("button", { name: "Edit Casey Demo & family" })).toContainText("2 guests, 1 child");
@@ -52,7 +52,7 @@ test.describe("Guest list editor on a phone", () => {
         await sheet.getByRole("button", { name: "Remove +1" }).click();
         await sheet.getByRole("button", { name: "Remove child" }).click();
         await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(0);
-        await sheet.getByRole("button", { name: "Save changes" }).click();
+        await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();
         await expect(list.getByRole("button", { name: "Edit Casey Demo", exact: true })).toContainText("1 guest");
 

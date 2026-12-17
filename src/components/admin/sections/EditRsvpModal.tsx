@@ -690,7 +690,7 @@ export function EditRsvpModal({
                             onClick={handleSaveClick}
                             disabled={saving}
                         >
-                            {saving ? "Saving..." : "Save changes"}
+                            {saving ? "Saving..." : "Save"}
                         </Button>
                         <Button
                             type="button"
