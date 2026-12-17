@@ -1,8 +1,7 @@
-// Shared by the invite routes: save order changes, then push the affected invites to Notion in the
-// background. A push that fails leaves the invites flagged notion_sync_pending (shown as "Not saved
-// to Notion" with a Retry); it never fails the website save.
-import { loadCategoryPages, pushToNotionSafely } from "./notionPush.js";
-import { cleanCategory, placeInCategory } from "./inviteOrder.js";
+// Shared by the invite routes: save order changes, then flag the affected invites notion_sync_pending
+// (shown as "Not in Notion yet"). Nothing is sent to Notion until the admin presses "Update Notion".
+import { markNotionPending } from "./notionPush.js";
+import { placeInCategory } from "./inviteOrder.js";
 import { selectAll } from "./paged.js";
 
 /** Put invite `id` at `position` of `category`, renumbering only that category. Returns the changed ids. */
@@ -18,18 +17,9 @@ export async function moveInvite(supabase, id, category, position) {
   return changes.map((change) => change.id);
 }
 
-/** Push invites after a website save; `category` lets a renumber read that category's pages in one query. */
-export async function pushInvites(supabase, groupIds, { category, hasCategory = false, pendingOnly = false } = {}) {
-  const ids = [...new Set(groupIds)];
-  const pages = hasCategory && ids.length > 1 ? await loadCategoryPages(cleanCategory(category)) : null;
-  const result = await pushToNotionSafely(supabase, {
-    groupIds: ids,
-    pendingOnly,
-    includePlusOneName: true,
-    includeStructure: true,
-    pages: pages?.size ? pages : null,
-  });
-  return {
-    notionPending: Boolean(result && (result.failed > 0 || result.errors.length > 0 || result.remaining > 0 || result.deferred > 0)),
-  };
+/** Flag a saved invite, and any invites its move renumbered, as waiting for the next Notion update. */
+export async function markInvitesPending(supabase, id, movedIds = []) {
+  const renumbered = [...new Set(movedIds)].filter((movedId) => movedId !== id);
+  await markNotionPending(supabase, { groupIds: renumbered, touch: false });
+  return { notionPending: await markNotionPending(supabase, { groupIds: [id] }) };
 }

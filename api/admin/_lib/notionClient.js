@@ -103,32 +103,6 @@ export function restoreNotionPage(config, pageId, fetchImpl = fetch) {
   return notionRequest(config, `pages/${pageId}`, { method: "PATCH", body: JSON.stringify({ in_trash: false }) }, fetchImpl);
 }
 
-/** Every live page whose Category is `category` (null: no category), with their current Sort. */
-export async function fetchNotionCategoryPages(config, category, fetchImpl = fetch) {
-  const pages = [];
-  let cursor;
-  do {
-    const payload = await notionRequest(
-      config,
-      `data_sources/${config.dataSourceId}/query`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          page_size: 100,
-          filter: category
-            ? { property: "Category", select: { equals: category } }
-            : { property: "Category", select: { is_empty: true } },
-          ...(cursor ? { start_cursor: cursor } : {}),
-        }),
-      },
-      fetchImpl,
-    );
-    pages.push(...(payload?.results ?? []).filter((page) => page.object === "page" && !page.in_trash && !page.archived));
-    cursor = payload?.has_more ? payload.next_cursor : undefined;
-  } while (cursor);
-  return pages;
-}
-
 export function fetchNotionDataSource(config, fetchImpl = fetch) {
   return notionRequest(config, `data_sources/${config.dataSourceId}`, { method: "GET" }, fetchImpl);
 }

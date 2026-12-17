@@ -35,7 +35,7 @@ vi.mock("./supabase.js", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("./notionPush.js", () => ({ pushToNotionSafely: async () => null }));
+vi.mock("./notionPush.js", () => ({ markNotionPending: async () => false }));
 
 const { default: rsvp } = await import("../../rsvp/index.js");
 

@@ -1,11 +1,11 @@
-import { pushToNotionSafely } from "./_lib/notionPush.js";
+import { markNotionPending } from "./_lib/notionPush.js";
 import { notionHostPageId } from "./_lib/notionSync.js";
 import { normalizeTableName } from "./_lib/notionWriteback.js";
 import { jsonMethod, requireAdmin } from "./_lib/session.js";
 import { getServiceClient } from "./_lib/supabase.js";
 
 // PATCH { guestId, tableName }: reassign a dinner table on the day. A Notion-synced guest moves
-// with their whole Notion row (host + its +1/kid slots), and the change is written back to Notion.
+// with their whole Notion row (host + its +1/kid slots), and the change waits for the next Notion update.
 async function updateTable(req, res) {
   const { guestId, tableName: rawTableName } = req.body || {};
   if (!guestId) {
@@ -36,17 +36,12 @@ async function updateTable(req, res) {
   if (updateError) throw updateError;
 
   const hostRow = hostPageId ? (updated ?? []).find((row) => row.notion_page_id === hostPageId) : null;
-  if (hostRow) {
-    // Flag first so a failed write is kept (not overwritten) and retried by the next Sync.
-    const { error } = await supabase.from("invite_guests").update({ notion_sync_pending: true }).eq("id", hostRow.id);
-    if (error) throw error;
-  }
-  const notion = hostRow ? await pushToNotionSafely(supabase, { guestIds: [hostRow.id], includeTable: true }) : null;
+  const notionPending = hostRow ? await markNotionPending(supabase, { guestIds: [hostRow.id] }) : false;
 
   res.status(200).json({
     tableName,
     guestIds: (updated ?? []).map((row) => row.id),
-    notionPending: Boolean(notion && (notion.failed > 0 || notion.errors.length > 0)),
+    notionPending,
   });
 }
 

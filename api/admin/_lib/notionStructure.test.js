@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { archiveNotionPage, notionTiming } from "./notionClient.js";
-import { archiveGroupPages, pushToNotion } from "./notionPush.js";
+import { archiveGroupPages, markNotionPending, pushToNotion } from "./notionPush.js";
 import { buildStructureUpdate, desiredStructure } from "./notionWriteback.js";
 
 // In-memory stand-in for the Supabase calls the push makes (select, update, in, eq, is, not).
@@ -30,7 +30,8 @@ function fakeSupabase(tables) {
           const matched = tables[table].filter((row) => filters.every((filter) => filter(row)));
           const rows = window ? matched.slice(...window) : matched;
           if (patch) rows.forEach((row) => Object.assign(row, patch));
-          resolve({ data: rows, error: null });
+          // Copies, like a real response: later writes must not change rows already read.
+          resolve({ data: rows.map((row) => ({ ...row })), error: null });
         },
       };
       return builder;
@@ -248,6 +249,46 @@ describe("structure push (issue #91)", () => {
     expect(budgeted.remaining).toBe(2);
     expect(slow.tables.invite_guests.filter((guest) => guest.notion_sync_pending).map((guest) => guest.id).sort()).toEqual(["h1", "h2"]);
     sleep.mockRestore();
+  });
+});
+
+describe("waiting for Update Notion", () => {
+  beforeEach(() => {
+    vi.stubEnv("NOTION_TOKEN", "test-token");
+    vi.stubEnv("NOTION_GUEST_DATA_SOURCE_ID", "test-source");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const guestOf = (supabase, id) => supabase.tables.invite_guests.find((guest) => guest.id === id);
+
+  it("flags only the saved invite's main guest and stamps it as edited", async () => {
+    const supabase = seed();
+    guestOf(supabase, "h2").notion_sync_pending = false;
+    expect(await markNotionPending(supabase, { groupIds: ["g1"] })).toBe(true);
+    expect(guestOf(supabase, "h1")).toMatchObject({ notion_sync_pending: true, updated_at: expect.any(String) });
+    expect(guestOf(supabase, "s1").notion_sync_pending).not.toBe(true);
+    expect(guestOf(supabase, "h2").notion_sync_pending).not.toBe(true);
+  });
+
+  it("does not make a renumbered invite look newly edited", async () => {
+    const supabase = seed();
+    const before = guestOf(supabase, "h1").updated_at;
+    await markNotionPending(supabase, { groupIds: ["g1"], touch: false });
+    expect(guestOf(supabase, "h1").notion_sync_pending).toBe(true);
+    expect(guestOf(supabase, "h1").updated_at).toBe(before);
+  });
+
+  it("keeps an edit waiting when it was saved while the update was running", async () => {
+    const supabase = seed();
+    guestOf(supabase, "h1").updated_at = "2026-12-01T00:00:00Z";
+    const { fetchImpl: real } = notionApi();
+    const fetchImpl = vi.fn(async (...args) => {
+      guestOf(supabase, "h1").updated_at = "2026-12-01T00:00:05Z";
+      return real(...args);
+    });
+    const result = await pushToNotion(supabase, { groupIds: ["g1"], includeStructure: true, gapMs: 0, fetchImpl });
+    expect(result.failed).toBe(0);
+    expect(guestOf(supabase, "h1").notion_sync_pending).toBe(true);
   });
 });
 

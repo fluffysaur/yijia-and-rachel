@@ -25,7 +25,7 @@ import {
     getInviteMessageTemplates,
     getRsvpSettings,
     listAdminInvites,
-    retryAdminNotionPush,
+    sendChangesToNotion,
     setActiveCheckInEvent,
     setAdminCheckIn,
     setAdminGuestTable,
@@ -90,6 +90,8 @@ export function AdminPage() {
     const [inviteMessageDeadline, setInviteMessageDeadline] = useState<string | null>(null);
     const [inviteMessageLoadError, setInviteMessageLoadError] = useState<string | null>(null);
     const [notionSyncOpen, setNotionSyncOpen] = useState(false);
+    const [updatingNotion, setUpdatingNotion] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
@@ -114,6 +116,7 @@ export function AdminPage() {
     const loadAdminData = useCallback(async () => {
         setAdminDataRefreshing(true);
         setMessage(null);
+        setNotice(null);
 
         try {
             const { nextSummary, nextRows, nextActiveEvent } = await fetchAdminData();
@@ -273,14 +276,14 @@ export function AdminPage() {
             setRows((currentRows) =>
                 currentRows.map((item) => ({
                     ...item,
+                    notionSyncPending:
+                        item.notionSyncPending ||
+                        (result.notionPending && item.guests.some((guest) => moved.has(guest.id))),
                     guests: item.guests.map((guest) =>
                         moved.has(guest.id) ? { ...guest, tableName: result.tableName } : guest,
                     ),
                 })),
             );
-            if (result.notionPending) {
-                setMessage("Table saved. Notion couldn't be updated; the next Notion Sync will retry it.");
-            }
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to update table.");
         }
@@ -384,13 +387,25 @@ export function AdminPage() {
         }
     };
 
-    const retryNotion = async (row: AdminInviteRow) => {
+    /** Send every waiting change to Notion; the list reloads so each row shows where it stands. */
+    const updateNotion = async () => {
+        if (updatingNotion) return;
+        setUpdatingNotion(true);
+        setMessage(null);
+        setNotice(null);
         try {
-            const saved = await retryAdminNotionPush(row.id);
-            setMessage(saved ? "Saved to Notion." : "Notion still couldn't be updated. Try again shortly.");
+            const result = await sendChangesToNotion();
             await loadAdminData();
+            const left = `${result.waiting} invite${result.waiting === 1 ? "" : "s"}`;
+            if (result.waiting === 0) setNotice("Notion is up to date.");
+            else if (result.failed) setMessage(`${left} couldn't be sent to Notion. Press Update Notion to try again.`);
+            else if (result.needsReview) setMessage(`${left} also changed in Notion. Open Notion Sync to choose what to keep.`);
+            else setMessage(`${left} still waiting. Press Update Notion to continue.`);
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to retry the Notion update.");
+            await loadAdminData();
+            setMessage(error instanceof Error ? error.message : "Unable to update Notion.");
+        } finally {
+            setUpdatingNotion(false);
         }
     };
 
@@ -468,7 +483,15 @@ export function AdminPage() {
     const updateInviteStatus = async (row: AdminInviteRow, invitedAt: string | null) => {
         const updated = await updateAdminInviteStatus(row.id, invitedAt);
         setRows((value) =>
-            value.map((item) => (item.id === row.id ? { ...item, invitedAt: updated.invitedAt ?? null } : item)),
+            value.map((item) =>
+                item.id === row.id
+                    ? {
+                          ...item,
+                          invitedAt: updated.invitedAt ?? null,
+                          notionSyncPending: item.notionSyncPending || updated.notionSyncPending,
+                      }
+                    : item,
+            ),
         );
         setInviteMessageRow((value) =>
             value?.id === row.id ? { ...value, invitedAt: updated.invitedAt ?? null } : value,
@@ -566,6 +589,14 @@ export function AdminPage() {
                     />
 
                     <div>
+                        {notice && !message ? (
+                            <p
+                                role="status"
+                                className="mt-4 rounded-xs border border-sage/40 bg-sage/10 px-4 py-3 text-sm text-ink"
+                            >
+                                {notice}
+                            </p>
+                        ) : null}
                         {message ? (
                             <p
                                 role="alert"
@@ -625,6 +656,8 @@ export function AdminPage() {
                                     filter={filter}
                                     onFilterChange={setFilter}
                                     onSyncNotion={() => setNotionSyncOpen(true)}
+                                    onUpdateNotion={() => void updateNotion()}
+                                    updatingNotion={updatingNotion}
                                     onRefresh={() => void loadAdminData()}
                                     loading={adminDataLoading || adminDataRefreshing}
                                     refreshing={adminDataRefreshing}
@@ -633,7 +666,6 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
-                                    onRetryNotion={(row) => void retryNotion(row)}
                                     onMoveInvite={(id, category, position) => void moveInvite(id, category, position)}
                                     onAddInvite={(name, category, position) => void addInvite(name, category, position)}
                                     onRemoveGuest={(row, guest) => void removeGuest(row, guest)}

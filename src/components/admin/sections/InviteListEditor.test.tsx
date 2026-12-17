@@ -47,7 +47,6 @@ function setup(overrides: Partial<Parameters<typeof InviteListEditor>[0]> = {}) 
         canEdit: true,
         onEditRsvp: vi.fn(),
         onInviteMessage: vi.fn(),
-        onRetryNotion: vi.fn(),
         onMoveInvite: vi.fn(),
         onAddInvite: vi.fn(),
         ...overrides,
@@ -121,16 +120,14 @@ describe("InviteListEditor", () => {
         expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
     });
 
-    it("flags an invite not saved to Notion with Retry", () => {
-        const props = setup({ pageRows: [row("Alpha", null, 0, { notionSyncPending: true })] });
-        expect(screen.getByText(/Not saved to Notion/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: /Retry saving Alpha/ }));
-        expect(props.onRetryNotion).toHaveBeenCalled();
+    it("flags an invite waiting for the next Notion update", () => {
+        setup({ pageRows: [row("Alpha", null, 0, { notionSyncPending: true })] });
+        expect(screen.getByText(/Not in Notion yet/)).toBeInTheDocument();
     });
 
     it("marks an invite Notion changed on the phone list", () => {
         setup({ pageRows: [row("Alpha", null, 0, { notionChanged: true, notionSyncPending: true })] });
         expect(screen.getByText("Notion changed")).toBeInTheDocument();
-        expect(screen.queryByText(/Not saved to Notion/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Not in Notion yet/)).not.toBeInTheDocument();
     });
 });

@@ -3,6 +3,7 @@ import {
     ChevronDown,
     Church,
     CloudDownload,
+    CloudUpload,
     Download,
     List,
     LoaderCircle,
@@ -22,7 +23,7 @@ import { Link } from "react-router";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
-import { NotionChangedTag } from "./inviteEditorParts";
+import { NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
 import { usePagination } from "../../../lib/usePagination";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { useFullscreenApi } from "../../../lib/useFullscreenApi";
@@ -75,36 +76,17 @@ function PlusOneBadge() {
 function InviteStatus({
     row,
     onInviteMessage,
-    onRetryNotion,
 }: {
     row: AdminInviteRow;
     onInviteMessage: (row: AdminInviteRow) => void;
-    onRetryNotion?: (row: AdminInviteRow) => void;
 }) {
-    if (row.notionChanged) {
-        return (
-            <span className="flex flex-col items-start gap-1">
-                <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />
-                <NotionChangedTag />
-            </span>
-        );
+    if (!row.notionChanged && !row.notionSyncPending) {
+        return <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />;
     }
-    if (!row.notionSyncPending) return <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />;
     return (
         <span className="flex flex-col items-start gap-1">
             <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />
-            <span className="inline-flex items-center gap-2 text-sm text-rose-text">
-                Not saved to Notion
-                {onRetryNotion ? (
-                    <button
-                        className="inline-flex min-h-11 cursor-pointer items-center font-medium underline decoration-rose/40 underline-offset-4 transition hover:text-ink lg:min-h-0"
-                        type="button"
-                        onClick={() => onRetryNotion(row)}
-                    >
-                        Retry
-                    </button>
-                ) : null}
-            </span>
+            {row.notionChanged ? <NotionChangedTag /> : <NotionWaitingTag />}
         </span>
     );
 }
@@ -251,6 +233,8 @@ export function InviteGroupsSection({
     filter,
     onFilterChange,
     onSyncNotion,
+    onUpdateNotion,
+    updatingNotion = false,
     onRefresh,
     loading,
     refreshing,
@@ -258,7 +242,6 @@ export function InviteGroupsSection({
     onToggleCheckIn,
     onInviteMessage,
     onEditRsvp,
-    onRetryNotion,
     onMoveInvite,
     onAddInvite,
     onToggleGuestInvited,
@@ -268,6 +251,9 @@ export function InviteGroupsSection({
     filter: string;
     onFilterChange: (value: string) => void;
     onSyncNotion: () => void;
+    /** Sends every waiting change to Notion. */
+    onUpdateNotion?: () => void;
+    updatingNotion?: boolean;
     onRefresh: () => void;
     loading: boolean;
     refreshing: boolean;
@@ -275,7 +261,6 @@ export function InviteGroupsSection({
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
-    onRetryNotion?: (row: AdminInviteRow) => void;
     onMoveInvite?: (id: string, category: string | null, position: number) => void;
     onAddInvite?: (name: string, category: string | null, position: number) => void;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
@@ -568,6 +553,11 @@ export function InviteGroupsSection({
     const visibleMasterRows = view === "master" ? masterRows : rows;
     // Invites with a Notion edit waiting in the Notion Sync review.
     const notionChangedCount = useMemo(() => rows.filter((row) => row.notionChanged).length, [rows]);
+    // Saved changes "Update Notion" will send; invites Notion also edited wait for the review instead.
+    const notionWaitingCount = useMemo(
+        () => rows.filter((row) => row.notionSyncPending && !row.notionChanged).length,
+        [rows],
+    );
     const visibleRowCount =
         view === "master" ? masterRows.length : view === "church" ? churchRows.length : dinnerRows.length;
     const tableColSpan = view === "master" ? 5 : view === "church" ? 7 : 8;
@@ -727,7 +717,7 @@ export function InviteGroupsSection({
                                 </div>
                             </div>
                             <div className="shrink-0 text-sm text-ink/80">
-                                <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
+                                <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                             </div>
                         </div>
 
@@ -790,7 +780,7 @@ export function InviteGroupsSection({
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>
                 <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
@@ -819,7 +809,7 @@ export function InviteGroupsSection({
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>
@@ -849,6 +839,20 @@ export function InviteGroupsSection({
                     onKeyDown={handleMoreMenuKeyDown}
                 >
                     {[
+                        ...(onUpdateNotion
+                            ? [
+                                  {
+                                      label: updatingNotion
+                                          ? "Updating Notion"
+                                          : notionWaitingCount
+                                            ? `Update Notion (${notionWaitingCount})`
+                                            : "Update Notion",
+                                      icon: CloudUpload,
+                                      onSelect: onUpdateNotion,
+                                      disabled: updatingNotion,
+                                  },
+                              ]
+                            : []),
                         {
                             label: notionChangedCount ? `Notion Sync (${notionChangedCount})` : "Notion Sync",
                             icon: CloudDownload,
@@ -1065,15 +1069,33 @@ export function InviteGroupsSection({
             {compactFullscreen ? renderFullscreenBar() : null}
 
             {compactFullscreen ? null : (
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-col gap-4">
                     <div>
                         <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
                         <p className="mt-1 text-base leading-relaxed text-ink/80">
-                            Add and edit guests here, then invite, edit RSVPs, and check in. Notion Sync pulls in Notion-only columns and reviews any Notion edits to guest details.
+                            Add and edit guests here, then invite, edit RSVPs, and check in. Update Notion sends your changes there. Notion Sync brings in and reviews edits made in Notion.
                         </p>
                     </div>
-                    <div className="ml-auto hidden w-full flex-wrap justify-end gap-2 md:w-auto lg:flex">
-                        <Button onClick={onSyncNotion}>
+                    <div className="hidden flex-wrap gap-2 lg:flex">
+                        {onUpdateNotion ? (
+                            <Button onClick={onUpdateNotion} disabled={updatingNotion} aria-busy={updatingNotion}>
+                                {updatingNotion ? (
+                                    <LoaderCircle size={16} className="shrink-0 animate-spin" />
+                                ) : (
+                                    <CloudUpload size={16} className="shrink-0" />
+                                )}
+                                {updatingNotion ? "Updating" : "Update Notion"}
+                                {notionWaitingCount && !updatingNotion ? (
+                                    <span
+                                        className="inline-flex min-w-6 items-center justify-center rounded-xs bg-ivory px-1 text-xs font-semibold tracking-normal text-ink"
+                                        aria-label={`${notionWaitingCount} invite${notionWaitingCount === 1 ? "" : "s"} not in Notion yet`}
+                                    >
+                                        {notionWaitingCount}
+                                    </span>
+                                ) : null}
+                            </Button>
+                        ) : null}
+                        <Button variant="secondary" onClick={onSyncNotion}>
                             <CloudDownload size={16} className="shrink-0" />
                             Notion Sync
                             {notionChangedCount ? (
@@ -1261,7 +1283,6 @@ export function InviteGroupsSection({
                         canEdit={!hasActiveFilters}
                         onEditRsvp={onEditRsvp}
                         onInviteMessage={onInviteMessage}
-                        onRetryNotion={onRetryNotion}
                         onMoveInvite={onMoveInvite}
                         onAddInvite={onAddInvite}
                     />
@@ -1275,7 +1296,7 @@ export function InviteGroupsSection({
             {/* Desktop table */}
             <div
                 className={`mt-5 hidden overflow-x-auto lg:block ${
-                    isFullscreen ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15" : "overflow-y-visible"
+                    isFullscreen ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15" : "overflow-y-hidden pb-4"
                 }`}
             >
                 {view === "master" ? (
@@ -1286,7 +1307,6 @@ export function InviteGroupsSection({
                         loading={loading}
                         renderActions={(row) => renderActionButton(row.id, row)}
                         onInviteMessage={onInviteMessage}
-                        onRetryNotion={onRetryNotion}
                         onMoveInvite={onMoveInvite}
                         onAddInvite={onAddInvite}
                         onToggleGuestInvited={onToggleGuestInvited}

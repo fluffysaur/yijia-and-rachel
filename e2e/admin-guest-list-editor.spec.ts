@@ -89,6 +89,34 @@ test.describe("Guest list editor on desktop", () => {
         await expect(table.getByRole("button", { name: "Expand Casey Demo" })).toBeVisible();
     });
 
+    test("saves wait for the Update Notion button", async ({ page }) => {
+        const section = await openInvites(page);
+        const table = section.getByRole("table", { name: "Invites table" });
+        await table.getByRole("button", { name: /^Expand Daniel Tan/ }).click();
+        await table.getByRole("checkbox", { name: /^Dinner invite for/ }).first().click();
+        await expect(table.getByText("Not in Notion yet")).toHaveCount(1);
+        await expect(section.getByLabel("1 invite not in Notion yet")).toBeVisible();
+        await section.getByRole("button", { name: /^Update Notion/ }).click();
+        await expect(page.getByText("Notion is up to date.")).toBeVisible();
+        await expect(table.getByText("Not in Notion yet")).toHaveCount(0);
+    });
+
+    test("only the page scrolls vertically, not the invite table", async ({ page, isMobile }) => {
+        const section = await openInvites(page);
+        const table = section.getByRole("table", { name: "Invites table" });
+        const wrapper = table.locator("..");
+        await expect(wrapper).toHaveCSS("overflow-y", "hidden");
+        // Nothing is clipped either, such as the last "+ Add invite here" button.
+        expect(await wrapper.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+        // Mobile WebKit has no mouse wheel.
+        if (isMobile) return;
+        await table.locator("[data-invite-row]").first().hover();
+        const pageTop = await page.evaluate(() => window.scrollY);
+        await page.mouse.wheel(0, 200);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(pageTop);
+        expect(await wrapper.evaluate((element) => element.scrollTop)).toBe(0);
+    });
+
     test("drags an invite with the pointer into another category", async ({ page }) => {
         const section = await openInvites(page);
         const table = section.getByRole("table", { name: "Invites table" });

@@ -45,7 +45,6 @@ function setup() {
         canEdit: true,
         loading: false,
         renderActions: () => null,
-        onRetryNotion: vi.fn(),
         onMoveInvite: vi.fn(),
         onAddInvite: vi.fn(),
         onToggleGuestInvited: vi.fn(),
@@ -63,22 +62,16 @@ describe("InviteEditorTable", () => {
         expect(headers).toEqual(expect.arrayContaining(["Invite", "Guests", "Church", "Dinner", "Kids", "Table", "Notion status"]));
         const alpha = screen.getByRole("button", { name: "Expand Alpha & family" }).closest("tr") as HTMLElement;
         expect(within(alpha).getByText("Table 3")).toBeInTheDocument();
-        expect(within(alpha).getByText(/Not saved to Notion/)).toBeInTheDocument();
+        expect(within(alpha).getByText(/Not in Notion yet/)).toBeInTheDocument();
         const bravo = screen.getByRole("button", { name: "Expand Bravo" }).closest("tr") as HTMLElement;
         expect(within(bravo).getByText("Saved")).toBeInTheDocument();
     });
 
-    it("marks a row Notion changed instead of offering a retry that would be held again", () => {
+    it("marks a row Notion changed instead of waiting", () => {
         setup();
         const charlie = screen.getByRole("button", { name: "Expand Charlie" }).closest("tr") as HTMLElement;
         expect(within(charlie).getByText("Notion changed")).toBeInTheDocument();
-        expect(within(charlie).queryByText(/Retry/)).not.toBeInTheDocument();
-    });
-
-    it("retries a row that was not saved to Notion", () => {
-        const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Retry saving Alpha & family to Notion" }));
-        expect(props.onRetryNotion).toHaveBeenCalledWith(rows[0]);
+        expect(within(charlie).queryByText(/Not in Notion yet/)).not.toBeInTheDocument();
     });
 
     it("expands a row into people with their own invited checkboxes", () => {

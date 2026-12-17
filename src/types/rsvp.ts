@@ -58,7 +58,7 @@ export type InviteGroup = {
   category?: string | null;
   /** Manual position within the category, 0-based. */
   sortOrder?: number;
-  /** True while the invite's latest changes have not reached Notion (shown as "Not saved to Notion"). */
+  /** True while the invite's latest changes have not reached Notion (shown as "Not in Notion yet"). */
   notionSyncPending?: boolean;
   /** True while a Notion edit (or a push held back by one) waits in the Notion Sync review (shown as "Notion changed"). */
   notionChanged?: boolean;

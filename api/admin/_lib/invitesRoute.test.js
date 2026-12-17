@@ -55,7 +55,7 @@ vi.mock("./supabase.js", async (importOriginal) => ({
   ...(await importOriginal()),
   getServiceClient: () => makeSupabase(),
 }));
-vi.mock("./notionPush.js", () => ({ pushToNotionSafely: async () => null }));
+vi.mock("./notionPush.js", () => ({ markNotionPending: async () => false }));
 
 const { default: updateInvite } = await import("../invites/[id].js");
 

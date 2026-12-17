@@ -327,8 +327,25 @@ export async function applyDiff(supabase, { diff, planned }) {
   };
 }
 
+/**
+ * "Update Notion": send every waiting website change, without pulling anything in. One call stops after the
+ * push's time budget, so the client calls again while `waiting` (invites) keeps falling.
+ */
+async function sendWaitingChanges(res, supabase) {
+  const result = await pushToNotionSafely(supabase, {
+    pendingOnly: true,
+    includeTable: true,
+    includePlusOneName: true,
+    includeStructure: true,
+  });
+  const waiting = (await loadPendingWritebacks(supabase)).groupIds.size;
+  if (result?.errors.length) console.error("Notion update errors", result.errors);
+  res.status(200).json({ waiting, needsReview: result?.deferred ?? 0, failed: Boolean(result?.errors.length) });
+}
+
+// GET previews a sync, POST applies it, PUT only sends waiting website changes to Notion.
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["GET", "POST"])) return;
+  if (!jsonMethod(req, res, ["GET", "POST", "PUT"])) return;
   if (!requireAdmin(req, res)) return;
 
   const config = readNotionConfig();
@@ -341,6 +358,10 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
+    if (req.method === "PUT") {
+      await sendWaitingChanges(res, supabase);
+      return;
+    }
     const conflictChoices = req.method === "POST" ? readConflictChoices(req.body) : {};
     const removalChoices = req.method === "POST" ? readRemovalChoices(req.body) : {};
     const computed = await computeDiff(supabase, config, conflictChoices, removalChoices);

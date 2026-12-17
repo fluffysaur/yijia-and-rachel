@@ -495,6 +495,7 @@ export async function updateAdminInviteGroup(input: {
       category: input.category === undefined ? (existing.category ?? null) : cleanCategoryInput(input.category),
       guests,
       notes: input.notes.trim() || null,
+      notionSyncPending: true,
     });
     let all = invites.map((invite) => (invite.id === input.id ? updated : invite));
     if (input.category !== undefined || input.position !== undefined) {
@@ -512,7 +513,7 @@ export async function updateAdminInviteGroup(input: {
   return payload.invite;
 }
 
-/** Create an invite with a main guest; the site owns the guest list and pushes it to Notion. */
+/** Create an invite with a main guest; the site owns the guest list, and "Update Notion" sends it there. */
 export async function createAdminInvite(input: {
   groupName: string;
   category: string | null;
@@ -540,6 +541,7 @@ export async function createAdminInvite(input: {
       invitePassword,
       category,
       sortOrder: 0,
+      notionSyncPending: true,
       guests: [normalizeGuest({ name: groupName, churchInvited, dinnerInvited }, 0)],
     });
     const all = applyMove([...invites, created], created.id, category, input.position ?? Number.MAX_SAFE_INTEGER);
@@ -774,33 +776,40 @@ export async function updateAdminInviteStatus(inviteGroupId: string, invitedAt: 
       throw new Error("Invite not found.");
     }
 
-    const updated = { ...existing, invitedAt };
+    const updated = { ...existing, invitedAt, notionSyncPending: Boolean(invitedAt) || existing.notionSyncPending };
     writeDemoInviteGroups(invites.map((invite) => (invite.id === inviteGroupId ? updated : invite)));
     return updated;
   }
 
-  const payload = await adminApiJson<{ invite: InviteGroup }>(`/api/admin/invites/${inviteGroupId}/status`, {
+  const payload = await adminApiJson<{ invite: InviteGroup; notionPending?: boolean }>(`/api/admin/invites/${inviteGroupId}/status`, {
     method: "PUT",
     body: JSON.stringify({ invitedAt }),
   });
-  return payload.invite;
+  return { ...payload.invite, notionSyncPending: Boolean(payload.notionPending) };
 }
 
-/** Push an invite left "Not saved to Notion" again. Resolves true when Notion now has it. */
-export async function retryAdminNotionPush(inviteGroupId: string): Promise<boolean> {
+export type NotionUpdateResult = {
+  /** Invites still not in Notion. */
+  waiting: number;
+  /** Invites held back because Notion was edited too; the Notion Sync review settles them. */
+  needsReview: number;
+  /** Notion refused some changes. */
+  failed: boolean;
+};
+
+/** Send every waiting website change to Notion, in as many calls as it takes while progress is made. */
+export async function sendChangesToNotion(): Promise<NotionUpdateResult> {
   if (!getSupabaseBrowserClient()) {
-    const invites = readDemoInviteGroups();
-    writeDemoInviteGroups(
-      invites.map((invite) => (invite.id === inviteGroupId ? { ...invite, notionSyncPending: false } : invite)),
-    );
-    return true;
+    writeDemoInviteGroups(readDemoInviteGroups().map((invite) => ({ ...invite, notionSyncPending: false })));
+    return { waiting: 0, needsReview: 0, failed: false };
   }
 
-  const payload = await adminApiJson<{ notionPending: boolean }>(`/api/admin/invites/${inviteGroupId}`, {
-    method: "POST",
-    body: JSON.stringify({ retryNotion: true }),
-  });
-  return !payload.notionPending;
+  let previous = Number.POSITIVE_INFINITY;
+  for (;;) {
+    const result = await adminApiJson<NotionUpdateResult>("/api/admin/notion-sync", { method: "PUT" });
+    if (result.waiting === 0 || result.waiting >= previous) return result;
+    previous = result.waiting;
+  }
 }
 
 export async function getActiveCheckInEvent(): Promise<CheckInEventType> {

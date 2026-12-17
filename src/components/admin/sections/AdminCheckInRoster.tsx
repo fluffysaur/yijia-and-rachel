@@ -414,7 +414,7 @@ export function AdminCheckInRoster({
                 className={`mt-5 hidden overflow-x-auto md:block ${
                     isFullscreen
                         ? "min-h-0 flex-1 overflow-y-auto rounded-xs border border-taupe/15"
-                        : "overflow-y-visible"
+                        : "overflow-y-hidden"
                 }`}
             >
                 <table className="w-full min-w-160 text-left text-sm">

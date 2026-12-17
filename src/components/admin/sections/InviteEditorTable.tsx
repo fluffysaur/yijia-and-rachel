@@ -13,6 +13,7 @@ import {
     InvitedCheckbox,
     NotInvitedTag,
     NotionChangedTag,
+    NotionWaitingTag,
     RemoveSlotButton,
     RemoveSlotConfirm,
     SlotTag,
@@ -34,7 +35,6 @@ export function InviteEditorTable({
     loading,
     renderActions,
     onInviteMessage,
-    onRetryNotion,
     onMoveInvite,
     onAddInvite,
     onToggleGuestInvited,
@@ -47,7 +47,6 @@ export function InviteEditorTable({
     loading: boolean;
     renderActions: (row: AdminInviteRow) => ReactNode;
     onInviteMessage?: (row: AdminInviteRow) => void;
-    onRetryNotion?: (row: AdminInviteRow) => void;
     onMoveInvite?: (id: string, category: string | null, position: number) => void;
     onAddInvite?: (name: string, category: string | null, position: number) => void;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
@@ -123,19 +122,7 @@ export function InviteEditorTable({
         row.notionChanged ? (
             <NotionChangedTag />
         ) : row.notionSyncPending ? (
-            <span className="inline-flex items-center gap-2 text-rose-text">
-                Not saved to Notion
-                {onRetryNotion ? (
-                    <button
-                        type="button"
-                        className="inline-flex cursor-pointer items-center font-medium underline decoration-rose/40 underline-offset-4 hover:text-ink"
-                        aria-label={`Retry saving ${getInviteName(row)} to Notion`}
-                        onClick={() => onRetryNotion(row)}
-                    >
-                        Retry
-                    </button>
-                ) : null}
-            </span>
+            <NotionWaitingTag />
         ) : (
             <span className="text-ink/70">Saved</span>
         );
