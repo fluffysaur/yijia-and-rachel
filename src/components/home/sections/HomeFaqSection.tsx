@@ -9,6 +9,7 @@ export function HomeFaqSection({
     onToggleFaq: (question: string) => void;
 }) {
     const { content } = useReadyContent();
+    if (content.faq.length === 0) return null;
 
     return (
         <section
@@ -21,12 +22,12 @@ export function HomeFaqSection({
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">FAQ</h2>
                 </div>
                 <div className="reveal reveal-delay-1 divide-y divide-taupe/15 border border-taupe/15 bg-white/90 shadow-xs">
-                    {content.faq.map((item) => {
+                    {content.faq.map((item, index) => {
                         const isOpen = openFaqItems.has(item.question);
 
                         return (
                             <div
-                                key={item.question}
+                                key={`${index}-${item.question}`}
                                 className="p-6 transition-colors duration-200 hover:bg-cream/20"
                             >
                                 <button

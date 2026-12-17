@@ -4,6 +4,7 @@ const numerals = ["I", "II", "III", "IV", "V"];
 
 export function HomeQaSection() {
     const { content } = useReadyContent();
+    if (content.qa.length === 0) return null;
 
     return (
         <section
@@ -21,7 +22,7 @@ export function HomeQaSection() {
                     <div className="grid divide-y divide-taupe/15 md:grid-cols-3 md:divide-y-0 md:divide-x md:divide-taupe/15">
                         {content.qa.map((item, index) => (
                             <article
-                                key={item.question}
+                                key={`${index}-${item.question}`}
                                 className="p-8 md:p-10 flex flex-col justify-between transition-colors duration-300 hover:bg-cream/20"
                             >
                                 <div>

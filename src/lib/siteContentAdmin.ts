@@ -3,7 +3,6 @@ import { demoDinnerEvent } from "../data/demo";
 import type { SiteSectionKey, SiteSectionMeta } from "../types/wedding";
 import { readAccessSession } from "./access";
 import { isDemoMode } from "./supabase";
-import type { EventValue } from "./eventForm";
 import {
     buildDemoContent,
     demoSiteContentStorageKey,
@@ -30,8 +29,7 @@ export async function loadAdminContent(signal?: AbortSignal): Promise<SiteConten
     return fetchSiteContent(token, signal);
 }
 
-/** A save the server turned down because someone else saved first. `current` is what is live now. */
-/** Demo mode's copy of the history table (newest last). The History panel that reads it arrives in PR 3. */
+/** Demo mode's copy of the history table (newest last). */
 export const demoSiteContentHistoryStorageKey = "wedding-demo-site-content-history";
 
 export class SaveConflictError extends Error {
@@ -44,11 +42,21 @@ export class SaveConflictError extends Error {
 }
 
 export type SaveInput = {
-    key: "ceremony" | "dinner";
-    value: EventValue;
+    key: SiteSectionKey;
+    value: unknown;
     /** The section's updatedAt when it was loaded. */
     updatedAt: string;
     savedBy: string;
+};
+
+export const sectionNames: Record<SiteSectionKey, string> = {
+    hero: "Hero",
+    story: "Our story",
+    ceremony: "Ceremony",
+    dinner: "Dinner",
+    faq: "FAQ",
+    qa: "Q&A",
+    contact: "Contact",
 };
 
 const minutesAgoLabel = (iso: string) => {
@@ -58,6 +66,21 @@ const minutesAgoLabel = (iso: string) => {
     const hours = Math.round(minutes / 60);
     return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 };
+
+/** The bundled demo text for a section, as it would be stored. */
+function demoSectionValue(key: SiteSectionKey): unknown {
+    switch (key) {
+        case "ceremony":
+            return demoContent.ceremony;
+        case "dinner":
+            return demoDinnerEvent;
+        case "faq":
+        case "qa":
+            return { items: demoContent[key] };
+        default:
+            return demoContent[key];
+    }
+}
 
 /** Saves one section and returns its new updatedAt and updatedBy. Rejects with SaveConflictError when it is stale. */
 export async function saveSection(input: SaveInput): Promise<SiteSectionMeta & { value: unknown }> {
@@ -69,11 +92,11 @@ export async function saveSection(input: SaveInput): Promise<SiteSectionMeta & {
         if (liveAt !== input.updatedAt) {
             const current = stored[input.key] as StoredSection;
             throw new SaveConflictError(
-                `${current.updatedBy || "Another admin"} saved ${input.key === "dinner" ? "Dinner" : "Ceremony"} ${minutesAgoLabel(current.updatedAt)}. Reload to see their version, then reapply your change.`,
+                `${current.updatedBy || "Another admin"} saved ${sectionNames[input.key]} ${minutesAgoLabel(current.updatedAt)}. Reload to see their version, then reapply your change.`,
                 current,
             );
         }
-        const before = stored[input.key]?.value ?? (input.key === "dinner" ? demoDinnerEvent : demoContent.ceremony);
+        const before = stored[input.key]?.value ?? demoSectionValue(input.key);
         const section: StoredSection = { value: input.value, updatedAt: new Date().toISOString(), updatedBy: name || null };
         localStorage.setItem(demoSiteContentStorageKey, JSON.stringify({ ...stored, [input.key]: section }));
         const history = JSON.parse(localStorage.getItem(demoSiteContentHistoryStorageKey) ?? "[]") as unknown[];
@@ -99,4 +122,50 @@ export async function saveSection(input: SaveInput): Promise<SiteSectionMeta & {
         throw new Error(payload?.error ?? `The save failed (HTTP ${response.status}).`);
     }
     return payload.section;
+}
+
+export type SectionVersion = { id: string; value: unknown; savedBy: string | null; savedAt: string };
+
+/** The saved versions of a section, newest first, and its original text when the history reaches back to it. */
+export type SectionVersions = { versions: SectionVersion[]; original: unknown | null };
+
+/** Loads the Versions panel's list. Rejects on any failure so the panel can offer a retry. */
+export async function loadSectionVersions(key: SiteSectionKey, signal?: AbortSignal): Promise<SectionVersions> {
+    if (isDemoMode()) {
+        const rows = (JSON.parse(localStorage.getItem(demoSiteContentHistoryStorageKey) ?? "[]") as {
+            key: string;
+            before: unknown;
+            after: unknown;
+            savedBy: string | null;
+            savedAt: string;
+        }[]).filter((row) => row.key === key);
+        const newestFirst = [...rows].reverse();
+        return {
+            versions: newestFirst.map((row, index) => ({
+                id: `${key}-${rows.length - index}`,
+                value: row.after,
+                savedBy: row.savedBy,
+                savedAt: row.savedAt,
+            })),
+            original: rows[0]?.before ?? null,
+        };
+    }
+
+    const token = readAccessSession()?.token;
+    if (!token) throw new Error("Sign in again to see the versions.");
+    const response = await fetch(`/api/content?history=${encodeURIComponent(key)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    });
+    const payload = (await response.json().catch(() => null)) as { versions?: unknown; original?: unknown; error?: string } | null;
+    if (!response.ok || !Array.isArray(payload?.versions)) throw new Error(payload?.error ?? "Couldn't load the versions.");
+    return {
+        versions: (payload.versions as { id: number | string; value: unknown; savedBy: string | null; savedAt: string }[]).map((row) => ({
+            id: String(row.id),
+            value: row.value,
+            savedBy: row.savedBy,
+            savedAt: row.savedAt,
+        })),
+        original: payload.original ?? null,
+    };
 }

@@ -11,9 +11,11 @@ vi.mock("../../../lib/siteContentAdmin", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../../lib/siteContentAdmin")>()),
     loadAdminContent: vi.fn(),
     saveSection: vi.fn(),
+    loadSectionVersions: vi.fn(),
 }));
 
 const loadContent = vi.mocked(admin.loadAdminContent);
+const loadVersions = vi.mocked(admin.loadSectionVersions);
 const saveSection = vi.mocked(admin.saveSection);
 
 const ceremonyAt = "2026-12-17T08:00:00.000Z";
@@ -23,6 +25,10 @@ const initial: SiteContentResult = {
         hero: { updatedAt: ceremonyAt, updatedBy: null },
         ceremony: { updatedAt: ceremonyAt, updatedBy: "Rachel" },
         dinner: { updatedAt: ceremonyAt, updatedBy: null },
+        story: { updatedAt: ceremonyAt, updatedBy: null },
+        faq: { updatedAt: ceremonyAt, updatedBy: null },
+        qa: { updatedAt: ceremonyAt, updatedBy: null },
+        contact: { updatedAt: ceremonyAt, updatedBy: null },
     },
 };
 
@@ -54,15 +60,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AdminContentTab", () => {
-    it("lists the sections with numerals, summaries and who edited last; later sections are not editable yet", async () => {
+    it("lists the sections with numerals, summaries and who edited last; every section opens", async () => {
         render(<AdminContentTab />);
         const list = await screen.findByRole("navigation", { name: "Site content sections" });
 
         expect(within(list).getAllByRole("listitem")).toHaveLength(7);
         expect(within(list).getByRole("button", { name: /Ceremony/ })).toHaveTextContent("Edited by Rachel");
         expect(within(list).getByRole("button", { name: /Dinner/ })).toHaveTextContent("Dinner guests only");
-        expect(within(list).queryByRole("button", { name: /FAQ/ })).not.toBeInTheDocument();
-        expect(list).toHaveTextContent("Editing arrives soon");
+        expect(within(list).getByRole("button", { name: /FAQ/ })).toBeInTheDocument();
+        expect(list).not.toHaveTextContent("Editing arrives soon");
     });
 
     it("shows an error with a retry, then recovers", async () => {
@@ -196,12 +202,111 @@ describe("AdminContentTab", () => {
         setWide(true);
         render(<AdminContentTab />);
 
-        expect(await screen.findByRole("heading", { name: "Ceremony" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Hero" })).toBeInTheDocument();
         expect(screen.getByRole("navigation", { name: "Site content sections" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Back to sections" })).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: /Dinner/ }));
         expect(await screen.findByRole("heading", { name: "Dinner" })).toBeInTheDocument();
         expect(screen.getByLabelText("RSVP note")).toHaveValue(demoDinnerEvent.rsvpNote);
+    });
+
+    async function openSection(name: RegExp) {
+        render(<AdminContentTab />);
+        fireEvent.click(await screen.findByRole("button", { name }));
+    }
+
+    it("edits the story as one box: blank lines make paragraphs and the review lists each changed paragraph", async () => {
+        saveSection.mockResolvedValue({
+            value: { title: "Our Story", paragraphs: ["One", "Two"] },
+            updatedAt: "2026-12-17T09:00:00.000Z",
+            updatedBy: "Yi Jia",
+        });
+        localStorage.setItem(adminNameStorageKey, "Yi Jia");
+        await openSection(/Our story/);
+
+        const box = await screen.findByLabelText("Story");
+        expect(screen.queryByText(/blank line/i)).not.toBeInTheDocument();
+        fireEvent.change(box, { target: { value: "One\n\n\n\n  \nTwo\n\n" } });
+        fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+
+        const dialog = await screen.findByRole("dialog", { name: "Review Our story changes" });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save and publish" }));
+        await waitFor(() => expect(saveSection).toHaveBeenCalled());
+        expect(saveSection.mock.calls[0][0]).toEqual(
+            expect.objectContaining({ key: "story", value: { title: "Our Story", paragraphs: ["One", "Two"] } }),
+        );
+    });
+
+    it("edits the hero and blocks an empty headline", async () => {
+        await openSection(/Hero/);
+        fireEvent.change(await screen.findByLabelText("Headline"), { target: { value: "" } });
+        fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+        expect(await screen.findByText("Add a headline.")).toBeInTheDocument();
+        expect(saveSection).not.toHaveBeenCalled();
+    });
+
+    it("edits FAQ items in place, reorders, deletes and adds, all unsaved until review", async () => {
+        await openSection(/FAQ/);
+        const first = demoContent.faq[0].question;
+        const second = demoContent.faq[1].question;
+
+        fireEvent.click(await screen.findByRole("button", { name: first }));
+        fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Edited question" } });
+        fireEvent.click(screen.getByRole("button", { name: `Move ${second} up` }));
+        fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+        expect(screen.getByText("New question")).toBeInTheDocument();
+        expect(saveSection).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+        // The new item has no text yet, so the review is blocked.
+        expect(await screen.findByText(/Add a question and an answer/)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Delete New question" }));
+        expect(screen.queryByText("New question")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+        const dialog = await screen.findByRole("dialog", { name: "Review FAQ changes" });
+        expect(within(dialog).getByText("Edited question")).toBeInTheDocument();
+        expect(within(dialog).getByText("Order")).toBeInTheDocument();
+    });
+
+    it("shows the empty state for a section with no entries", async () => {
+        loadContent.mockResolvedValue({ ...initial, content: { ...initial.content, qa: [] } });
+        await openSection(/Q&A/);
+        expect(await screen.findByText(/Guests won't see this section until you add one/)).toBeInTheDocument();
+    });
+
+    it("lists versions down to the original and loads one as unsaved edits that go through review", async () => {
+        loadVersions.mockResolvedValue({
+            versions: [
+                { id: "2", value: { title: "Contact now", body: demoContent.contact.body }, savedBy: "Rachel", savedAt: "2026-12-17T09:00:00.000Z" },
+                { id: "1", value: { title: "Contact mid", body: demoContent.contact.body }, savedBy: "Yi Jia", savedAt: "2026-12-17T08:30:00.000Z" },
+            ],
+            original: { title: "Contact first", body: demoContent.contact.body },
+        });
+        await openSection(/Contact/);
+        fireEvent.click(await screen.findByRole("button", { name: /Versions/ }));
+
+        const panel = await screen.findByRole("dialog", { name: "Contact versions" });
+        expect(await within(panel).findByText("Original text")).toBeInTheDocument();
+        expect(within(panel).getByText("Contact mid")).toBeInTheDocument();
+        expect(within(panel).queryByRole("button", { name: /Load Current version/ })).not.toBeInTheDocument();
+
+        fireEvent.click(within(panel).getByRole("button", { name: "Load Original text" }));
+        await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Contact first"));
+        expect(saveSection).not.toHaveBeenCalled();
+        expect(screen.getByText("1 change")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+        expect(await screen.findByRole("dialog", { name: "Review Contact changes" })).toBeInTheDocument();
+    });
+
+    it("says so when a section has never been edited, and retries a failed versions load", async () => {
+        loadVersions.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce({ versions: [], original: null });
+        await openSection(/Hero/);
+        fireEvent.click(await screen.findByRole("button", { name: /Versions/ }));
+        const panel = await screen.findByRole("dialog", { name: "Hero versions" });
+        fireEvent.click(await within(panel).findByRole("button", { name: "Try again" }));
+        expect(await within(panel).findByText(/Nobody has edited Hero yet/)).toBeInTheDocument();
     });
 });
