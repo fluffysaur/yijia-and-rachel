@@ -1,11 +1,23 @@
 export type NotionConflictSide = "notion" | "website";
 
+/** Shared fields (table, +1 name, RSVP, dietary) and, after the cutover, the website-owned ones. */
+export type NotionConflictField =
+    | "table"
+    | "plusOneName"
+    | "rsvp"
+    | "dietary"
+    | "name"
+    | "churchInvited"
+    | "dinnerInvited"
+    | "category"
+    | "sortOrder";
+
 /** A guest edited on both Notion and the website since the last sync (issue #28). */
 export type NotionSyncConflict = {
     guestId: string;
     name: string;
     groupName: string;
-    fields: { field: "table" | "plusOneName" | "rsvp" | "dietary"; label: string; notion: string; website: string }[];
+    fields: { field: NotionConflictField; label: string; notion: string; website: string }[];
     notionEditedAt: string | null;
     websiteEditedAt: string | null;
     /** The side with the newer edit, pre-selected in the review. */

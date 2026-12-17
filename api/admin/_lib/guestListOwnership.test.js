@@ -236,6 +236,35 @@ describe("after the cutover", () => {
     expect(guest).toMatchObject({ name: "Renamed On Site", church_invited: false, dinner_invited: true, table_name: "Table 9" });
   });
 
+  it("writes a category and order the admin took from Notion in the review (issue #93)", async () => {
+    const supabase = emptyDb();
+    const seeded = notionRows.map((entry) => ({ ...entry, lastEditedTime: "2026-11-20T09:00:00.000Z" }));
+    await sync(supabase, seeded);
+    const edited = seeded.map((entry) =>
+      entry.pageId === "pa"
+        ? { ...entry, category: "Friends", sortValue: 4, lastEditedTime: "2026-11-21T09:00:00.000Z" }
+        : entry,
+    );
+    const guestA = supabase.tables.invite_guests.find((guest) => guest.notion_page_id === "pa");
+
+    const planned = buildPlannedGroups(edited);
+    const review = diffNotionSync(planned, await loadExisting(supabase), { cutover: true });
+    expect(review.conflicts).toEqual([
+      expect.objectContaining({ guestId: guestA.id, preferred: "website", fields: [
+        expect.objectContaining({ field: "category" }),
+        expect.objectContaining({ field: "sortOrder" }),
+      ] }),
+    ]);
+
+    const chosen = diffNotionSync(planned, await loadExisting(supabase), {
+      cutover: true,
+      conflictChoices: { [guestA.id]: "notion" },
+    });
+    await applyDiff(supabase, { diff: chosen, planned });
+    expect(supabase.tables.invite_groups[0]).toMatchObject({ category: "Friends", sort_order: 4 });
+    expect(supabase.tables.invite_groups[1]).toMatchObject({ category: "Family", sort_order: 1 });
+  });
+
   it("keeps website-only groups and links Notion-only plumbing", async () => {
     const supabase = await cutOverDb();
     supabase.tables.invite_groups.push({ id: "site-only", group_name: "Website Only", notion_group_key: null, sort_order: 0 });

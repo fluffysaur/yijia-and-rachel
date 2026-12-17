@@ -96,3 +96,32 @@ describe("NotionSyncModal uncategorised invites", () => {
         expect(screen.queryByText(/no category yet/)).not.toBeInTheDocument();
     });
 });
+
+describe("NotionSyncModal after the cutover", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("reviews Notion edits to website-owned fields with the website value selected", async () => {
+        vi.spyOn(repository, "previewNotionSync").mockResolvedValue({
+            ...preview,
+            cutover: true,
+            conflicts: [
+                {
+                    ...preview.conflicts[0],
+                    fields: [
+                        { field: "category", label: "Category", notion: "Friends", website: "Family" },
+                        { field: "churchInvited", label: "Church invite", notion: "Not invited", website: "Invited" },
+                    ],
+                },
+            ],
+        });
+
+        render(<NotionSyncModal open onClose={() => {}} onApplied={() => {}} />);
+
+        expect(await screen.findByText("Changed in Notion")).toBeInTheDocument();
+        expect(screen.getByText(/Only Notion-owned columns are pulled in/)).toBeInTheDocument();
+        expect(screen.queryByText(/managed in Notion/)).not.toBeInTheDocument();
+        expect(screen.getByText("Friends")).toBeInTheDocument();
+        expect(screen.getByText("Church invite")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Keep website/ })).toHaveAttribute("aria-pressed", "true");
+    });
+});

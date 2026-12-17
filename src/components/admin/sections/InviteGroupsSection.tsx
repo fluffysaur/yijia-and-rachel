@@ -1128,7 +1128,7 @@ export function InviteGroupsSection({
                     <div>
                         <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
                         <p className="mt-1 text-base leading-relaxed text-ink/80">
-                            Guest list is managed in Notion. Sync to pull changes, then invite, edit RSVPs, and check in.
+                            Add and edit guests here, then invite, edit RSVPs, and check in. Notion Sync pulls in Notion-only columns and reviews any Notion edits to guest details.
                         </p>
                     </div>
                     <div className="ml-auto hidden w-full flex-wrap justify-end gap-2 md:w-auto lg:flex">

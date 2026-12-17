@@ -55,7 +55,10 @@ function ConflictList({
     choices,
     onChoose,
     disabled,
+    websiteOwned,
 }: {
+    /** After the cutover the website owns the guest list, so Notion edits to its fields are reviewed here. */
+    websiteOwned: boolean;
     conflicts: NotionSyncConflict[];
     choices: Record<string, NotionConflictSide>;
     onChoose: (guestId: string, side: NotionConflictSide) => void;
@@ -65,10 +68,13 @@ function ConflictList({
     return (
         <div>
             <h3 className="font-display text-xl text-ink">
-                Edited on both sides <span className="text-ink/60">({conflicts.length})</span>
+                {websiteOwned ? "Changed in Notion" : "Edited on both sides"}{" "}
+                <span className="text-ink/60">({conflicts.length})</span>
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-ink/70">
-                These guests changed in Notion and on the website since the last sync. The newer edit is selected.
+                {websiteOwned
+                    ? "The website owns names, invites, category and order. These were edited in Notion since the last sync, so the website value is selected. Choose Keep Notion to take Notion's instead."
+                    : "These guests changed in Notion and on the website since the last sync. The newer edit is selected."}
             </p>
             <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
                 {conflicts.map((conflict) => (
@@ -318,6 +324,7 @@ export function NotionSyncModal({
                     <>
                         <p className="text-base leading-relaxed text-ink/80">
                             Read {preview.stats.notionRows} Notion rows.
+                            {preview.cutover ? " Only Notion-owned columns are pulled in; website-owned fields change only if you choose Notion below." : ""}
                             {preview.stats.notInvited
                                 ? ` ${preview.stats.notInvited} with neither Church nor Dinner ticked were skipped.`
                                 : ""}
@@ -347,6 +354,7 @@ export function NotionSyncModal({
                             <div className="max-h-96 space-y-6 overflow-y-auto pr-1">
                                 <ConflictList
                                     conflicts={conflicts}
+                                    websiteOwned={Boolean(preview.cutover)}
                                     choices={choices}
                                     onChoose={(guestId, side) =>
                                         setChoices((current) => ({ ...current, [guestId]: side }))
