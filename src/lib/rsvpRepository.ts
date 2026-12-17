@@ -209,6 +209,8 @@ const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
     guests: rawGuests.map(mapInviteGuest).sort((a, b) => a.sortOrder - b.sortOrder),
     notes: row.notes ? String(row.notes) : null,
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
+    category: row.category ? String(row.category) : null,
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
   };
 };
 
@@ -827,9 +829,24 @@ export async function submitGuestCheckIn(input: {
 
 // Demo mode has no Notion connection, so the preview is a fixed sample with placeholder names.
 const demoNotionSyncPreview: NotionSyncPreview = {
-  groupCreates: [{ ref: "new:solo:demo-page-a", groupName: "Demo Guest A", notionGroupKey: "solo:demo-page-a" }],
+  groupCreates: [
+    {
+      ref: "new:solo:demo-page-a",
+      groupName: "Demo Guest A",
+      notionGroupKey: "solo:demo-page-a",
+      category: "Family",
+      sortOrder: 0,
+    },
+  ],
   groupUpdates: [
-    { id: "demo-1", groupName: "Demo Guest B", notionGroupKey: "solo:demo-page-b", changes: ["linked to Notion"] },
+    {
+      id: "demo-1",
+      groupName: "Demo Guest B",
+      notionGroupKey: "solo:demo-page-b",
+      category: "Family",
+      sortOrder: 1,
+      changes: ["linked to Notion"],
+    },
   ],
   groupDeletes: [{ id: "demo-2", groupName: "Website Only Guest", guestCount: 2, flagged: true }],
   guestInserts: [
@@ -853,6 +870,7 @@ const demoNotionSyncPreview: NotionSyncPreview = {
   warnings: ["1 Notion row(s) have no Guest Name and were skipped."],
   stats: { notionRows: 6, notInvited: 1, missingName: 1 },
   flaggedCount: 1,
+  uncategorisedCount: 2,
   conflicts: [
     {
       guestId: "demo-guest-2",

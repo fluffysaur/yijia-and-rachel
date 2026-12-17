@@ -21,6 +21,7 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
           return builder;
         },
         insert: (rows) => ((op = "insert"), (payload = rows), builder),
+        upsert: (rows, { onConflict = "id" } = {}) => ((op = "upsert"), (payload = { rows, onConflict }), builder),
         update: (values) => ((op = "update"), (payload = values), builder),
         delete: () => ((op = "delete"), builder),
         order: (column, { ascending = true } = {}) => (orders.push([column, ascending ? 1 : -1]), builder),
@@ -40,6 +41,15 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
               }));
               rows.push(...inserted);
               resolve({ data: returning ? inserted : null, error: null });
+              return;
+            }
+            if (op === "upsert") {
+              for (const row of Array.isArray(payload.rows) ? payload.rows : [payload.rows]) {
+                const existing = rows.find((candidate) => candidate[payload.onConflict] === row[payload.onConflict]);
+                if (existing) Object.assign(existing, row);
+                else rows.push({ ...row });
+              }
+              resolve({ data: null, error: null });
               return;
             }
             if (op === "update") {

@@ -13,8 +13,15 @@ export type NotionSyncConflict = {
 };
 
 export type NotionSyncPreview = {
-    groupCreates: { ref: string; groupName: string; notionGroupKey: string }[];
-    groupUpdates: { id: string; groupName: string; notionGroupKey: string; changes: string[] }[];
+    groupCreates: { ref: string; groupName: string; notionGroupKey: string; category?: string | null; sortOrder?: number }[];
+    groupUpdates: {
+        id: string;
+        groupName: string;
+        notionGroupKey: string;
+        category?: string | null;
+        sortOrder?: number;
+        changes: string[];
+    }[];
     groupDeletes: { id: string; groupName: string; guestCount: number; flagged: boolean }[];
     guestInserts: { groupRef: string; groupName: string; name: string; slotType: string }[];
     guestUpdates: {
@@ -34,9 +41,15 @@ export type NotionSyncPreview = {
     flaggedCount: number;
     conflicts: NotionSyncConflict[];
     pendingWritebacks: number;
+    /** True once the cutover sync has run; false means this sync seeds category and order from Notion. */
+    cutover?: boolean;
+    /** Invites that will have no category after this sync. */
+    uncategorisedCount?: number;
 };
 
 export type NotionSyncApplied = {
+    /** This sync seeded category and order from Notion and completed the cutover. */
+    categorySeeded?: boolean;
     groupsCreated: number;
     groupsUpdated: number;
     groupsDeleted: number;

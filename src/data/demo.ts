@@ -57,6 +57,8 @@ function demoInviteCode(slug: string, word: string): string {
 export const demoInviteGroups: InviteGroup[] = [
   {
     id: "demo-family-tan",
+    category: "Family",
+    sortOrder: 0,
     groupName: "Daniel Tan",
     invitePassword: demoInviteCode("daniel-tan", "maple"),
     notes: "Named +1 and two kids, church only for the kids. Invited, no reply yet",
@@ -78,6 +80,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-lee-and-partner",
+    category: "Friends",
+    sortOrder: 0,
     groupName: "Marcus Lee",
     invitePassword: demoInviteCode("marcus-lee", "river"),
     notes: "Church ceremony and lunch only, includes +1 slot",
@@ -88,6 +92,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-ong-family",
+    category: "Family",
+    sortOrder: 1,
     groupName: "Andrew Ong",
     invitePassword: demoInviteCode("andrew-ong", "cedar"),
     notes: "Submitted partial attendance with mixed meal choices",
@@ -138,6 +144,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-chen-parents",
+    category: "Family",
+    sortOrder: 2,
     groupName: "Robert Chen",
     invitePassword: demoInviteCode("robert-chen", "amber"),
     notes: "Submitted full attendance",
@@ -161,6 +169,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-single-jasmine",
+    category: "Friends",
+    sortOrder: 1,
     groupName: "Jasmine Teo",
     invitePassword: demoInviteCode("jasmine-teo", "pearl"),
     notes: "Single guest with +1 invited to both Church & Dinner, declined by text (marked in Notion)",
@@ -181,6 +191,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-nur-and-aziz",
+    category: "Friends",
+    sortOrder: 2,
     groupName: "Nur Aisyah",
     invitePassword: demoInviteCode("nur-aisyah", "lotus"),
     notes: "Submitted halal meals with named +1",
@@ -207,6 +219,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-priya-family",
+    category: "Family",
+    sortOrder: 3,
     groupName: "Priya Nair",
     invitePassword: demoInviteCode("priya-nair", "clover"),
     notes: "Submitted vegetarian meals",
@@ -241,6 +255,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-goh-colleagues",
+    category: "Friends",
+    sortOrder: 3,
     groupName: "Benjamin Goh",
     invitePassword: demoInviteCode("benjamin-goh", "willow"),
     notes: "Church only, submitted decline",
@@ -251,6 +267,8 @@ export const demoInviteGroups: InviteGroup[] = [
   },
   {
     id: "demo-grandparents-lim",
+    category: "Family",
+    sortOrder: 4,
     groupName: "Ah Gong Lim",
     invitePassword: demoInviteCode("ah-gong-lim", "oak"),
     notes: "Submitted ceremony only, no dinner attendance",

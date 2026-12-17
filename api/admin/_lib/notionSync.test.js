@@ -68,6 +68,7 @@ describe("parseNotionPage", () => {
       notionPage("p1", { name: " Guest A ", dinner: true, churchPlusOnes: 1, dinnerKids: 2.7 }),
     );
     expect(row).toEqual({
+      category: null,
       pageId: "p1",
       name: "Guest A",
       church: true,
@@ -175,7 +176,9 @@ describe("diffNotionSync", () => {
   it("creates groups and guests that are new", () => {
     const planned = plan([notionPage("p1", { name: "Guest A" })]);
     const diff = diffNotionSync(planned, []);
-    expect(diff.groupCreates).toEqual([{ ref: "new:solo:p1", groupName: "Guest A", notionGroupKey: "solo:p1" }]);
+    expect(diff.groupCreates).toEqual([
+      { ref: "new:solo:p1", groupName: "Guest A", notionGroupKey: "solo:p1", category: null, sortOrder: 0 },
+    ]);
     expect(diff.guestInserts).toEqual([
       expect.objectContaining({ groupRef: "new:solo:p1", name: "Guest A", notionPageId: "p1" }),
     ]);

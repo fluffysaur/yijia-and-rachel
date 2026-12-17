@@ -326,6 +326,15 @@ export function NotionSyncModal({
                                 : ""}
                         </p>
 
+                        {preview.uncategorisedCount ? (
+                            <p className="text-base leading-relaxed text-ink/80">
+                                {preview.uncategorisedCount === 1
+                                    ? "1 invite has no category yet."
+                                    : `${preview.uncategorisedCount} invites have no category yet.`}{" "}
+                                You can set it on the website after syncing.
+                            </p>
+                        ) : null}
+
                         {preview.warnings.length ? (
                             <ul className="space-y-1 rounded-xs border border-taupe/20 bg-cream px-4 py-3 text-sm text-ink">
                                 {preview.warnings.map((warning) => (
