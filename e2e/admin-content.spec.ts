@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedAdminSession } from "./support/adminSession";
 
 // Phones open the list first; wide screens already show the Ceremony editor beside it.
 async function openCeremony(page: Page) {
@@ -9,19 +10,8 @@ async function openCeremony(page: Page) {
     await expect(page.getByRole("heading", { name: "Ceremony" })).toBeVisible();
 }
 
-// Seeds the dev API's admin session before the first load, so each test opens the editor with one
-// page load instead of three (sign-in page, redirect, deep link). That is what timed out under load.
 async function signInAsAdmin(page: Page) {
-    await page.addInitScript(() => {
-        // Seed once per tab: the guest steps later clear the session and must stay signed out.
-        if (sessionStorage.getItem("e2e-admin-seeded")) return;
-        sessionStorage.setItem("e2e-admin-seeded", "1");
-        const expiresAt = Date.now() + 60 * 60 * 1000;
-        localStorage.setItem(
-            "wedding-access-session-v2",
-            JSON.stringify({ role: "admin", expiresAt, token: `admin:${expiresAt}:local-dev` }),
-        );
-    });
+    await seedAdminSession(page);
     await page.goto("/admin?tab=content");
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedAdminSession } from "./support/adminSession";
 
 // Demo mode has no RSVP deadline, and sending is blocked without one.
 const settingsKey = "wedding-demo-rsvp-settings";
@@ -18,6 +19,7 @@ async function prepare(page: Page) {
     }, settingsKey);
 }
 
+// Signs in through the password form. Only the deep-link test needs it; the others seed the session.
 async function signInAsAdmin(page: Page) {
     await page.getByPlaceholder("Password").fill("admin");
     await page.getByRole("button", { name: "Enter" }).click();
@@ -35,8 +37,8 @@ test.describe("Invite templates and send flow", () => {
 
     test("sends an invite: copy never marks, only confirming does", async ({ page }) => {
         await prepare(page);
+        await seedAdminSession(page);
         await page.goto("/admin");
-        await signInAsAdmin(page);
 
         const notInvited = page.getByRole("button", { name: "Not invited" });
         const before = await notInvited.count();
@@ -70,8 +72,8 @@ test.describe("Invite templates and send flow", () => {
 
     test("edits a template, saves it, and sees it after a reload", async ({ page }) => {
         await prepare(page);
+        await seedAdminSession(page);
         await page.goto("/admin?tab=settings");
-        await signInAsAdmin(page);
 
         await page.getByRole("button", { name: "Edit", exact: true }).click();
         await page
