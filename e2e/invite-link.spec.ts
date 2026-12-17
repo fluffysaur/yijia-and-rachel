@@ -5,10 +5,11 @@ const gateText = "Enter your invite password to view wedding details and RSVP.";
 /** A sign-in reply for the demo family, sent for a link whose password only the route knows. */
 function signInReply() {
     const expiresAt = Date.now() + 60 * 60 * 1000;
+    const sessionId = `full:${expiresAt}:e2e`;
     return {
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ role: "full", expiresAt, token: `full:${expiresAt}:e2e`, inviteGroupId: "demo-family-tan" }),
+        body: JSON.stringify({ role: "full", expiresAt, token: sessionId, inviteGroupId: "demo-family-tan" }),
     };
 }
 
