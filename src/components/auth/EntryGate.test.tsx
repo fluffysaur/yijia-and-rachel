@@ -95,7 +95,13 @@ describe("EntryGate", () => {
         fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "wrong-pass" } });
         fireEvent.click(screen.getByRole("button", { name: "Enter" }));
 
-        const alert = await screen.findByRole("alert");
+        // Flush the rejected sign-in inside act instead of polling with findByRole,
+        // whose default 1s window is too tight when the whole suite runs in parallel.
+        await waitFor(() => expect(auth.signIn).toHaveBeenCalledTimes(1));
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        const alert = screen.getByRole("alert");
         expect(alert).toHaveTextContent("Invalid invite password.");
         expect(alert.className).toContain("text-rose-text");
     });
