@@ -127,4 +127,10 @@ describe("InviteListEditor", () => {
         fireEvent.click(screen.getByRole("button", { name: /Retry saving Alpha/ }));
         expect(props.onRetryNotion).toHaveBeenCalled();
     });
+
+    it("marks an invite Notion changed on the phone list", () => {
+        setup({ pageRows: [row("Alpha", null, 0, { notionChanged: true, notionSyncPending: true })] });
+        expect(screen.getByText("Notion changed")).toBeInTheDocument();
+        expect(screen.queryByText(/Not saved to Notion/)).not.toBeInTheDocument();
+    });
 });

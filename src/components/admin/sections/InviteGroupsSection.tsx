@@ -22,6 +22,7 @@ import { Link } from "react-router";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
+import { NotionChangedTag } from "./inviteEditorParts";
 import { usePagination } from "../../../lib/usePagination";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { useFullscreenApi } from "../../../lib/useFullscreenApi";
@@ -80,6 +81,14 @@ function InviteStatus({
     onInviteMessage: (row: AdminInviteRow) => void;
     onRetryNotion?: (row: AdminInviteRow) => void;
 }) {
+    if (row.notionChanged) {
+        return (
+            <span className="flex flex-col items-start gap-1">
+                <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />
+                <NotionChangedTag />
+            </span>
+        );
+    }
     if (!row.notionSyncPending) return <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />;
     return (
         <span className="flex flex-col items-start gap-1">
@@ -557,6 +566,8 @@ export function InviteGroupsSection({
     }, [activePage, view]);
 
     const visibleMasterRows = view === "master" ? masterRows : rows;
+    // Invites with a Notion edit waiting in the Notion Sync review.
+    const notionChangedCount = useMemo(() => rows.filter((row) => row.notionChanged).length, [rows]);
     const visibleRowCount =
         view === "master" ? masterRows.length : view === "church" ? churchRows.length : dinnerRows.length;
     const tableColSpan = view === "master" ? 5 : view === "church" ? 7 : 8;
@@ -838,7 +849,12 @@ export function InviteGroupsSection({
                     onKeyDown={handleMoreMenuKeyDown}
                 >
                     {[
-                        { label: "Notion Sync", icon: CloudDownload, onSelect: onSyncNotion, disabled: false },
+                        {
+                            label: notionChangedCount ? `Notion Sync (${notionChangedCount})` : "Notion Sync",
+                            icon: CloudDownload,
+                            onSelect: onSyncNotion,
+                            disabled: false,
+                        },
                         { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
                         {
                             label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
@@ -1060,6 +1076,14 @@ export function InviteGroupsSection({
                         <Button onClick={onSyncNotion}>
                             <CloudDownload size={16} className="shrink-0" />
                             Notion Sync
+                            {notionChangedCount ? (
+                                <span
+                                    className="inline-flex min-w-6 items-center justify-center rounded-xs bg-ivory px-1 text-xs font-semibold tracking-normal text-ink"
+                                    aria-label={`${notionChangedCount} invite${notionChangedCount === 1 ? "" : "s"} changed in Notion`}
+                                >
+                                    {notionChangedCount}
+                                </span>
+                            ) : null}
                         </Button>
                         <Button
                             variant="secondary"

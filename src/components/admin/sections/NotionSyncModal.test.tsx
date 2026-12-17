@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NotionSyncModal } from "./NotionSyncModal";
 import * as repository from "../../../lib/rsvpRepository";
 import type { NotionSyncPreview } from "../../../types/notionSync";
@@ -67,7 +67,7 @@ describe("NotionSyncModal conflicts", () => {
         expect(keepNotion).toHaveAttribute("aria-pressed", "true");
 
         fireEvent.click(screen.getByRole("button", { name: "Apply sync" }));
-        await waitFor(() => expect(apply).toHaveBeenCalledWith(0, { "guest-1": "notion" }));
+        await waitFor(() => expect(apply).toHaveBeenCalledWith(0, { "guest-1": "notion" }, {}));
         expect(await screen.findByText(/1 conflicts resolved/)).toBeInTheDocument();
     });
 });
@@ -125,3 +125,61 @@ describe("NotionSyncModal after the cutover", () => {
         expect(screen.getByRole("button", { name: /Keep website/ })).toHaveAttribute("aria-pressed", "true");
     });
 });
+
+describe("NotionSyncModal slot conflicts and removals (issue #114)", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const reason = "A +1 slot on the website has a name or an RSVP. Remove it on the website first, or keep the website.";
+    const issue114: NotionSyncPreview = {
+        ...preview,
+        cutover: true,
+        conflicts: [
+            {
+                guestId: "guest-2",
+                name: "Demo Blocked",
+                groupName: "Demo Blocked",
+                fields: [{ field: "plusOnes", label: "+1s", notion: "None", website: "Church 1", blocked: reason }],
+                notionEditedAt: "2026-11-20T09:00:00.000Z",
+                websiteEditedAt: "2026-11-21T09:00:00.000Z",
+                preferred: "website",
+                blocked: reason,
+            },
+        ],
+        notionRemovals: [
+            { groupId: "gone-1", groupName: "Demo Gone", pageId: "page-1", guestCount: 2, hasRsvp: false },
+            { groupId: "gone-2", groupName: "Demo Answered", pageId: "page-2", guestCount: 1, hasRsvp: true },
+        ],
+    };
+
+    it("explains a blocked slot removal and disables Keep Notion", async () => {
+        vi.spyOn(repository, "previewNotionSync").mockResolvedValue(issue114);
+        render(<NotionSyncModal open onClose={() => {}} onApplied={() => {}} />);
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Keep Notion/ })).toBeDisabled();
+        expect(screen.getByRole("button", { name: /Keep website/ })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("lists removed invites, removes nothing by default and sends the admin's choices", async () => {
+        vi.spyOn(repository, "previewNotionSync").mockResolvedValue(issue114);
+        const apply = vi.spyOn(repository, "applyNotionSync").mockResolvedValue(applied);
+        render(<NotionSyncModal open onClose={() => {}} onApplied={() => {}} />);
+
+        expect(await screen.findByRole("heading", { name: /Removed in Notion/ })).toBeInTheDocument();
+        const gone = screen.getByRole("group", { name: "What to do with Demo Gone" });
+        expect(gone.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+
+        fireEvent.click(within(gone).getByRole("button", { name: "Restore in Notion" }));
+        fireEvent.click(
+            screen.getByRole("group", { name: "What to do with Demo Answered" }).querySelector("button") as HTMLElement,
+        );
+        // Removing an invite that has an RSVP needs the usual confirmation.
+        const apply$ = screen.getByRole("button", { name: "Apply sync" });
+        expect(apply$).toBeDisabled();
+        fireEvent.click(screen.getByRole("checkbox"));
+        fireEvent.click(apply$);
+        await waitFor(() =>
+            expect(apply).toHaveBeenCalledWith(1, { "guest-2": "website" }, { "gone-1": "restore", "gone-2": "remove" }),
+        );
+    });
+});
+

@@ -60,6 +60,8 @@ export type InviteGroup = {
   sortOrder?: number;
   /** True while the invite's latest changes have not reached Notion (shown as "Not saved to Notion"). */
   notionSyncPending?: boolean;
+  /** True while a Notion edit (or a push held back by one) waits in the Notion Sync review (shown as "Notion changed"). */
+  notionChanged?: boolean;
 };
 
 /** "Alex", "Alex & Sam" (named +1), "Alex & family" (kids) or "Alex, Sam & family" (both). */

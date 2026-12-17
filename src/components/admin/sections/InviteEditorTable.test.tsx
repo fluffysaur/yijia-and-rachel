@@ -35,6 +35,7 @@ const rows: AdminInviteRow[] = [
         guests: [guest("a1", { tableName: "Table 3" }), guest("a2", { isPlusOne: true, slotType: "child", dinnerInvited: false })],
     },
     { id: "r2", groupName: "Bravo", category: "Family", sortOrder: 1, rsvp: null, guests: [guest("b1")] },
+    { id: "r3", groupName: "Charlie", category: "Family", sortOrder: 2, notionChanged: true, notionSyncPending: true, rsvp: null, guests: [guest("c1")] },
 ];
 
 function setup() {
@@ -65,6 +66,13 @@ describe("InviteEditorTable", () => {
         expect(within(alpha).getByText(/Not saved to Notion/)).toBeInTheDocument();
         const bravo = screen.getByRole("button", { name: "Expand Bravo" }).closest("tr") as HTMLElement;
         expect(within(bravo).getByText("Saved")).toBeInTheDocument();
+    });
+
+    it("marks a row Notion changed instead of offering a retry that would be held again", () => {
+        setup();
+        const charlie = screen.getByRole("button", { name: "Expand Charlie" }).closest("tr") as HTMLElement;
+        expect(within(charlie).getByText("Notion changed")).toBeInTheDocument();
+        expect(within(charlie).queryByText(/Retry/)).not.toBeInTheDocument();
     });
 
     it("retries a row that was not saved to Notion", () => {

@@ -161,7 +161,8 @@ export function buildPlannedGroups(rows) {
     warnings.push(`${stats.missingName} Notion row(s) have no Guest Name and were skipped.`);
   }
 
-  return { groups, warnings, stats };
+  // Every live Notion page, skipped rows included: a page missing from this list was deleted or archived in Notion.
+  return { groups, warnings, stats, pageIds: rows.map((row) => row.pageId) };
 }
 
 function describeGuestChanges(current, next) {
@@ -254,6 +255,46 @@ function sharedFieldDifferences(planned, current, plusOneSlot, siteOwned, site) 
   return differences;
 }
 
+const slotKinds = { plus_one: "+1", child: "kid" };
+const slotKind = (guest) => (guest.slotType === "child" ? "child" : "plus_one");
+const isSlotGuest = (guest) => Boolean(guest.isPlusOne) || guest.slotType !== "guest";
+
+/** Whether a website slot can be dropped: nothing named and no RSVP on it. */
+const isRemovableSlot = (slot) => !slot.customName?.trim() && !slot.churchAttending && !slot.dinnerAttending;
+
+function slotEventCounts(slots, kind) {
+  const ofKind = slots.filter((slot) => slotKind(slot) === kind);
+  return { church: ofKind.filter((slot) => slot.churchInvited).length, dinner: ofKind.filter((slot) => slot.dinnerInvited).length };
+}
+
+function describeSlotCounts({ church, dinner }) {
+  const parts = [church ? `Church ${church}` : "", dinner ? `Dinner ${dinner}` : ""].filter(Boolean);
+  return parts.length ? parts.join(", ") : "None";
+}
+
+/**
+ * What taking Notion's slots of one kind would do to the website's: which website slots stay (paired
+ * with Notion's by position), which are added and which are removed. Removed slots are the last ones
+ * that hold no name and no RSVP; `blocked` is set when a slot that must go has either.
+ */
+function planSlotKind(siteSlots, plannedSlots, kind) {
+  const site = siteSlots.filter((slot) => slotKind(slot) === kind).sort((a, b) => a.sortOrder - b.sortOrder);
+  const wanted = plannedSlots.filter((slot) => slotKind(slot) === kind);
+  const surplus = Math.max(0, site.length - wanted.length);
+  const removed = [...site].reverse().filter(isRemovableSlot).slice(0, surplus);
+  const kept = site.filter((slot) => !removed.includes(slot));
+  const blocked =
+    removed.length < surplus
+      ? `Notion has fewer ${slotKinds[kind]} slots, but a ${slotKinds[kind]} slot on the website has a name or an RSVP. Remove it on the website first, or keep the website.`
+      : null;
+  return {
+    blocked,
+    removed,
+    pairs: kept.map((slot, index) => [slot, wanted[index]]).filter(([, next]) => next),
+    added: wanted.slice(kept.length),
+  };
+}
+
 const invitedLabel = (invited) => (invited ? "Invited" : "Not invited");
 
 /**
@@ -284,13 +325,23 @@ function siteOwnedDifferences(planned, current, { group, plannedGroup }) {
       website: websiteCategory ?? "None",
     });
   }
-  // Notion's order is only a value when the row has a Sort number; positions are not compared.
-  if (plannedGroup.notionSort != null && plannedGroup.notionSort !== Number(group.sortOrder ?? 0)) {
+  // Order (Sort) is never reported: the website's order always wins and is pushed back to Notion.
+  const siteSlots = group.guests.filter(isSlotGuest);
+  const plannedSlots = plannedGroup.guests.filter((guest) => guest.isPlusOne);
+  for (const [kind, field, label] of [
+    ["plus_one", "plusOnes", "+1s"],
+    ["child", "kids", "Kids"],
+  ]) {
+    const notion = slotEventCounts(plannedSlots, kind);
+    const website = slotEventCounts(siteSlots, kind);
+    if (notion.church === website.church && notion.dinner === website.dinner) continue;
+    const { blocked } = planSlotKind(siteSlots, plannedSlots, kind);
     differences.push({
-      field: "sortOrder",
-      label: "Order",
-      notion: String(plannedGroup.notionSort),
-      website: String(group.sortOrder ?? 0),
+      field,
+      label,
+      notion: describeSlotCounts(notion),
+      website: describeSlotCounts(website),
+      ...(blocked ? { blocked } : {}),
     });
   }
   return differences;
@@ -304,7 +355,7 @@ function siteOwnedDifferences(planned, current, { group, plannedGroup }) {
  */
 function findConflict(planned, current, plusOneSlot, siteOwned, site) {
   // After the cutover (`site` given) the website is primary: a Notion edit that changes any field
-  // the website owns is a conflict whether or not a write-back is pending, with the website pre-selected.
+  // the website owns is a conflict whether or not a write-back is pending.
   if (!isLater(planned.notionEditedAt, current?.notionLastEditedAt)) return null;
   if (!site && !current.notionSyncPending) return null;
   const fields = sharedFieldDifferences(planned, current, plusOneSlot, siteOwned, site);
@@ -313,8 +364,14 @@ function findConflict(planned, current, plusOneSlot, siteOwned, site) {
     fields,
     notionEditedAt: planned.notionEditedAt,
     websiteEditedAt: current.updatedAt ?? null,
-    // The newer edit wins by default; the website side falls back to Notion when it has no time.
-    preferred: site || isLater(current.updatedAt, planned.notionEditedAt) ? "website" : "notion",
+    // Set when taking Notion's side would remove a slot that has a name or an RSVP: only the website can be kept.
+    blocked: fields.find((entry) => entry.blocked)?.blocked ?? null,
+    // Notion wins when only Notion changed (nothing pending on the website); when both sides changed the
+    // newer edit does, and the website side falls back to Notion when it has no time.
+    preferred:
+      !fields.some((entry) => entry.blocked) && !(current.notionSyncPending && isLater(current.updatedAt, planned.notionEditedAt))
+        ? "notion"
+        : "website",
   };
 }
 
@@ -366,10 +423,17 @@ function fieldsDiffer(current, fields) {
  * `cutover` is true once the cutover sync has run. Before it (seed mode) group creates and updates
  * carry Notion's category and order. After it the website keeps every site-owned field: matched
  * groups and guests are never renamed, moved, re-slotted, re-invited or re-RSVPed from Notion, new
- * slots and Notion replies are not pulled, and no group is deleted: Notion deletions are ignored.
+ * slots and Notion replies are not pulled. An admin who takes Notion's side of a +1 / kids conflict
+ * adds or removes slots (never one with a name or an RSVP). An invite whose Notion page is gone is listed
+ * in `notionRemovals`; only an explicit `removalChoices` ({ groupId: "remove" | "restore" }) deletes the
+ * invite or queues the page for restoring (`restores`). Order (Sort) is never a conflict: a website
+ * order that differs from Notion's lists the host in `sortWritebacks` so it is pushed back.
  */
-export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, cutover = false } = {}) {
+export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, removalChoices = {}, cutover = false } = {}) {
   const { groups: planned, warnings, stats } = plannedResult;
+  const livePageIds = new Set(
+    plannedResult.pageIds ?? planned.map((group) => group.guests.find((guest) => !guest.isPlusOne)?.key),
+  );
   const diff = {
     groupCreates: [],
     groupUpdates: [],
@@ -389,6 +453,14 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     conflicts: [],
     // Host guests with no other update whose Notion edit time should be saved as seen.
     notionSeen: [],
+    // Invites whose Notion page was deleted or archived since the cutover, for the admin to settle.
+    notionRemovals: [],
+    // Removed pages the admin chose to bring back in Notion: { groupId, pageId, hostGuestId }.
+    restores: [],
+    // Host guest ids whose Notion Sort differs from the website's order: marked pending so the push fixes it.
+    sortWritebacks: [],
+    // Invites with a conflict or a removal waiting for the admin (the "Notion changed" marker).
+    notionChangedGroupIds: [],
     // planned group key → existing group id, or `new:<key>` for groups to create
     groupRefs: {},
     // false in seed mode (before the cutover): category and order come from Notion in this sync.
@@ -426,8 +498,13 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       );
       if (!conflict) continue;
       const requested = conflictChoices[current.id];
-      const choice = requested === "notion" || requested === "website" ? requested : conflict.preferred;
+      const asked = requested === "notion" || requested === "website" ? requested : conflict.preferred;
+      const choice = conflict.blocked ? "website" : asked;
       conflictByPage.set(plannedGuest.key, { ...conflict, choice });
+      const conflictGroup = groupOfGuest.get(current.id);
+      if (conflictGroup && !diff.notionChangedGroupIds.includes(conflictGroup.id)) {
+        diff.notionChangedGroupIds.push(conflictGroup.id);
+      }
       diff.conflicts.push({
         guestId: current.id,
         name: plannedGuest.name,
@@ -498,22 +575,19 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       if (match.groupName !== groupName) {
         changes.push(`name "${match.groupName}" → "${groupName}"`);
       }
-      // After the cutover only a category or order the admin took from Notion in the review is written.
+      // After the cutover only a category the admin took from Notion in the review is written.
       const hostKey = plannedGroup.guests.find((guest) => !guest.isPlusOne)?.key;
       const takeCategory = cutover && hostKey && notionWinsField(hostKey, "category");
-      const takeOrder = cutover && hostKey && notionWinsField(hostKey, "sortOrder");
       const seed = cutover
         ? {
             ...(takeCategory ? { category: plannedGroup.category } : {}),
-            ...(takeOrder ? { sortOrder: plannedGroup.notionSort } : {}),
           }
         : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder };
       if ((!cutover || takeCategory) && (match.category ?? null) !== plannedGroup.category) {
         changes.push(`category "${match.category ?? "none"}" → "${plannedGroup.category ?? "none"}"`);
       }
-      const nextOrder = cutover ? plannedGroup.notionSort : plannedGroup.sortOrder;
-      if ((!cutover || takeOrder) && (match.sortOrder ?? 0) !== nextOrder) {
-        changes.push(`order ${match.sortOrder ?? 0} → ${nextOrder}`);
+      if (!cutover && (match.sortOrder ?? 0) !== plannedGroup.sortOrder) {
+        changes.push(`order ${match.sortOrder ?? 0} → ${plannedGroup.sortOrder}`);
       }
       if (changes.length || match.notionGroupKey !== plannedGroup.key) {
         diff.groupUpdates.push({
@@ -545,7 +619,14 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
         .filter((guest) => !claimedGuests.has(guest.id) && predicate(guest))
         .sort((a, b) => a.sortOrder - b.sortOrder)[0];
 
+    // +1 / kid slots whose count the admin took from Notion are rebuilt after this loop instead.
+    const hostPageKey = plannedGroup.guests.find((guest) => !guest.isPlusOne)?.key;
+    const slotKindsFromNotion = siteKeeps && hostPageKey
+      ? [["plus_one", "plusOnes"], ["child", "kids"]].filter(([, field]) => notionWinsField(hostPageKey, field)).map(([kind]) => kind)
+      : [];
+
     for (const plannedGuest of plannedGroup.guests) {
+      if (plannedGuest.isPlusOne && slotKindsFromNotion.includes(slotKind(plannedGuest))) continue;
       let fields = guestFields(plannedGuest);
       let current = guestByNotionKey.get(plannedGuest.key);
       if (current && claimedGuests.has(current.id)) current = undefined;
@@ -622,6 +703,70 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       }
     }
 
+    if (slotKindsFromNotion.length) {
+      const siteSlots = match.guests.filter(isSlotGuest);
+      const usedKeys = new Set(match.guests.map((guest) => guest.notionPageId).filter(Boolean));
+      let nextSort = Math.max(-1, ...match.guests.map((guest) => guest.sortOrder)) + 1;
+      const plannedSlots = plannedGroup.guests.filter((guest) => guest.isPlusOne);
+      for (const kind of slotKindsFromNotion) {
+        const plan = planSlotKind(siteSlots, plannedSlots, kind);
+        if (plan.blocked) continue;
+        plan.pairs.forEach(([slot, wanted], index) => {
+          claimedGuests.add(slot.id);
+          const takesName = kind === "plus_one" && index === 0 && notionWinsField(hostPageKey, "plusOneName");
+          if (
+            slot.churchInvited === wanted.churchInvited &&
+            slot.dinnerInvited === wanted.dinnerInvited &&
+            !(takesName && wanted.customName)
+          ) {
+            return;
+          }
+          const fields = {
+            ...keepSiteFields("guest", guestFields(wanted), slot, ["churchInvited", "dinnerInvited", ...(takesName ? ["customName"] : [])]),
+            notionPageId: slot.notionPageId,
+          };
+          diff.guestUpdates.push({
+            id: slot.id,
+            groupRef,
+            groupName: plannedGroup.groupName,
+            movedFrom: null,
+            fields,
+            changes: [`${slotKinds[kind]} invites set from Notion`],
+            flagged: false,
+          });
+        });
+        for (const wanted of plan.added) {
+          let number = 1;
+          while (usedKeys.has(`${hostPageKey}:${kind}:${number}`)) number += 1;
+          const key = `${hostPageKey}:${kind}:${number}`;
+          usedKeys.add(key);
+          diff.guestInserts.push({
+            groupRef,
+            groupName: plannedGroup.groupName,
+            ...guestFields(wanted),
+            notionPageId: key,
+            sortOrder: nextSort,
+          });
+          nextSort += 1;
+        }
+        for (const slot of plan.removed) {
+          claimedGuests.add(slot.id);
+          diff.guestDeletes.push({
+            id: slot.id,
+            groupId: match.id,
+            name: slot.customName || slot.name,
+            groupName: match.groupName,
+            flagged: false,
+          });
+        }
+      }
+    }
+    // Order (Sort) is never a conflict: a different Notion value is overwritten by the website's order.
+    if (siteKeeps && plannedGroup.notionSort != null && plannedGroup.notionSort !== Number(match.sortOrder ?? 0)) {
+      const hostGuest = match.guests.find((guest) => guest.notionPageId === hostPageKey);
+      if (hostGuest) diff.sortWritebacks.push(hostGuest.id);
+    }
+
     const mainGuests = plannedGroup.guests.filter((guest) => !guest.isPlusOne);
     const allReplied =
       !siteOwned && !siteKeeps && mainGuests.length > 0 && mainGuests.every((guest) => notionReply(guest.rsvpStatus));
@@ -640,7 +785,30 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
       // After the cutover the website owns the guest list: a group with no Notion row is either
       // website-created or a Notion deletion, and neither removes anything here (#91 archives
       // Notion pages when the site deletes; #93 may surface missing Notion rows in the review).
-      if (cutover) continue;
+      if (cutover) {
+        // No planned row claimed it. If its Notion page is gone it is a Notion deletion for the admin to
+        // settle; otherwise it is a website-only invite (not pushed yet) or a row Notion skips.
+        const host = group.guests.find((guest) => guest.notionPageId && !String(guest.notionPageId).includes(":"));
+        const pageId = host?.notionPageId ?? group.notionGroupKey?.replace(/^solo:/, "");
+        if (!pageId || livePageIds.has(pageId)) continue;
+        const chosen = removalChoices[group.id];
+        const choice = chosen === "remove" || chosen === "restore" ? chosen : null;
+        diff.notionRemovals.push({
+          groupId: group.id,
+          groupName: group.groupName,
+          pageId,
+          guestCount: group.guests.length,
+          hasRsvp: group.hasRsvp,
+          choice,
+        });
+        if (!choice) diff.notionChangedGroupIds.push(group.id);
+        if (choice === "restore") diff.restores.push({ groupId: group.id, pageId, hostGuestId: host?.id ?? null });
+        if (choice === "remove") {
+          diff.groupDeletes.push({ id: group.id, groupName: group.groupName, guestCount: group.guests.length, flagged: group.hasRsvp });
+          if (group.hasRsvp) diff.flaggedCount += 1;
+        }
+        continue;
+      }
       const remaining = group.guests.filter((guest) => !claimedGuests.has(guest.id));
       diff.groupDeletes.push({
         id: group.id,

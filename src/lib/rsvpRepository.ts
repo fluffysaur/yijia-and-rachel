@@ -25,7 +25,7 @@ import {
   formatInviteNameSlug,
   normalizeInvitePassword,
 } from "./invitePassword";
-import type { NotionConflictSide, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
+import type { NotionConflictSide, NotionRemovalChoice, NotionSyncApplied, NotionSyncPreview } from "../types/notionSync";
 
 const demoActiveEventStorageKey = "wedding-demo-active-check-in-event";
 export const demoInviteGroupsStorageKey = "wedding-demo-invite-groups-v3";
@@ -985,8 +985,41 @@ const demoNotionSyncPreview: NotionSyncPreview = {
       ],
       notionEditedAt: "2026-11-20T09:00:00.000Z",
       websiteEditedAt: "2026-11-21T14:30:00.000Z",
-      preferred: "website",
+      preferred: "notion",
     },
+    {
+      guestId: "demo-guest-3",
+      name: "Demo Guest E",
+      groupName: "Demo Guest E",
+      fields: [{ field: "plusOnes", label: "+1s", notion: "None", website: "Church 1, Dinner 1" }],
+      notionEditedAt: "2026-11-20T10:00:00.000Z",
+      websiteEditedAt: "2026-11-19T10:00:00.000Z",
+      preferred: "notion",
+    },
+    {
+      guestId: "demo-guest-4",
+      name: "Demo Guest F",
+      groupName: "Demo Guest F",
+      fields: [
+        {
+          field: "kids",
+          label: "Kids",
+          notion: "None",
+          website: "Church 1",
+          blocked:
+            "Notion has fewer kid slots, but a kid slot on the website has a name or an RSVP. Remove it on the website first, or keep the website.",
+        },
+      ],
+      notionEditedAt: "2026-11-20T11:00:00.000Z",
+      websiteEditedAt: "2026-11-19T11:00:00.000Z",
+      preferred: "website",
+      blocked:
+        "Notion has fewer kid slots, but a kid slot on the website has a name or an RSVP. Remove it on the website first, or keep the website.",
+    },
+  ],
+  notionRemovals: [
+    { groupId: "demo-removed-1", groupName: "Demo Guest G", pageId: "demo-page-g", guestCount: 2, hasRsvp: false },
+    { groupId: "demo-removed-2", groupName: "Demo Guest H", pageId: "demo-page-h", guestCount: 1, hasRsvp: true },
   ],
   pendingWritebacks: 0,
 };
@@ -1003,6 +1036,7 @@ export async function previewNotionSync(): Promise<NotionSyncPreview> {
 export async function applyNotionSync(
   confirmFlaggedCount: number,
   conflictChoices: Record<string, NotionConflictSide> = {},
+  removalChoices: Record<string, NotionRemovalChoice> = {},
 ): Promise<NotionSyncApplied> {
   if (!getSupabaseBrowserClient()) {
     throw new Error("Notion sync needs the live site. Demo mode only shows a sample preview.");
@@ -1010,7 +1044,7 @@ export async function applyNotionSync(
 
   const payload = await adminApiJson<{ applied: NotionSyncApplied }>("/api/admin/notion-sync", {
     method: "POST",
-    body: JSON.stringify({ confirmFlaggedCount, conflictChoices }),
+    body: JSON.stringify({ confirmFlaggedCount, conflictChoices, removalChoices }),
   });
   return payload.applied;
 }

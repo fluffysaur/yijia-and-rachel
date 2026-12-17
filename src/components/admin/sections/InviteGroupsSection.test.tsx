@@ -112,6 +112,29 @@ describe("InviteGroupsSection", () => {
     expect(onRetryNotion).toHaveBeenCalledWith(expect.objectContaining({ id: "invite-1" }));
   });
 
+  it("marks invites Notion changed and shows their count on the Sync button", () => {
+    const rows = [{ ...mockRows[0], notionChanged: true, notionSyncPending: true }, ...mockRows.slice(1)];
+    render(
+      <InviteGroupsSection
+        rows={rows}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+        onRetryNotion={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText("Notion changed").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Not saved to Notion/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("1 invite changed in Notion")).toHaveTextContent("1");
+  });
+
   it("renders check-in checkboxes, +1 badge, live check-in chip, and no visible Actions header in Church view", () => {
     const handleToggleCheckIn = vi.fn();
 

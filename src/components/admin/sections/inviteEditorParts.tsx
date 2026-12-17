@@ -145,6 +145,19 @@ export function NotInvitedTag({ onClick }: { onClick: () => void }) {
     );
 }
 
+/** Marks an invite Notion edited (or a push held back by that edit) until the Notion Sync review settles it. */
+export function NotionChangedTag() {
+    return (
+        <span
+            className="inline-flex items-center gap-2 text-sm text-rose-text"
+            title="Edited in Notion. Review it in Notion Sync."
+        >
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-rose" />
+            Notion changed
+        </span>
+    );
+}
+
 /** Small × that removes a +1 or child slot; 44px target. */
 export function RemoveSlotButton({ slotType, onClick }: { slotType?: string; onClick: () => void }) {
     const label = slotType === "child" ? "Remove child" : "Remove +1";

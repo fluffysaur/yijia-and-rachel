@@ -6,7 +6,7 @@ import { groupByCategory, inviteSummary, isMixedInvite, orderInvites, positionFo
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag } from "./inviteEditorParts";
+import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag } from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -196,7 +196,11 @@ export function InviteListEditor({
                                                     <NotInvitedTag onClick={() => onInviteMessage(row)} />
                                                 </div>
                                             ) : null}
-                                            {row.notionSyncPending ? (
+                                            {row.notionChanged ? (
+                                                <p className="pb-1">
+                                                    <NotionChangedTag />
+                                                </p>
+                                            ) : row.notionSyncPending ? (
                                                 <p className="flex items-center gap-2 pb-1 text-sm text-rose-text">
                                                     Not saved to Notion
                                                     {onRetryNotion ? (

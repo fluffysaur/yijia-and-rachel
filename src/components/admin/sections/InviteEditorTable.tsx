@@ -12,6 +12,7 @@ import {
     InlineAddInvite,
     InvitedCheckbox,
     NotInvitedTag,
+    NotionChangedTag,
     RemoveSlotButton,
     RemoveSlotConfirm,
     SlotTag,
@@ -119,7 +120,9 @@ export function InviteEditorTable({
         ) : null;
 
     const notionStatus = (row: AdminInviteRow) =>
-        row.notionSyncPending ? (
+        row.notionChanged ? (
+            <NotionChangedTag />
+        ) : row.notionSyncPending ? (
             <span className="inline-flex items-center gap-2 text-rose-text">
                 Not saved to Notion
                 {onRetryNotion ? (
