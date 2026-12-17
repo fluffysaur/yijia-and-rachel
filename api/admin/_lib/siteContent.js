@@ -162,6 +162,62 @@ export function prepareEventForSave(key, value) {
 
 export const isEventKey = (key) => key === "ceremony" || key === "dinner";
 
+/**
+ * Checks and tidies a text section (hero, story, FAQ, Q&A, contact) before it is saved: text is trimmed,
+ * empty story paragraphs are dropped and required fields must not be blank.
+ */
+export function prepareTextSectionForSave(key, value) {
+  const checked = validateSectionValue(key, value);
+  if (!checked.ok) return checked;
+
+  switch (key) {
+    case "hero":
+      if (!value.headline.trim()) return { ok: false, error: "The headline cannot be empty." };
+      return { ok: true, value: { headline: value.headline.trim(), body: value.body.trim() } };
+    case "story":
+      if (!value.title.trim()) return { ok: false, error: "The title cannot be empty." };
+      return {
+        ok: true,
+        value: { title: value.title.trim(), paragraphs: value.paragraphs.map((text) => text.trim()).filter(Boolean) },
+      };
+    case "contact":
+      if (!value.title.trim()) return { ok: false, error: "The title cannot be empty." };
+      return { ok: true, value: { title: value.title.trim(), body: value.body.trim() } };
+    default: {
+      const items = value.items.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() }));
+      if (items.some((item) => !item.question || !item.answer)) {
+        return { ok: false, error: "Every item needs a question and an answer." };
+      }
+      return { ok: true, value: { items } };
+    }
+  }
+}
+
+// ---- History ----
+
+export const HISTORY_LIMIT = 100;
+
+/**
+ * The saved versions of one section, newest first, plus the original text (what the section said before its
+ * first recorded save, so the seed text stays reachable). Throws when the read fails.
+ */
+export async function readSiteContentHistory(supabase, key) {
+  if (!SECTION_KEYS.includes(key)) return { status: 400, body: { error: `Unknown section "${key}".` } };
+  const { data, error } = await supabase
+    .from("site_content_history")
+    .select("id, before, after, saved_by, saved_at")
+    .eq("key", key)
+    .order("saved_at", { ascending: false })
+    .limit(HISTORY_LIMIT);
+  if (error) throw error;
+
+  const rows = data ?? [];
+  const versions = rows.map((row) => ({ id: row.id, value: row.after, savedBy: row.saved_by ?? null, savedAt: row.saved_at }));
+  // With a truncated list the oldest row is not the first save, so the original is unknown.
+  const oldest = rows.length < HISTORY_LIMIT ? rows[rows.length - 1] : null;
+  return { status: 200, body: { versions, original: oldest?.before ?? null } };
+}
+
 // ---- Saving ----
 
 const sameInstant = (a, b) => new Date(a).getTime() === new Date(b).getTime();
@@ -187,7 +243,7 @@ const currentOf = (row) => ({ value: row.value, updatedAt: row.updated_at, updat
  * so a history failure is logged and reported in the body but never undoes the save.
  */
 export async function saveSiteContent(supabase, { key, value, expectedUpdatedAt, savedBy }) {
-  const prepared = isEventKey(key) ? prepareEventForSave(key, value) : validateSectionValue(key, value);
+  const prepared = isEventKey(key) ? prepareEventForSave(key, value) : prepareTextSectionForSave(key, value);
   if (!prepared.ok) return { status: 400, body: { error: prepared.error } };
   if (typeof expectedUpdatedAt !== "string" || Number.isNaN(new Date(expectedUpdatedAt).getTime())) {
     return { status: 400, body: { error: "Missing the section's last-saved time. Reload and try again." } };

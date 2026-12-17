@@ -75,4 +75,81 @@ test.describe("Admin Content tab", () => {
         await prompt.getByRole("button", { name: "Keep editing" }).click();
         await expect(page.getByLabel("Attire")).toHaveValue("Changed attire");
     });
+
+    test("edits the story with blank-line paragraphs and the guest site shows them", async ({ page }) => {
+        await signInAsAdmin(page);
+        await page.getByRole("button", { name: /Our story/ }).click();
+
+        await page.getByRole("textbox", { name: "Story" }).fill("First demo paragraph.\n\n\n\nSecond demo paragraph.");
+        await page.getByRole("button", { name: "Review changes" }).click();
+        const dialog = page.getByRole("dialog", { name: "Review Our story changes" });
+        await expect(dialog.getByText("Second demo paragraph.")).toBeVisible();
+        await dialog.getByLabel("Your name").fill("Demo Admin");
+        await dialog.getByRole("button", { name: "Save and publish" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Our story saved" })).toBeVisible();
+
+        await page.evaluate(() => localStorage.removeItem("wedding-access-session-v2"));
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
+        await page.getByRole("button", { name: "Enter" }).click();
+        await expect(page.getByText("First demo paragraph.")).toBeAttached();
+        await expect(page.getByText("Second demo paragraph.")).toBeAttached();
+    });
+
+    test("edits FAQ items in place and hides the section from guests once it is emptied", async ({ page }) => {
+        await signInAsAdmin(page);
+        await page.getByRole("button", { name: /FAQ/ }).click();
+
+        const toggles = page.locator('button[aria-controls^="item-body-"][aria-expanded="false"]');
+        await toggles.first().click();
+        await page.getByLabel("Question", { exact: true }).fill("Where do we park?");
+        await page.getByRole("button", { name: /^Move .* down$/ }).first().click();
+        await expect(page.getByText(/^2 changes?$/)).toBeVisible();
+        await page.getByRole("button", { name: "Discard" }).click();
+        await expect(page.getByText("No changes yet")).toBeVisible();
+
+        // Delete every item.
+        while ((await page.locator('button[aria-controls^="item-body-"]').count()) > 0) {
+            if ((await toggles.count()) > 0) await toggles.first().click();
+            await page.getByRole("button", { name: /^Delete / }).first().click();
+        }
+        await expect(page.getByText(/Guests won.t see this section/)).toBeVisible();
+        await page.getByRole("button", { name: "Review changes" }).click();
+        const dialog = page.getByRole("dialog", { name: "Review FAQ changes" });
+        await dialog.getByLabel("Your name").fill("Demo Admin");
+        await dialog.getByRole("button", { name: "Save and publish" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "FAQ saved" })).toBeVisible();
+
+        await page.evaluate(() => localStorage.removeItem("wedding-access-session-v2"));
+        await page.goto("/");
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
+        await page.getByRole("button", { name: "Enter" }).click();
+        await expect(page.locator("#qa")).toBeAttached();
+        await expect(page.locator("#faq")).toHaveCount(0);
+    });
+
+    test("loads an older version of the hero into the editor as unsaved edits, then reviews and saves it", async ({ page }) => {
+        await signInAsAdmin(page);
+        await page.getByRole("button", { name: /Hero/ }).click();
+
+        const original = await page.getByLabel("Headline").inputValue();
+        await page.getByLabel("Headline").fill("A Different Headline");
+        await page.getByRole("button", { name: "Review changes" }).click();
+        let dialog = page.getByRole("dialog", { name: "Review Hero changes" });
+        await dialog.getByLabel("Your name").fill("Demo Admin");
+        await dialog.getByRole("button", { name: "Save and publish" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Hero saved" })).toBeVisible();
+
+        await page.getByRole("button", { name: /Versions/ }).click();
+        const panel = page.getByRole("dialog", { name: "Hero versions" });
+        await expect(panel.getByText("Original text")).toBeVisible();
+        await panel.getByRole("button", { name: "Load Original text" }).click();
+
+        await expect(page.getByLabel("Headline")).toHaveValue(original);
+        await expect(page.getByText("1 change", { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "Review changes" }).click();
+        dialog = page.getByRole("dialog", { name: "Review Hero changes" });
+        await dialog.getByRole("button", { name: "Save and publish" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Hero saved" })).toBeVisible();
+    });
 });

@@ -48,14 +48,14 @@ export function ReviewChangesDialog({
                 Guests see this as soon as you save. {changes.length} {changes.length === 1 ? "change" : "changes"} to {sectionLabel}.
             </p>
             <ul className="mt-4 divide-y divide-taupe/15 border-y border-taupe/15">
-                {changes.map((change) => (
-                    <li key={change.field} className="py-4">
+                {changes.map((change, index) => (
+                    <li key={`${index}-${change.field}`} className="py-4">
                         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">{change.field}</p>
-                        <p className="mt-2 break-words text-base leading-relaxed text-ink/80">
+                        <p className="mt-2 whitespace-pre-line break-words text-base leading-relaxed text-ink/80">
                             <span className="sr-only">Before: </span>
                             <s>{change.before}</s>
                         </p>
-                        <p className="mt-1 break-words text-base font-medium leading-relaxed text-ink">
+                        <p className="mt-1 whitespace-pre-line break-words text-base font-medium leading-relaxed text-ink">
                             <span className="sr-only">After: </span>
                             {change.after}
                         </p>

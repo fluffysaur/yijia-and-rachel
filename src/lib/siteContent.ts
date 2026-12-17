@@ -123,15 +123,44 @@ export function readDemoSections(storage: Storage = localStorage): Partial<Recor
     }
 }
 
+/** Lays one saved section value over the content. Malformed values leave that section as it was. */
+export function applySection(content: SiteContent, key: SiteSectionKey, value: unknown): SiteContent {
+    try {
+        switch (key) {
+            case "hero": {
+                const record = isRecord(value) ? value : {};
+                return { ...content, hero: { headline: text(record, "headline"), body: text(record, "body") } };
+            }
+            case "story": {
+                const record = isRecord(value) ? value : {};
+                return { ...content, story: { title: text(record, "title"), paragraphs: texts(record.paragraphs) } };
+            }
+            case "contact": {
+                const record = isRecord(value) ? value : {};
+                return { ...content, contact: { title: text(record, "title"), body: text(record, "body") } };
+            }
+            case "faq":
+                return { ...content, faq: questions(value) };
+            case "qa":
+                return { ...content, qa: questions(value) };
+            case "ceremony":
+                return isRecord(value) ? { ...content, ceremony: { ...content.ceremony, ...value, id: "ceremony" } as EventDetails } : content;
+            case "dinner":
+                return isRecord(value) && content.dinner ? { ...content, dinner: { ...content.dinner, ...value, id: "dinner" } as EventDetails } : content;
+        }
+    } catch {
+        return content;
+    }
+}
+
 /** Demo mode's copy: the bundled text with any admin edits laid over it, and the demo dinner only for dinner-level roles. */
 export function buildDemoContent(role: AccessRole | null): SiteContent {
     const stored = readDemoSections();
-    const base = { ...demoContent, dinner: canSeeDinner(role) ? demoDinnerEvent : null };
-    const overlay = (key: "ceremony" | "dinner", id: EventDetails["id"]): EventDetails | null => {
-        const edited = stored[key]?.value;
-        return isRecord(edited) && base[key] ? { ...base[key], ...edited, id } : base[key];
-    };
-    return { ...base, ceremony: overlay("ceremony", "ceremony") ?? base.ceremony, dinner: overlay("dinner", "dinner") };
+    let content: SiteContent = { ...demoContent, dinner: canSeeDinner(role) ? demoDinnerEvent : null };
+    for (const key of Object.keys(stored) as SiteSectionKey[]) {
+        content = applySection(content, key, stored[key]?.value);
+    }
+    return content;
 }
 
 export function isDemoContentFailureForced(storage: Storage = localStorage) {
