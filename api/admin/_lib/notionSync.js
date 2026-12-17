@@ -456,7 +456,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     if (!plannedGuest.isPlusOne && notionWinsField(key, "name")) keys.push("name");
     if (!plannedGuest.isPlusOne && notionWinsField(key, "churchInvited")) keys.push("churchInvited");
     if (!plannedGuest.isPlusOne && notionWinsField(key, "dinnerInvited")) keys.push("dinnerInvited");
-    if (hostConflict?.choice === "notion") keys.push("notionSyncPending");
+    if (hostConflict) keys.push("notionSyncPending");
     return keys;
   };
 
@@ -567,6 +567,9 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
           : Boolean(match?.invitedAt) && needsInvitedStatus(plannedGuest.rsvpStatus);
         if (notionWinsField(plannedGuest.key, "dietary")) fields.dietaryPreference = plannedGuest.notionDietary;
       }
+      // Keeping the website's side leaves the guest pending, so the push after the sync writes the
+      // website's values back over Notion's edit.
+      if (hostConflict?.choice === "website") fields.notionSyncPending = true;
       // Keeping the website's +1 name: don't pull Notion's; the write-back after the sync pushes it.
       if (plannedGuest.key.endsWith(":plus_one:1") && conflictChoice(plannedGuest.key) === "website") {
         fields.customName = null;

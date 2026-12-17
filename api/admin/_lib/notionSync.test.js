@@ -889,17 +889,24 @@ describe("site-owned fields after the cutover (issue #93)", () => {
       preferred: "website",
       fields: [{ field: "table", notion: "Table 1", website: "Table 9" }],
     });
-    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({ id: "x1", fields: expect.objectContaining({ tableName: "Table 9", notionSyncPending: true }) }),
+    ]);
     expect(diff.groupUpdates).toEqual([]);
   });
 
-  it("leaves the site untouched when the website side is kept, and marks the Notion edit seen", () => {
+  it("keeps the website values when the website side is kept, and leaves the guest pending for the push", () => {
     const diff = run(notionRow({ name: "Guest A Edited", category: "Friends" }), undefined, {
       conflictChoices: { x1: "website" },
     });
-    expect(diff.guestUpdates).toEqual([]);
+    expect(diff.guestUpdates).toEqual([
+      expect.objectContaining({
+        id: "x1",
+        fields: expect.objectContaining({ name: "Guest A", notionSyncPending: true, notionLastEditedAt: notionAt }),
+      }),
+    ]);
     expect(diff.groupUpdates).toEqual([]);
-    expect(diff.notionSeen).toEqual([{ id: "x1", notionLastEditedAt: notionAt }]);
+    expect(diff.notionSeen).toEqual([]);
   });
 
   it("takes only the chosen Notion values when the admin keeps Notion", () => {
