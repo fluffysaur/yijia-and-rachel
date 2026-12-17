@@ -1,10 +1,25 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { act, render as rtlRender, screen, fireEvent, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { InviteGroupsSection } from "./InviteGroupsSection";
 import type { AdminInviteRow } from "../types";
+
+// The pagination tests below shrink the page size so they render a handful of
+// rows instead of 50 per page; under full-suite load the 50-row renders took
+// seconds. Everything else keeps the real page size of 50.
+const pageSizeOverride = vi.hoisted(() => ({ value: null as number | null }));
+
+vi.mock("../../../lib/pagination", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../lib/pagination")>();
+  return {
+    ...actual,
+    get ADMIN_PAGE_SIZE() {
+      return pageSizeOverride.value ?? actual.ADMIN_PAGE_SIZE;
+    },
+  };
+});
 
 function render(ui: ReactElement) {
   return rtlRender(ui, { wrapper: MemoryRouter });
@@ -319,7 +334,14 @@ describe("InviteGroupsSection", () => {
 });
 
 describe("InviteGroupsSection pagination", () => {
-  const manyRows: AdminInviteRow[] = Array.from({ length: 60 }, (_, index) => ({
+  beforeEach(() => {
+    pageSizeOverride.value = 5;
+  });
+  afterEach(() => {
+    pageSizeOverride.value = null;
+  });
+
+  const manyRows: AdminInviteRow[] = Array.from({ length: 12 }, (_, index) => ({
     ...mockRows[0],
     id: `invite-${index}`,
     groupName: `Family ${String(index).padStart(3, "0")}`,
@@ -350,15 +372,15 @@ describe("InviteGroupsSection pagination", () => {
     return <InviteGroupsSection rows={manyRows} filter={filter} onFilterChange={setFilter} {...baseProps} />;
   }
 
-  it("renders 50 master rows per page and navigates with Next", () => {
+  it("renders 5 master rows per page and navigates with Next", () => {
     render(<Harness />);
     const table = screen.getByRole("table", { name: "Invites table" });
-    expect(table.querySelectorAll("[data-invite-row]")).toHaveLength(50);
-    expect(screen.getByText("Showing 1–50 of 60")).toBeDefined();
+    expect(table.querySelectorAll("[data-invite-row]")).toHaveLength(5);
+    expect(screen.getByText("Showing 1–5 of 12")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
-    expect(within(table).getByText("Family 050")).toBeDefined();
+    expect(screen.getByText("Showing 6–10 of 12")).toBeDefined();
+    expect(within(table).getByText("Family 005")).toBeDefined();
     expect(within(table).queryByText("Family 000")).toBeNull();
   });
 
@@ -366,26 +388,26 @@ describe("InviteGroupsSection pagination", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /church/i }));
     const table = screen.getByRole("table");
-    expect(screen.getByText("3 of 60 checked in")).toBeDefined();
-    expect(within(table).getAllByRole("checkbox")).toHaveLength(50);
+    expect(screen.getByText("3 of 12 checked in")).toBeDefined();
+    expect(within(table).getAllByRole("checkbox")).toHaveLength(5);
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("3 of 60 checked in")).toBeDefined();
-    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
+    expect(screen.getByText("3 of 12 checked in")).toBeDefined();
+    expect(screen.getByText("Showing 6–10 of 12")).toBeDefined();
   });
 
   it("resets the page on search or view change", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("Showing 51–60 of 60")).toBeDefined();
+    expect(screen.getByText("Showing 6–10 of 12")).toBeDefined();
 
     fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "Guest 00" } });
-    expect(screen.getByText("Showing 1–10 of 10")).toBeDefined();
+    expect(screen.getByText("Showing 1–5 of 10")).toBeDefined();
 
     fireEvent.change(screen.getByPlaceholderText(/filter by name/i), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: /dinner/i }));
-    expect(screen.getByText("Showing 1–50 of 60")).toBeDefined();
+    expect(screen.getByText("Showing 1–5 of 12")).toBeDefined();
   });
 });
 
