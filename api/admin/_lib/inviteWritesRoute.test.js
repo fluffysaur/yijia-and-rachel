@@ -38,6 +38,16 @@ function call(handler, method, query, body, token) {
   return handler({ method, query, body, headers: { authorization: `Bearer ${token}` } }, res).then(() => res);
 }
 
+const ALPHA_CODE = "alpha-one";
+const BETA_CODE = "beta-two";
+const groupRow = (id, name, order, code) => ({
+    id,
+    group_name: name,
+    category: "Family",
+    sort_order: order,
+    invite_password: code,
+});
+
 describe("invite writes push to Notion (issue #91)", () => {
   let token;
   beforeEach(() => {
@@ -47,8 +57,8 @@ describe("invite writes push to Notion (issue #91)", () => {
     state.archive = { archived: 1, failed: 0, errors: [] };
     state.db = cappedSupabase({
         invite_groups: [
-          { id: "a", group_name: "Alpha", category: "Family", sort_order: 0, invite_password: "alpha-one" },
-          { id: "b", group_name: "Beta", category: "Family", sort_order: 1, invite_password: "beta-two" },
+          groupRow("a", "Alpha", 0, ALPHA_CODE),
+          groupRow("b", "Beta", 1, BETA_CODE),
         ],
         invite_guests: [
           { id: "ga", invite_group_id: "a", name: "Alpha", sort_order: 0, is_plus_one: false },
@@ -79,7 +89,7 @@ describe("invite writes push to Notion (issue #91)", () => {
   });
 
   it("moves an invite within its category via PUT position and pushes only the changed invites", async () => {
-    const res = await call(inviteById, "PUT", { id: "b" }, { invitePassword: "beta-two", position: 0, guests: [] }, token);
+    const res = await call(inviteById, "PUT", { id: "b" }, { invitePassword: BETA_CODE, position: 0, guests: [] }, token);
     expect(res.statusCode).toBe(200);
     expect(state.db.tables.invite_groups.map((group) => [group.id, group.sort_order])).toEqual([["a", 1], ["b", 0]]);
     expect(state.pushes[0].groupIds.sort()).toEqual(["a", "b"]);
