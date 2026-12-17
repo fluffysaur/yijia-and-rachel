@@ -150,3 +150,84 @@ export function buildPlusOneNameUpdate(customName, page) {
     if (!next || next === plainText(property).replace(/\s+/g, " ").trim()) return null;
     return { "Plus One Name": { rich_text: [{ type: "text", text: { content: next } }] } };
 }
+
+// Guest list structure (issue #91): the website owns each invite's name, category, order, invited
+// events and +1 / kid slots, and mirrors them to its Notion page.
+
+const guestNameProperty = "Guest Name";
+
+function titleText(property) {
+    return (property?.title ?? [])
+        .map((part) => part.plain_text ?? part.text?.content ?? "")
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function legacyCount(property) {
+    const value = Number(property?.number ?? 0);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+/** The invite's main guest: the first non-slot guest by sort order. */
+export function pickHost(guests) {
+    return (
+        [...guests]
+            .filter((guest) => !guest.is_plus_one && (guest.slot_type ?? "guest") === "guest")
+            .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))[0] ?? null
+    );
+}
+
+/** What the invite's Notion page should say, from website rows: group (invite_groups) plus its guests. */
+export function desiredStructure(group, guests) {
+    const host = pickHost(guests);
+    const slots = guests.filter((guest) => guest !== host && (guest.is_plus_one || guest.slot_type !== "guest"));
+    const count = (type, event) =>
+        slots.filter((slot) => (slot.slot_type ?? "plus_one") === type && Boolean(slot[event])).length;
+    return {
+        name: String(host?.name ?? group.group_name ?? "").trim(),
+        category: normalizeTableName(group.category),
+        sort: Number(group.sort_order ?? 0),
+        church: Boolean(host?.church_invited),
+        dinner: Boolean(host?.dinner_invited),
+        churchPlusOnes: count("plus_one", "church_invited"),
+        dinnerPlusOnes: count("plus_one", "dinner_invited"),
+        churchKids: count("child", "church_invited"),
+        dinnerKids: count("child", "dinner_invited"),
+    };
+}
+
+/**
+ * Notion properties to write so the page matches `desired`, or null when it already does.
+ * With no page (a row about to be created) every property is included.
+ */
+export function buildStructureUpdate(desired, page) {
+    const props = page?.properties ?? null;
+    const update = {};
+    const set = (name, changed, value) => {
+        if (!props || changed) update[name] = value;
+    };
+
+    set(guestNameProperty, titleText(props?.[guestNameProperty]) !== desired.name, {
+        title: [{ type: "text", text: { content: desired.name.slice(0, notionTextLimit) } }],
+    });
+    set("Category", (props?.Category?.select?.name ?? null) !== desired.category, {
+        select: desired.category ? { name: desired.category } : null,
+    });
+    set("Sort", props?.Sort?.number !== desired.sort, { number: desired.sort });
+    set("Church", Boolean(props?.Church?.checkbox) !== desired.church, { checkbox: desired.church });
+    set("Dinner", Boolean(props?.Dinner?.checkbox) !== desired.dinner, { checkbox: desired.dinner });
+    for (const [event, plusOnes, kids] of [
+        ["Church", desired.churchPlusOnes, desired.churchKids],
+        ["Dinner", desired.dinnerPlusOnes, desired.dinnerKids],
+    ]) {
+        const box = `${event} +1`;
+        const legacy = `${event} +1s`;
+        const legacyCurrent = legacyCount(props?.[legacy]);
+        set(box, Boolean(props?.[box]?.checkbox) !== plusOnes > 0, { checkbox: plusOnes > 0 });
+        // The old count column is read too, so keep it in step whenever the page still uses it.
+        if (props && legacyCurrent > 0 && legacyCurrent !== plusOnes) update[legacy] = { number: plusOnes };
+        set(`${event} Kids`, legacyCount(props?.[`${event} Kids`]) !== kids, { number: kids });
+    }
+    return Object.keys(update).length ? update : null;
+}

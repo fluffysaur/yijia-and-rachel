@@ -353,7 +353,7 @@ export default async function handler(req, res) {
     // Retry RSVP / sent / table / +1 name write-backs that failed earlier, reusing the pages just read.
     // The pull above already copied non-blank Notion +1 names in, so a name push here only fills a blank.
     const pages = new Map(computed.pages.map((page) => [String(page.id), page]));
-    const retry = await pushToNotionSafely(supabase, { pendingOnly: true, includeTable: true, includePlusOneName: true, pages });
+    const retry = await pushToNotionSafely(supabase, { pendingOnly: true, includeTable: true, includePlusOneName: true, includeStructure: true, pages });
     const names = computed.diff.plusOneNameWritebacks.length
       ? await pushToNotionSafely(supabase, { guestIds: computed.diff.plusOneNameWritebacks, includePlusOneName: true, pages })
       : null;

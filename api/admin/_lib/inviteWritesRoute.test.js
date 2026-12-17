@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cappedSupabase } from "./testing/cappedSupabase.js";
+import { createSessionToken } from "./session.js";
+
+const state = vi.hoisted(() => ({ db: null, archive: null, pushes: [] }));
+
+vi.mock("./supabase.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getServiceClient: () => state.db,
+  createUniqueInvitePasswords: async () => ["daniel-tan-maple"],
+}));
+vi.mock("./notionPush.js", () => ({
+  archiveGroupPages: async () => state.archive,
+  loadCategoryPages: async () => new Map(),
+  pushToNotionSafely: async (_supabase, options) => {
+    state.pushes.push(options);
+    return { updated: 1, unchanged: 0, deferred: 0, failed: 0, errors: [] };
+  },
+}));
+
+const { default: invitesRoot } = await import("../invites/index.js");
+const { default: inviteById } = await import("../invites/[id].js");
+
+function call(handler, method, query, body, token) {
+  const res = {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+    setHeader() {},
+  };
+  return handler({ method, query, body, headers: { authorization: `Bearer ${token}` } }, res).then(() => res);
+}
+
+const ALPHA_CODE = "alpha-one";
+const BETA_CODE = "beta-two";
+const groupRow = (id, name, order, code) => ({
+    id,
+    group_name: name,
+    category: "Family",
+    sort_order: order,
+    invite_password: code,
+});
+
+describe("invite writes push to Notion (issue #91)", () => {
+  let token;
+  beforeEach(() => {
+    vi.stubEnv("SESSION_SECRET", "s".repeat(48));
+    token = createSessionToken("admin").token;
+    state.pushes = [];
+    state.archive = { archived: 1, failed: 0, errors: [] };
+    state.db = cappedSupabase({
+        invite_groups: [
+          groupRow("a", "Alpha", 0, ALPHA_CODE),
+          groupRow("b", "Beta", 1, BETA_CODE),
+        ],
+        invite_guests: [
+          { id: "ga", invite_group_id: "a", name: "Alpha", sort_order: 0, is_plus_one: false },
+          { id: "gb", invite_group_id: "b", name: "Beta", sort_order: 0, is_plus_one: false },
+        ],
+        rsvp_responses: [],
+      });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("creates an invite in the middle of a category, renumbering only that category, and pushes it", async () => {
+    const res = await call(invitesRoot, "POST", {}, {
+      groupName: "Daniel Tan",
+      category: "Family",
+      position: 1,
+      guests: [{ name: "Daniel Tan", slotType: "guest", churchInvited: true, dinnerInvited: true }],
+    }, token);
+    expect(res.statusCode).toBe(201);
+    const groups = state.db.tables.invite_groups;
+    const order = Object.fromEntries(groups.map((group) => [group.group_name, group.sort_order]));
+    expect(order).toEqual({ Alpha: 0, "Daniel Tan": 1, Beta: 2 });
+    expect(state.pushes[0]).toMatchObject({ includeStructure: true });
+    // Alpha keeps its number, so only the new invite and Beta are pushed.
+    expect(state.pushes[0].groupIds).toHaveLength(2);
+    expect(state.pushes[0].groupIds).toContain("b");
+    expect(res.body.notionPending).toBe(false);
+    expect(state.db.tables.invite_guests.find((guest) => guest.name === "Daniel Tan").notion_sync_pending).toBe(true);
+  });
+
+  it("moves an invite within its category via PUT position and pushes only the changed invites", async () => {
+    const res = await call(inviteById, "PUT", { id: "b" }, { invitePassword: BETA_CODE, position: 0, guests: [] }, token);
+    expect(res.statusCode).toBe(200);
+    expect(state.db.tables.invite_groups.map((group) => [group.id, group.sort_order])).toEqual([["a", 1], ["b", 0]]);
+    expect(state.pushes[0].groupIds.sort()).toEqual(["a", "b"]);
+  });
+
+  it("archives the Notion page before deleting, and keeps the invite when archiving fails", async () => {
+    state.archive = { archived: 0, failed: 1, errors: ["boom"] };
+    const failed = await call(inviteById, "DELETE", { id: "a" }, null, token);
+    expect(failed.statusCode).toBe(502);
+    expect(state.db.tables.invite_groups).toHaveLength(2);
+
+    state.archive = { archived: 1, failed: 0, errors: [] };
+    const ok = await call(inviteById, "DELETE", { id: "a" }, null, token);
+    expect(ok.statusCode).toBe(200);
+    expect(state.db.tables.invite_groups.map((group) => group.id)).toEqual(["b"]);
+  });
+
+  it("POST retries the Notion push of an invite", async () => {
+    const res = await call(inviteById, "POST", { id: "a" }, {}, token);
+    expect(res.body).toEqual({ notionPending: false });
+    expect(state.pushes[0]).toMatchObject({ groupIds: ["a"], includeStructure: true });
+  });
+});

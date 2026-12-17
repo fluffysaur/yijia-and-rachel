@@ -3,8 +3,29 @@
 // left flagged after a Notion failure is retried by the admin "Sync from Notion" apply.
 // A page edited in Notion since we last saw it is not overwritten: the guest stays pending and
 // the next sync review shows it as a conflict for the admin to settle (issue #28).
-import { fetchNotionPage, readNotionConfig, updateNotionPage } from "./notionClient.js";
-import { buildNotionUpdate, buildPlusOneNameUpdate, buildTableUpdate } from "./notionWriteback.js";
+// With includeStructure (issue #91, after the cutover) the website also owns each invite's name,
+// category, order (Sort), invited events and +1 / kid slots: new invites get a Notion page, changed
+// ones are updated in place, and removed ones are archived (see archiveGroupPages).
+import { CUTOVER_SETTING_KEY } from "./guestListOwnership.js";
+import {
+    archiveNotionPage,
+    createNotionPage,
+    fetchNotionCategoryPages,
+    fetchNotionDataSource,
+    fetchNotionPage,
+    notionTiming,
+    readNotionConfig,
+    updateNotionDataSource,
+    updateNotionPage,
+} from "./notionClient.js";
+import {
+    buildNotionUpdate,
+    buildPlusOneNameUpdate,
+    buildStructureUpdate,
+    buildTableUpdate,
+    desiredStructure,
+    pickHost,
+} from "./notionWriteback.js";
 import { chunk, forEachConcurrent, selectAll } from "./paged.js";
 
 const guestColumns =
@@ -33,9 +54,12 @@ async function loadPlusOneNames(supabase, guests) {
     return new Map(slots.map((slot) => [String(slot.notion_page_id).split(":")[0], slot.custom_name ?? null]));
 }
 
-async function loadTargets(supabase, { groupIds, guestIds, pendingOnly }) {
+const structureGuestColumns = "id,invite_group_id,name,is_plus_one,slot_type,sort_order,church_invited,dinner_invited,custom_name,notion_page_id";
+
+async function loadTargets(supabase, { groupIds, guestIds, pendingOnly, includeStructure }) {
     const refine = (query) => {
-        let next = query.not("notion_page_id", "is", null);
+        // Structure pushes also cover invites created on the website, whose host has no page yet.
+        let next = includeStructure ? query : query.not("notion_page_id", "is", null);
         if (groupIds && guestIds) next = next.in("id", guestIds);
         if (pendingOnly) next = next.eq("notion_sync_pending", true);
         return next;
@@ -44,23 +68,82 @@ async function loadTargets(supabase, { groupIds, guestIds, pendingOnly }) {
         ? await selectIn(supabase, "invite_guests", guestColumns, "invite_group_id", groupIds, refine)
         : await selectIn(supabase, "invite_guests", guestColumns, "id", guestIds, refine);
     // +1 / kid slots ("<page>:plus_one:1") have no Notion page of their own.
-    const guests = rows.filter((guest) => !String(guest.notion_page_id).includes(":"));
-    if (!guests.length) return { guests: [], groups: new Map(), answered: new Set() };
+    let guests = rows.filter((guest) => !String(guest.notion_page_id ?? "").includes(":"));
+    const none = { guests: [], groups: new Map(), answered: new Set(), groupGuests: new Map() };
+    if (!guests.length) return none;
 
     const ids = [...new Set(guests.map((guest) => guest.invite_group_id))];
-    const [groups, responses] = await Promise.all([
-        selectIn(supabase, "invite_groups", "id,invited_at", "id", ids),
+    const [groups, responses, allGuests] = await Promise.all([
+        selectIn(supabase, "invite_groups", "id,invited_at,group_name,category,sort_order", "id", ids),
         selectIn(supabase, "rsvp_responses", "id,invite_group_id,source", "invite_group_id", ids),
+        includeStructure
+            ? selectIn(supabase, "invite_guests", structureGuestColumns, "invite_group_id", ids)
+            : Promise.resolve([]),
     ]);
+    const groupGuests = new Map();
+    for (const guest of allGuests) {
+        groupGuests.set(guest.invite_group_id, [...(groupGuests.get(guest.invite_group_id) ?? []), guest]);
+    }
+    if (includeStructure) {
+        // Only an invite's main guest stands for its Notion page.
+        guests = guests.filter(
+            (guest) => guest.notion_page_id || pickHost(groupGuests.get(guest.invite_group_id) ?? [])?.id === guest.id,
+        );
+        if (!guests.length) return none;
+    }
 
     return {
         guests,
         groups: new Map(groups.map((group) => [group.id, group])),
+        groupGuests,
         // Notion-sourced RSVPs came from Notion, so there is nothing to write back for them.
         answered: new Set(
             responses.filter((row) => (row.source ?? "site") === "site").map((row) => row.invite_group_id),
         ),
     };
+}
+
+/** Whether the one-time cutover has run: only then does the website own the guest list structure. */
+async function readCutover(supabase) {
+    const { data, error } = await supabase.from("site_settings").select("key,value").eq("key", CUTOVER_SETTING_KEY);
+    if (error) throw error;
+    return Boolean(data?.[0]?.value);
+}
+
+/** Make sure the Notion data source has the numeric Sort column the website writes. */
+async function ensureSortColumn(config, fetchImpl) {
+    const source = await fetchNotionDataSource(config, fetchImpl);
+    if (source?.properties?.Sort) return;
+    await updateNotionDataSource(config, { Sort: { number: { format: "number" } } }, fetchImpl);
+}
+
+/**
+ * Point the invite's Notion key and its slots at its page: contiguous "<page>:<slot>:<n>" keys for its +1 / kid slots, so a later sync matches them instead
+ * of adding duplicates.
+ */
+async function linkGroupToPage(supabase, group, guests, host, pageId) {
+    const slots = guests.filter((guest) => guest !== host && (guest.is_plus_one || guest.slot_type !== "guest"));
+    const updates = [];
+    for (const type of ["plus_one", "child"]) {
+        slots
+            .filter((slot) => (slot.slot_type ?? "plus_one") === type)
+            .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+            .forEach((slot, index) => {
+                const key = `${pageId}:${type}:${index + 1}`;
+                if (slot.notion_page_id !== key) updates.push({ id: slot.id, values: { notion_page_id: key } });
+            });
+    }
+    // Lowest keys first so a slot taking a vacated key never collides with the one leaving it.
+    for (const { id, values } of updates.sort((a, b) => String(a.values.notion_page_id).localeCompare(String(b.values.notion_page_id)))) {
+        const { error } = await supabase.from("invite_guests").update(values).eq("id", id);
+        if (error) throw error;
+    }
+    const { error } = await supabase
+        .from("invite_groups")
+        .update({ notion_group_key: `solo:${pageId}` })
+        .eq("id", group.id)
+        .is("notion_group_key", null);
+    if (error) throw error;
 }
 
 async function setPending(supabase, ids, pending) {
@@ -94,6 +177,10 @@ function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, include
  * Pass groupIds to push specific invites, guestIds for specific guests, or pendingOnly to retry
  * earlier failures. includeTable also writes table_name: only for explicit table edits and their
  * retries, since otherwise Notion owns the table and the website copy may be stale.
+ * includeStructure (issue #91) also writes each invite's name, category, Sort, invited events and
+ * slots, and creates the Notion page of an invite that has none; it only applies once the cutover
+ * has run. Those writes are throttled to gapMs apart and stop after budgetMs: invites not reached
+ * stay pending (result.remaining) for a retry.
  * pages (Map of page id -> Notion page) skips re-fetching pages the caller already has.
  * Returns null when Notion is not configured.
  */
@@ -105,14 +192,23 @@ export async function pushToNotion(
         pendingOnly = false,
         includeTable = false,
         includePlusOneName = false,
+        includeStructure = false,
         pages = null,
+        gapMs = 340,
+        budgetMs = 25000,
         fetchImpl = fetch,
     } = {},
 ) {
     const config = readNotionConfig();
     if (!config) return null;
 
-    const { guests, groups, answered } = await loadTargets(supabase, { groupIds, guestIds, pendingOnly });
+    const structure = includeStructure && (await readCutover(supabase));
+    const { guests, groups, answered, groupGuests } = await loadTargets(supabase, {
+        groupIds,
+        guestIds,
+        pendingOnly,
+        includeStructure: structure,
+    });
     const result = { updated: 0, unchanged: 0, deferred: 0, failed: 0, errors: [] };
     if (!guests.length) return result;
     const plusOneNames = includePlusOneName ? await loadPlusOneNames(supabase, guests) : new Map();
@@ -126,33 +222,72 @@ export async function pushToNotion(
     const done = [];
     const seen = [];
     const updateContext = { answered, groups, plusOneNames, includeTable, includePlusOneName };
-    for (const guest of guests) {
+    const started = Date.now();
+    const throttled = structure && gapMs > 0;
+    let sortColumn = null;
+    for (const [index, guest] of guests.entries()) {
+        if (structure && Date.now() - started > budgetMs) {
+            result.remaining = guests.length - index;
+            break;
+        }
+        if (throttled && index > 0) await notionTiming.sleep(gapMs);
         try {
-            const cachedPage = pages?.get(guest.notion_page_id);
-            let page = cachedPage ?? (await fetchNotionPage(config, guest.notion_page_id, fetchImpl));
+            let pageId = guest.notion_page_id;
+            let created = null;
+            let desired = null;
+            if (structure) {
+                sortColumn ??= ensureSortColumn(config, fetchImpl);
+                await sortColumn;
+                desired = desiredStructure(groups.get(guest.invite_group_id) ?? {}, groupGuests.get(guest.invite_group_id) ?? []);
+                if (!pageId) {
+                    created = await createNotionPage(config, buildStructureUpdate(desired, null), fetchImpl);
+                    pageId = String(created.id);
+                    // Linked straight away: a retry must find this page instead of creating another.
+                    const { error } = await supabase
+                        .from("invite_guests")
+                        .update({
+                            notion_page_id: pageId,
+                            notion_last_edited_at: created.last_edited_time ?? null,
+                            notion_last_synced_at: new Date().toISOString(),
+                        })
+                        .eq("id", guest.id);
+                    if (error) throw error;
+                    guest.notion_page_id = pageId;
+                    guest.notion_last_edited_at = created.last_edited_time ?? null;
+                }
+            }
+            const cachedPage = created ?? pages?.get(pageId);
+            let page = cachedPage ?? (await fetchNotionPage(config, pageId, fetchImpl));
             let { rsvpUpdate, update } = buildGuestUpdate(guest, page, updateContext);
-            if (update && editedInNotionSince(page, guest)) {
+            // The website owns the structure, so a Notion edit never blocks it.
+            let structureUpdate = desired ? buildStructureUpdate(desired, page) : null;
+            let blocked = Boolean(update) && editedInNotionSince(page, guest);
+            // Cached pages come from earlier in the sync run: re-read before writing "Invited"
+            // so a Notion reply entered mid-sync is never overwritten.
+            if (!blocked && cachedPage && !created && rsvpUpdate?.RSVP?.status?.name === "Invited") {
+                page = await fetchNotionPage(config, pageId, fetchImpl);
+                ({ update } = buildGuestUpdate(guest, page, updateContext));
+                structureUpdate = desired ? buildStructureUpdate(desired, page) : null;
+                blocked = Boolean(update) && editedInNotionSince(page, guest);
+            }
+            if (blocked) {
                 // Left pending: the next sync review decides which side to keep.
+                if (structureUpdate) await updateNotionPage(config, pageId, structureUpdate, fetchImpl);
                 result.deferred += 1;
                 continue;
             }
-            // Cached pages come from earlier in the sync run: re-read before writing "Invited"
-            // so a Notion reply entered mid-sync is never overwritten.
-            if (cachedPage && rsvpUpdate?.RSVP?.status?.name === "Invited") {
-                page = await fetchNotionPage(config, guest.notion_page_id, fetchImpl);
-                ({ update } = buildGuestUpdate(guest, page, updateContext));
-                if (update && editedInNotionSince(page, guest)) {
-                    result.deferred += 1;
-                    continue;
-                }
-            }
-            if (update) {
-                const saved = await updateNotionPage(config, guest.notion_page_id, update, fetchImpl);
+            const write = update || structureUpdate ? { ...update, ...structureUpdate } : null;
+            if (write) {
+                const saved = await updateNotionPage(config, pageId, write, fetchImpl);
                 // Our own write bumps Notion's edit time; save it so it never looks like an edit there.
                 if (saved?.last_edited_time) seen.push({ id: guest.id, at: saved.last_edited_time });
                 result.updated += 1;
             } else {
                 result.unchanged += 1;
+            }
+            if (structure) {
+                const rows = groupGuests.get(guest.invite_group_id) ?? [];
+                await linkGroupToPage(supabase, groups.get(guest.invite_group_id), rows, rows.find((row) => row.id === guest.id), pageId);
             }
             done.push(guest.id);
         } catch (error) {
@@ -171,6 +306,50 @@ export async function pushToNotion(
         if (error) throw error;
     });
     return result;
+}
+
+/**
+ * Move the Notion pages of removed invites to Notion's trash (restorable for 30 days).
+ * Call before deleting the invites: when result.failed > 0 keep them, so nothing is lost silently.
+ * Returns null when Notion is not configured.
+ */
+export async function archiveGroupPages(supabase, groupIds, { gapMs = 340, fetchImpl = fetch } = {}) {
+    const config = readNotionConfig();
+    if (!config) return null;
+    const rows = await selectIn(supabase, "invite_guests", "id,notion_page_id", "invite_group_id", groupIds);
+    const pageIds = [
+        ...new Set(rows.map((row) => String(row.notion_page_id ?? "").split(":")[0]).filter(Boolean)),
+    ];
+    const result = { archived: 0, failed: 0, errors: [] };
+    for (const [index, pageId] of pageIds.entries()) {
+        if (gapMs > 0 && index > 0) await notionTiming.sleep(gapMs);
+        try {
+            await archiveNotionPage(config, pageId, fetchImpl);
+            result.archived += 1;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            // Already in the trash: nothing left to do.
+            if (/archived|trash/i.test(message)) result.archived += 1;
+            else {
+                result.failed += 1;
+                result.errors.push(message);
+            }
+        }
+    }
+    return result;
+}
+
+/** Notion pages of one category keyed by id, so renumbering reads them in one query. Empty on failure. */
+export async function loadCategoryPages(category, fetchImpl = fetch) {
+    const config = readNotionConfig();
+    if (!config) return new Map();
+    try {
+        const pages = await fetchNotionCategoryPages(config, category, fetchImpl);
+        return new Map(pages.map((page) => [String(page.id), page]));
+    } catch (error) {
+        console.error("Notion category read failed", error);
+        return new Map();
+    }
 }
 
 /** Fire-and-log wrapper for request handlers: a Notion problem must never fail the caller. */

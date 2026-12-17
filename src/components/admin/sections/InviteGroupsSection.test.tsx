@@ -89,6 +89,29 @@ describe("InviteGroupsSection", () => {
     );
   });
 
+  it("flags an invite not yet saved to Notion and offers Retry", () => {
+    const onRetryNotion = vi.fn();
+    render(
+      <InviteGroupsSection
+        rows={[{ ...mockRows[0], notionSyncPending: true }]}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+        onRetryNotion={onRetryNotion}
+      />,
+    );
+    expect(screen.getAllByText(/Not saved to Notion/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
+    expect(onRetryNotion).toHaveBeenCalledWith(expect.objectContaining({ id: "invite-1" }));
+  });
+
   it("renders check-in checkboxes, +1 badge, live check-in chip, and no visible Actions header in Church view", () => {
     const handleToggleCheckIn = vi.fn();
 

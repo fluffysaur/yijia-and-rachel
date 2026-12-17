@@ -71,6 +71,35 @@ function PlusOneBadge() {
 function InviteStatus({
     row,
     onInviteMessage,
+    onRetryNotion,
+}: {
+    row: AdminInviteRow;
+    onInviteMessage: (row: AdminInviteRow) => void;
+    onRetryNotion?: (row: AdminInviteRow) => void;
+}) {
+    if (!row.notionSyncPending) return <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />;
+    return (
+        <span className="flex flex-col items-start gap-1">
+            <InviteStatusLabel row={row} onInviteMessage={onInviteMessage} />
+            <span className="inline-flex items-center gap-2 text-sm text-rose-text">
+                Not saved to Notion
+                {onRetryNotion ? (
+                    <button
+                        className="inline-flex min-h-11 cursor-pointer items-center font-medium underline decoration-rose/40 underline-offset-4 transition hover:text-ink lg:min-h-0"
+                        type="button"
+                        onClick={() => onRetryNotion(row)}
+                    >
+                        Retry
+                    </button>
+                ) : null}
+            </span>
+        </span>
+    );
+}
+
+function InviteStatusLabel({
+    row,
+    onInviteMessage,
 }: {
     row: AdminInviteRow;
     onInviteMessage: (row: AdminInviteRow) => void;
@@ -231,6 +260,7 @@ export function InviteGroupsSection({
     onToggleCheckIn,
     onInviteMessage,
     onEditRsvp,
+    onRetryNotion,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -243,6 +273,7 @@ export function InviteGroupsSection({
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
+    onRetryNotion?: (row: AdminInviteRow) => void;
 }) {
     const toolbarMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
@@ -672,12 +703,12 @@ export function InviteGroupsSection({
                         key={row.id}
                         className="rounded-xs border border-taupe/20 bg-cream/30 p-4 shadow-xs"
                     >
-                        <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
-                            <p className="min-w-0 font-display text-xl leading-snug text-ink">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-taupe/15 pb-3">
+                            <p className="min-w-0 flex-1 basis-40 font-display text-xl leading-snug text-ink">
                                 {getInviteName(row)}
                             </p>
                             <div className="shrink-0 text-sm text-ink/80">
-                                <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                                <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
                             </div>
                         </div>
 
@@ -749,7 +780,7 @@ export function InviteGroupsSection({
                                 </div>
                             </div>
                             <div className="shrink-0 text-sm text-ink/80">
-                                <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                                <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
                             </div>
                         </div>
 
@@ -825,7 +856,7 @@ export function InviteGroupsSection({
                         </div>
                     </td>
                     <td className="py-3 pr-4">
-                        <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                        <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
                     </td>
                     <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
                     <td className="py-3 pr-4 sm:pr-6">{renderActionButton(row.id, row)}</td>
@@ -854,7 +885,7 @@ export function InviteGroupsSection({
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>
                 <td className="max-w-72 py-3 pr-4 text-ink/80">{remarks || <EmptyValue />}</td>
@@ -883,7 +914,7 @@ export function InviteGroupsSection({
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
                 <td className="py-3 pr-4">
-                    <InviteStatus row={row} onInviteMessage={onInviteMessage} />
+                    <InviteStatus row={row} onInviteMessage={onInviteMessage} onRetryNotion={onRetryNotion} />
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dinnerMeal}</td>
                 <td className="py-3 pr-4 text-ink/80">{guest.dietaryPreference || <EmptyValue />}</td>

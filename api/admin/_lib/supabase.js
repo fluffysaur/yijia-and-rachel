@@ -72,6 +72,8 @@ export function mapInviteGroup(row, guestRows = null) {
     notionGroupKey: row.notion_group_key ?? row.notionGroupKey ?? null,
     category: row.category ?? null,
     sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
+    // True while the invite's latest changes have not reached Notion (shown as "Not saved to Notion").
+    notionSyncPending: rawGuests.some((guest) => Boolean(guest.notion_sync_pending ?? guest.notionSyncPending)),
   };
 }
 

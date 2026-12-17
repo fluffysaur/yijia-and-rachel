@@ -1,6 +1,8 @@
 import { normalizeInvitePassword } from "../_lib/invitePassword.js";
 import { applyGuestEdits } from "../_lib/notionSync.js";
-import { pushToNotionSafely } from "../_lib/notionPush.js";
+import { cleanCategory } from "../_lib/inviteOrder.js";
+import { moveInvite, pushInvites } from "../_lib/inviteWrites.js";
+import { archiveGroupPages } from "../_lib/notionPush.js";
 import { selectAll } from "../_lib/paged.js";
 import { jsonMethod, requireAdmin } from "../_lib/session.js";
 import {
@@ -25,15 +27,33 @@ function cleanGuest(guest) {
 }
 
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["PUT"])) return;
+  if (!jsonMethod(req, res, ["PUT", "POST", "DELETE"])) return;
   if (!requireAdmin(req, res)) return;
 
   try {
     const supabase = getServiceClient();
 
+    // POST retries the Notion push of an invite left "Not saved to Notion" (issue #91).
+    if (req.method === "POST") {
+      res.status(200).json(await pushInvites(supabase, [req.query.id]));
+      return;
+    }
+    // DELETE archives the invite's Notion page first; if that fails the invite is kept, never lost.
+    if (req.method === "DELETE") {
+      const archived = await archiveGroupPages(supabase, [req.query.id]);
+      if (archived && archived.failed > 0) {
+        res.status(502).json({ error: "Couldn't archive the Notion page, so the invite was kept. Try again." });
+        return;
+      }
+      const { error: deleteError } = await supabase.from("invite_groups").delete().eq("id", req.query.id);
+      if (deleteError) throw deleteError;
+      res.status(200).json({ removed: true });
+      return;
+    }
+
     const { data: currentGroup, error: currentGroupError } = await supabase
       .from("invite_groups")
-      .select("group_name")
+      .select("group_name,category")
       .eq("id", req.query.id)
       .maybeSingle();
     if (currentGroupError) throw currentGroupError;
@@ -53,7 +73,11 @@ export default async function handler(req, res) {
       .eq("invite_group_id", req.query.id);
     if (currentGuestsError) throw currentGuestsError;
 
-    const groupName = currentGroup.group_name;
+    const newName = typeof input.groupName === "string" ? input.groupName.trim() : "";
+    const groupName = newName || currentGroup.group_name;
+    const hasCategory = Object.hasOwn(input, "category");
+    const category = hasCategory ? cleanCategory(input.category) : (currentGroup.category ?? null);
+    const reorder = (hasCategory && category !== (currentGroup.category ?? null)) || Number.isInteger(input.position);
     const cleanedGuests = applyGuestEdits(currentGuests ?? [], rawGuests.map(cleanGuest)).map((guest) => ({
       ...guest,
       customName: guest.isPlusOne ? guest.customName : null,
@@ -76,12 +100,20 @@ export default async function handler(req, res) {
       return;
     }
 
+    // Renaming a one-person invite renames its main guest too (both show as Guest Name in Notion).
+    if (newName && newName !== currentGroup.group_name) {
+      const host = cleanedGuests.find((guest) => !guest.isPlusOne && guest.name === currentGroup.group_name);
+      if (host) host.name = newName;
+    }
+
     const now = new Date().toISOString();
     const { data: groupData, error: groupError } = await supabase
       .from("invite_groups")
       .update({
         invite_password: invitePassword,
+        group_name: groupName,
         normalized_name: buildGroupNormalizedName(groupName, cleanedGuests),
+        ...(hasCategory ? { category } : {}),
         notes: input.notes ? String(input.notes).trim() : null,
         updated_at: now,
       })
@@ -141,17 +173,27 @@ export default async function handler(req, res) {
       if (sourceError) throw sourceError;
     }
 
+    // Moving to a category or position renumbers only that category.
+    const movedIds = reorder ? await moveInvite(supabase, req.query.id, category, input.position) : [];
+
+    // Every save flows back to Notion in the background; a failure leaves the invite pending
+    // ("Not saved to Notion") for Retry or the next Sync.
+    const { notionPending } = await pushInvites(supabase, [req.query.id, ...movedIds], { category, hasCategory: reorder });
+
     const { data: finalGuests, error: finalGuestsError } = await supabase
       .from("invite_guests")
       .select("*")
       .eq("invite_group_id", req.query.id)
       .order("sort_order", { ascending: true });
     if (finalGuestsError) throw finalGuestsError;
+    const { data: savedGroup, error: savedGroupError } = await supabase
+      .from("invite_groups")
+      .select("*")
+      .eq("id", req.query.id)
+      .single();
+    if (savedGroupError) throw savedGroupError;
 
-    // Admin RSVP edits (attendance, dietary) flow back to Notion; failures stay pending for the next Sync.
-    await pushToNotionSafely(supabase, { groupIds: [req.query.id], includePlusOneName: true });
-
-    res.status(200).json({ invite: mapInviteGroup(groupData, finalGuests ?? []) });
+    res.status(200).json({ invite: mapInviteGroup(savedGroup, finalGuests ?? []), notionPending });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Unable to update invite." });
   }

@@ -682,6 +682,23 @@ export async function updateAdminInviteStatus(inviteGroupId: string, invitedAt: 
   return payload.invite;
 }
 
+/** Push an invite left "Not saved to Notion" again. Resolves true when Notion now has it. */
+export async function retryAdminNotionPush(inviteGroupId: string): Promise<boolean> {
+  if (!getSupabaseBrowserClient()) {
+    const invites = readDemoInviteGroups();
+    writeDemoInviteGroups(
+      invites.map((invite) => (invite.id === inviteGroupId ? { ...invite, notionSyncPending: false } : invite)),
+    );
+    return true;
+  }
+
+  const payload = await adminApiJson<{ notionPending: boolean }>(`/api/admin/invites/${inviteGroupId}`, {
+    method: "POST",
+    body: JSON.stringify({ retryNotion: true }),
+  });
+  return !payload.notionPending;
+}
+
 export async function getActiveCheckInEvent(): Promise<CheckInEventType> {
   if (!getSupabaseBrowserClient()) {
     const stored = localStorage.getItem(demoActiveEventStorageKey);
