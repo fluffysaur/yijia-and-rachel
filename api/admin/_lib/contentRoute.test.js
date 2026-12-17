@@ -72,11 +72,11 @@ describe("GET /api/content", () => {
         expect((await call("GET", "full", "Bearer not-a-real-session")).statusCode).toBe(401);
     });
 
-    it("answers 405 to anything but GET", async () => {
-        for (const method of ["POST", "PUT", "DELETE"]) {
+    it("answers 405 to anything but GET and PUT", async () => {
+        for (const method of ["POST", "DELETE"]) {
             const res = await call(method);
             expect(res.statusCode).toBe(405);
-            expect(res.headers.Allow).toBe("GET");
+            expect(res.headers.Allow).toBe("GET, PUT");
         }
     });
 

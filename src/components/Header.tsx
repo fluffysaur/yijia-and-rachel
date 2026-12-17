@@ -13,6 +13,7 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const adminTabs = [
     { tab: "overview", label: "Overview" },
     { tab: "check-in", label: "Check-in" },
+    { tab: "content", label: "Content" },
     { tab: "settings", label: "Settings" },
 ] as const;
 
@@ -28,7 +29,7 @@ export function Header() {
 
     const activeAdminTab = useMemo(() => {
         const param = searchParams.get("tab");
-        if (param === "check-in" || param === "settings") return param;
+        if (param === "check-in" || param === "content" || param === "settings") return param;
         return "overview";
     }, [searchParams]);
 

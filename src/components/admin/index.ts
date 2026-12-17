@@ -1,5 +1,6 @@
 export { AdminCheckInQrCard } from "./sections/AdminCheckInQrCard";
 export { AdminCheckInRoster } from "./sections/AdminCheckInRoster";
+export { AdminContentTab } from "./content/AdminContentTab";
 export { AdminHeader } from "./sections/AdminHeader";
 export { AdminInviteMessageSettings } from "./sections/AdminInviteMessageSettings";
 export { AdminMealCounts } from "./sections/AdminMealCounts";
