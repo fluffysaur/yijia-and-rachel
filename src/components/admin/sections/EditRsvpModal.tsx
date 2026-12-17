@@ -139,7 +139,7 @@ function InviteStructure({
                     ...value.editGuests,
                     {
                         id: `new-${crypto.randomUUID()}`,
-                        fullName: slotType === "child" ? "Child" : "Plus One",
+                        fullName: slotType === "child" ? "Child" : "+1",
                         isPlusOne: true,
                         slotType,
                         isNew: true,
