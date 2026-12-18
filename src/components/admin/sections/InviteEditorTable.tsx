@@ -1,12 +1,12 @@
-import { ChevronDown, ChevronRight, Church, Utensils } from "lucide-react";
+import { ChevronDown, ChevronRight, Church, CircleCheck, Utensils } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Button } from "../../Button";
 import { getGuestDisplayName, getInviteName, type InviteGuest } from "../../../types/rsvp";
 import { groupByCategory, orderInvites, positionFor, stepTarget } from "../../../lib/inviteList";
 import { useInviteDrag, type DropMark } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { slotHasReply } from "../../../lib/inviteList";
 import {
+    AddInviteLink,
     CategoryCountBadge,
     InlineAddInvite,
     InvitedCheckbox,
@@ -24,14 +24,14 @@ import {
     tableNumCellClass,
 } from "./tableStyles";
 
-type AddSpot = { category: string | null; beforeId: string | null } | null;
+type AddSpot = { category: string | null } | null;
 
 function firstTable(row: AdminInviteRow) {
     return row.guests.find((guest) => guest.tableName)?.tableName ?? null;
 }
 
 /**
- * Desktop master table: rows drag as a whole, "+ Add invite here" between rows, rows that expand into people.
+ * Desktop master table: rows drag as a whole, "+ Add invite to <Category>" at the foot of each category, rows that expand into people.
  * `pageRows` may be one category's invites (the category rail); `allRows` still holds every invite, so a move or
  * an add is placed against the whole category and never disturbs other categories or pages.
  */
@@ -117,16 +117,14 @@ export function InviteEditorTable({
             return next;
         });
 
-    const isSpot = (category: string | null, beforeId: string | null) =>
-        addSpot?.category === category && addSpot?.beforeId === beforeId;
-
-    const renderAddRow = (category: string | null, beforeId: string | null) =>
-        isSpot(category, beforeId) ? (
-            <tr key={`add-${category}-${beforeId}`}>
+    /** The end-of-category link, or its name field once opened; only while invites can be added. */
+    const renderAddRow = (category: string | null, label: string) =>
+        addSpot && addSpot.category === category ? (
+            <tr key={`add-${category}`}>
                 <td colSpan={columns} className="px-4 sm:px-6">
                     <InlineAddInvite
                         onSubmit={(name) => {
-                            onAddInvite?.(name, category, positionFor(allRows, "", category, beforeId));
+                            onAddInvite?.(name, category, positionFor(allRows, "", category, null));
                             setAddSpot(null);
                         }}
                         onCancel={() => setAddSpot(null)}
@@ -134,15 +132,9 @@ export function InviteEditorTable({
                 </td>
             </tr>
         ) : editing ? (
-            <tr key={`divider-${category}-${beforeId}`} className="group/add h-3">
-                <td colSpan={columns} className="relative p-0">
-                    <button
-                        type="button"
-                        className="absolute left-1/2 top-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center rounded-xs border border-taupe/30 bg-white px-4 text-table font-medium text-ink opacity-0 shadow-xs transition hover:border-ink focus-visible:opacity-100 group-hover/add:opacity-100"
-                        onClick={() => setAddSpot({ category, beforeId })}
-                    >
-                        + Add invite here
-                    </button>
+            <tr key={`add-link-${category}`}>
+                <td colSpan={columns} className="px-4 sm:px-6">
+                    <AddInviteLink category={label} onAdd={() => setAddSpot({ category })} />
                 </td>
             </tr>
         ) : null;
@@ -153,6 +145,7 @@ export function InviteEditorTable({
                 <tr>
                     <th className={`${tableHeadClass} pl-4 sm:pl-6`}>Invite</th>
                     <th className={`${tableHeadClass} w-14 text-center`}>
+                        <CircleCheck size={16} className="mx-auto" aria-hidden="true" />
                         <span className="sr-only">Status</span>
                     </th>
                     <th className={`${tableHeadNumClass} w-14`}>
@@ -219,7 +212,6 @@ export function InviteEditorTable({
                                 const nextId = nextIds.get(row.id) ?? null;
                                 return (
                                     <Fragment key={row.id}>
-                                        {renderAddRow(section.category, row.id)}
                                         {drag.mark && drag.mark.category === section.category && drag.mark.beforeId === row.id ? (
                                             <tr aria-hidden="true">
                                                 <td colSpan={columns} className="h-0.5 bg-ink p-0" />
@@ -326,16 +318,14 @@ export function InviteEditorTable({
                                     </Fragment>
                                 );
                             })}
-                            {section.rows.length === 0 ? (
+                            {section.rows.length === 0 && !(addSpot && addSpot.category === section.category) ? (
                                 <tr>
-                                    <td colSpan={columns} className="px-4 py-3 sm:px-6">
-                                        <Button variant="secondary" onClick={() => setAddSpot({ category: section.category, beforeId: null })}>
-                                            Add
-                                        </Button>
+                                    <td colSpan={columns} className="px-4 py-3 text-ink/60 sm:px-6">
+                                        {`No invites in ${section.label} yet`}
                                     </td>
                                 </tr>
                             ) : null}
-                            {renderAddRow(section.category, section.rows.length ? (nextIds.get(section.rows[section.rows.length - 1].id) ?? null) : null)}
+                            {renderAddRow(section.category, section.label)}
                             {drag.mark && drag.mark.category === section.category && drag.mark.beforeId === null ? (
                                 <tr aria-hidden="true">
                                     <td colSpan={columns} className="h-0.5 bg-ink p-0" />

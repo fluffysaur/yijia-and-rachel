@@ -225,6 +225,15 @@ textarea {
     pointer-events: none;
 }
 
+@keyframes undo-countdown {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
 @keyframes sheet-up {
     from {
         transform: translateY(100%);

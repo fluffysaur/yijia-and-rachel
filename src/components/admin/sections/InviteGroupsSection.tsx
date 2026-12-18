@@ -241,6 +241,7 @@ export function InviteGroupsSection({
     onAddInvite,
     onToggleGuestInvited,
     onRemoveGuest,
+    onRemoveInvite,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -265,6 +266,8 @@ export function InviteGroupsSection({
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
+    /** Removes a whole invite (the page shows an Undo bar before the delete is sent). */
+    onRemoveInvite?: (row: AdminInviteRow) => void;
 }) {
     const rowMenuRef = useRef<HTMLDivElement | null>(null);
     const rowActionTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -1045,7 +1048,7 @@ export function InviteGroupsSection({
                     ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)]"
                     : isFullscreen
                       ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white p-6 sm:px-10 sm:py-8 md:px-12 lg:px-16 lg:py-10"
-                      : "rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs"
+                      : "lg:rounded-xs lg:border lg:border-taupe/15 lg:bg-white/95 lg:p-6 lg:shadow-xs"
             }`}
             aria-busy={loading || refreshing}
         >
@@ -1262,6 +1265,7 @@ export function InviteGroupsSection({
                         onInviteMessage={onInviteMessage}
                         onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
+                        onRemoveInvite={onRemoveInvite}
                     />
                 ) : view === "church" ? (
                     renderAttendeeCards("ceremony")

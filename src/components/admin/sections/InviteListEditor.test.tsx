@@ -56,14 +56,15 @@ function setup(overrides: Partial<Parameters<typeof InviteListEditor>[0]> = {}) 
 }
 
 describe("InviteListEditor", () => {
-    it("shows category sections with one-line rows: status, name, church, dinner and a short table", () => {
+    it("shows category sections with one-line rows: status, name, church and dinner", () => {
         setup({ pageRows: [row("Alpha", "Family", 0, { guests: [guest("a1", { tableName: "Table 2" }), guest("a2", { dinnerInvited: false })] }), rows[1], rows[2]], allRows: rows });
         const headings = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
         expect(headings[0]).toContain("Family");
         expect(headings[1]).toContain("No category");
         const first = screen.getByRole("button", { name: "Open Alpha" });
         expect(first).toHaveTextContent("Alpha");
-        expect(first).toHaveTextContent("T2");
+        expect(first).not.toHaveTextContent("T2");
+        expect(screen.queryByText("Tbl")).toBeNull();
         expect(within(first).getByRole("img", { name: "Not invited" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Invite message for/ })).toBeNull();
         expect(screen.queryByText("Not invited", { selector: "button *" })).toBeNull();
@@ -123,41 +124,56 @@ describe("InviteListEditor", () => {
         expect(screen.getByRole("button", { name: "Move down" })).toBeDisabled();
     });
 
-    it("toggles Add invites mode, which only adds dividers", () => {
+    it("ends each category with an Add invite link and has no Add invites toggle", () => {
         setup();
-        expect(screen.queryByRole("button", { name: /Add invite here/ })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
-        expect(screen.getAllByRole("button", { name: "Add invite here in Family" }).length).toBeGreaterThan(0);
-        expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+        expect(screen.queryByRole("button", { name: "Add invites" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Add invite to Family" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Add invite to No category" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Add invite here/ })).toBeNull();
     });
 
-    it("adds an invite from a divider at that position", () => {
+    it("adds an invite at the end of its category", () => {
         const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
-        fireEvent.click(screen.getAllByRole("button", { name: "Add invite here in Family" })[1]);
+        fireEvent.click(screen.getByRole("button", { name: "Add invite to Family" }));
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Delta" } });
         fireEvent.click(screen.getByRole("button", { name: "Add" }));
-        expect(props.onAddInvite).toHaveBeenCalledWith("Delta", "Family", 1);
+        expect(props.onAddInvite).toHaveBeenCalledWith("Delta", "Family", 2);
     });
 
-    it("offers Add on a category with no invites and lets a new category be created", () => {
+    it("lets a new category be created and filled", () => {
         const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
         fireEvent.click(screen.getByRole("button", { name: "Add category" }));
         fireEvent.change(screen.getByLabelText("New category name"), { target: { value: "Colleagues" } });
         fireEvent.click(screen.getByRole("button", { name: "Add category" }));
-        const section = screen.getByRole("heading", { name: /Colleagues/ }).parentElement as HTMLElement;
-        fireEvent.click(within(section).getByRole("button", { name: "Add" }));
+        expect(screen.getByText("No invites in Colleagues yet")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Add invite to Colleagues" }));
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Echo" } });
         fireEvent.submit(screen.getByLabelText("New invite name").closest("form") as HTMLFormElement);
         expect(props.onAddInvite).toHaveBeenCalledWith("Echo", "Colleagues", 0);
     });
 
-    it("disables Add invites mode while filters hide invites", () => {
+    it("hides the add links and says why while filters hide invites", () => {
         setup({ canEdit: false });
-        expect(screen.getByRole("button", { name: "Add invites" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: /Add invite to/ })).toBeNull();
+        expect(screen.getByText("Clear the filters to add or move invites.")).toBeInTheDocument();
+    });
+
+    it("shows the sheet's meta line and asks before deleting", () => {
+        const onRemoveInvite = vi.fn();
+        const tabled = [row("Alpha", "Family", 0, { guests: [guest("a1", { tableName: "Table 2" })] })];
+        setup({ onRemoveInvite, pageRows: tabled, allRows: tabled });
+        fireEvent.click(screen.getByRole("button", { name: "Open Alpha" }));
+        const sheet = screen.getByRole("dialog", { name: "Alpha" });
+        expect(sheet).toHaveTextContent("Table 2");
+        fireEvent.click(within(sheet).getByRole("button", { name: "Delete invite" }));
+        expect(onRemoveInvite).not.toHaveBeenCalled();
+        expect(screen.getByText("Remove this invite and its replies?")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+        expect(screen.queryByText("Remove this invite and its replies?")).toBeNull();
+        fireEvent.click(within(sheet).getByRole("button", { name: "Delete invite" }));
+        fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+        expect(onRemoveInvite).toHaveBeenCalledWith(expect.objectContaining({ id: "Alpha" }));
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("marks Notion state with a dot by the name", () => {

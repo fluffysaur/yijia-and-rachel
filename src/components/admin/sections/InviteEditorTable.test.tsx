@@ -182,14 +182,21 @@ describe("InviteEditorTable", () => {
         expect(props.onToggleGuestInvited).toHaveBeenCalledWith(rows[0], rows[0].guests[1], "dinner", true);
     });
 
-    it("reorders with the handle's arrow keys and adds an invite at a divider", () => {
+    it("reorders with the handle's arrow keys and adds an invite at the end of a category", () => {
         const props = setup();
         fireEvent.keyDown(screen.getByRole("button", { name: "Expand Alpha & family" }), { key: "ArrowDown" });
         expect(props.onMoveInvite).toHaveBeenCalledWith("r1", "Family", 1);
-        fireEvent.click(screen.getAllByRole("button", { name: "+ Add invite here" })[1]);
+        expect(screen.queryByRole("button", { name: "+ Add invite here" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Add invite to Family" }));
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Delta" } });
         fireEvent.click(screen.getByRole("button", { name: "Add" }));
-        expect(props.onAddInvite).toHaveBeenCalledWith("Delta", "Family", 1);
+        expect(props.onAddInvite).toHaveBeenCalledWith("Delta", "Family", 3);
+    });
+
+    it("labels the Status column with an icon and no longer shows add gaps between rows", () => {
+        setup();
+        expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+        expect(screen.queryAllByRole("button", { name: /Add invite here/ })).toHaveLength(0);
     });
 
     it("removes an unreplied slot at once, asks first when it has replied, and never offers x on the main guest", () => {

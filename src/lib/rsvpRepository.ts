@@ -562,14 +562,17 @@ export async function createAdminInvite(input: {
 }
 
 /** Remove an invite; its Notion pages are archived first (restorable in Notion for 30 days). */
-export async function deleteAdminInvite(inviteGroupId: string): Promise<void> {
+export async function deleteAdminInvite(inviteGroupId: string, options: { keepalive?: boolean } = {}): Promise<void> {
   if (!getSupabaseBrowserClient()) {
     writeDemoInviteGroups(readDemoInviteGroups().filter((invite) => invite.id !== inviteGroupId));
     writeDemoResponses(readDemoResponses().filter((response) => response.inviteGroupId !== inviteGroupId));
     return;
   }
 
-  await adminApiJson<{ removed: boolean }>(`/api/admin/invites/${inviteGroupId}`, { method: "DELETE" });
+  await adminApiJson<{ removed: boolean }>(`/api/admin/invites/${inviteGroupId}`, {
+    method: "DELETE",
+    keepalive: options.keepalive,
+  });
 }
 
 export async function updateAdminRsvp(response: RsvpResponse) {

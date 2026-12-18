@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef } from "react";
+import { Church, Utensils } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../Button";
 import { getInviteName } from "../../../types/rsvp";
 import { getTableStatus, tableStatusLabels } from "../../../lib/inviteStatus";
 import { useDialogFocus } from "../../../lib/useDialogFocus";
 import type { AdminInviteRow } from "../types";
+import { StatusIcon } from "./inviteEditorParts";
 
 const actionClass =
     "flex min-h-12 w-full cursor-pointer items-center border-t border-taupe/15 px-1 text-left text-base text-ink transition hover:bg-cream/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40";
@@ -16,6 +18,7 @@ export function InviteActionSheet({
     onEditRsvp,
     onMoveUp,
     onMoveDown,
+    onDelete,
 }: {
     row: AdminInviteRow;
     onClose: () => void;
@@ -24,7 +27,10 @@ export function InviteActionSheet({
     /** Left out when ordering is off (a search or filter is active). */
     onMoveUp?: (() => void) | null;
     onMoveDown?: (() => void) | null;
+    /** Removes the invite (the page shows an Undo bar); left out when removing is not available. */
+    onDelete?: (row: AdminInviteRow) => void;
 }) {
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
     const dialogRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const name = getInviteName(row);
@@ -61,15 +67,24 @@ export function InviteActionSheet({
                 <h2 id={titleId} className="font-display text-3xl text-ink">
                     {name}
                 </h2>
-                <p className="mt-1 text-table text-ink/70">
-                    {[
-                        tableStatusLabels[getTableStatus(row)],
-                        `Church ${churchCount}`,
-                        `Dinner ${dinnerCount}`,
-                        table || null,
-                    ]
-                        .filter(Boolean)
-                        .join(", ")}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-table text-ink/70">
+                    <span className="inline-flex items-center gap-1">
+                        <StatusIcon status={getTableStatus(row)} />
+                        {tableStatusLabels[getTableStatus(row)]}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{table || "No table"}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                        <Church size={16} aria-hidden="true" />
+                        <span className="sr-only">Church </span>
+                        {churchCount}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <Utensils size={16} aria-hidden="true" />
+                        <span className="sr-only">Dinner </span>
+                        {dinnerCount}
+                    </span>
                 </p>
                 <Button
                     className="mt-4 w-full"
@@ -101,7 +116,36 @@ export function InviteActionSheet({
                             </button>
                         </>
                     ) : null}
+                    {onDelete ? (
+                        <button
+                            type="button"
+                            className={`${actionClass} text-rose-text`}
+                            onClick={() => setConfirmingDelete(true)}
+                        >
+                            Delete invite
+                        </button>
+                    ) : null}
                 </div>
+                {confirmingDelete && onDelete ? (
+                    <div role="alertdialog" aria-label="Confirm delete" className="mt-4 border border-rose/30 bg-rose/10 p-4">
+                        <p className="text-base text-ink">Remove this invite and its replies?</p>
+                        <div className="mt-3 flex gap-2">
+                            <Button variant="secondary" className="flex-1 px-4" onClick={() => setConfirmingDelete(false)}>
+                                Keep
+                            </Button>
+                            <Button
+                                variant="danger"
+                                className="flex-1 px-4"
+                                onClick={() => {
+                                    onClose();
+                                    onDelete(row);
+                                }}
+                            >
+                                Remove
+                            </Button>
+                        </div>
+                    </div>
+                ) : null}
             </div>
         </div>
     );

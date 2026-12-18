@@ -2,11 +2,11 @@ import { Church, Utensils } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../../Button";
 import { getInviteName } from "../../../types/rsvp";
-import { groupByCategory, orderInvites, positionFor, shortTableName, stepTarget } from "../../../lib/inviteList";
+import { groupByCategory, positionFor, stepTarget } from "../../../lib/inviteList";
 import type { AdminInviteRow } from "../types";
 import { getTableStatus } from "../../../lib/inviteStatus";
 import {
-    AddDivider,
+    AddInviteLink,
     CategoryCountBadge,
     InlineAddInvite,
     NotionDot,
@@ -14,19 +14,16 @@ import {
 } from "./inviteEditorParts";
 import { InviteActionSheet } from "./InviteActionSheet";
 
-type AddSpot = { category: string | null; beforeId: string | null } | null;
-
-const spotKey = (category: string | null, beforeId: string | null) => `${category ?? ""}|${beforeId ?? "end"}`;
+type AddSpot = { category: string | null } | null;
 
 // Fixed-width right-hand columns, shared by the header line, category headers, rows and the footer so numbers line up.
-const colChurch = "w-8 shrink-0 text-right tabular-nums";
-const colDinner = "w-8 shrink-0 text-right tabular-nums";
-const colTable = "w-10 shrink-0 text-right";
+const colChurch = "w-7 shrink-0 text-right tabular-nums";
+const colDinner = "w-7 shrink-0 text-right tabular-nums";
 
 const churchCount = (row: AdminInviteRow) => row.guests.filter((guest) => guest.churchInvited).length;
 const dinnerCount = (row: AdminInviteRow) => row.guests.filter((guest) => guest.dinnerInvited).length;
 
-/** Phone list: one line per invite (status, name, church, dinner, table); tapping a row opens its action sheet. */
+/** Phone list: one line per invite (status, name, church, dinner); tapping a row opens its action sheet. */
 export function InviteListEditor({
     pageRows,
     allRows,
@@ -36,6 +33,7 @@ export function InviteListEditor({
     onInviteMessage,
     onMoveInvite,
     onAddInvite,
+    onRemoveInvite,
 }: {
     /** The rows on this page (already filtered). */
     pageRows: AdminInviteRow[];
@@ -49,13 +47,13 @@ export function InviteListEditor({
     onInviteMessage: (row: AdminInviteRow) => void;
     onMoveInvite?: (id: string, category: string | null, position: number) => void | Promise<void>;
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
+    onRemoveInvite?: (row: AdminInviteRow) => void;
 }) {
-    const [editMode, setEditMode] = useState(false);
     const [addSpot, setAddSpot] = useState<AddSpot>(null);
     const [emptyCategories, setEmptyCategories] = useState<string[]>([]);
     const [newCategoryOpen, setNewCategoryOpen] = useState(false);
     const [sheetId, setSheetId] = useState<string | null>(null);
-    const editing = editMode && canEdit && Boolean(onAddInvite);
+    const editing = canEdit && Boolean(onAddInvite);
     const sheetRow = sheetId ? (allRows.find((row) => row.id === sheetId) ?? null) : null;
 
     const stepFor = (id: string, direction: -1 | 1) => (canEdit ? stepTarget(allRows, id, direction, !showCategoryHeadings) : null);
@@ -76,57 +74,24 @@ export function InviteListEditor({
         () => groupByCategory(pageRows, editing ? emptyCategories : []),
         [editing, emptyCategories, pageRows],
     );
-    const nextIds = useMemo(() => {
-        const ordered = orderInvites(allRows);
-        const map = new Map<string, string | null>();
-        ordered.forEach((row, index) => {
-            const next = ordered[index + 1];
-            map.set(row.id, next && (next.category ?? null) === (row.category ?? null) ? next.id : null);
-        });
-        return map;
-    }, [allRows]);
-
-    const add = (name: string, category: string | null, beforeId: string | null) => {
-        onAddInvite?.(name, category, positionFor(allRows, "", category, beforeId));
+    const add = (name: string, category: string | null) => {
+        onAddInvite?.(name, category, positionFor(allRows, "", category, null));
         setAddSpot(null);
         setEmptyCategories((current) => current.filter((item) => item !== category));
     };
 
-    const renderAdd = (category: string | null, beforeId: string | null) =>
-        addSpot && spotKey(addSpot.category, addSpot.beforeId) === spotKey(category, beforeId) ? (
-            <InlineAddInvite onSubmit={(name) => add(name, category, beforeId)} onCancel={() => setAddSpot(null)} />
+    /** The foot link for a category, or its name field once opened. */
+    const renderAdd = (category: string | null, label: string) =>
+        addSpot && addSpot.category === category ? (
+            <InlineAddInvite onSubmit={(name) => add(name, category)} onCancel={() => setAddSpot(null)} />
         ) : (
-            <AddDivider
-                label={`Add invite here in ${category ?? "No category"}`}
-                onAdd={() => setAddSpot({ category, beforeId })}
-            />
+            <AddInviteLink category={label} onAdd={() => setAddSpot({ category })} />
         );
 
     return (
         <div>
-            {onAddInvite ? (
-                <div className="mb-3 flex items-center justify-between gap-3">
-                    <p className="text-sm text-ink/70">
-                        {!canEdit
-                            ? "Clear the filters to add or move invites."
-                            : editing
-                              ? "Tap + to add an invite."
-                              : "Tap an invite for its actions."}
-                    </p>
-                    <Button
-                        variant="secondary"
-                        className="shrink-0 px-4"
-                        disabled={!canEdit}
-                        aria-pressed={editing}
-                        onClick={() => {
-                            setEditMode((value) => !value);
-                            setAddSpot(null);
-                            setNewCategoryOpen(false);
-                        }}
-                    >
-                        {editing ? "Done" : "Add invites"}
-                    </Button>
-                </div>
+            {onAddInvite && !canEdit ? (
+                <p className="mb-3 text-sm text-ink/70">Clear the filters to add or move invites.</p>
             ) : null}
 
             <div
@@ -140,7 +105,6 @@ export function InviteListEditor({
                 <span className={`${colDinner} flex justify-end`}>
                     <Utensils size={16} />
                 </span>
-                <span className={colTable}>Tbl</span>
             </div>
 
             <div aria-label="Invites list" role="list" className="space-y-6">
@@ -160,38 +124,19 @@ export function InviteListEditor({
                                     <span className={`${colDinner} font-sans text-table font-medium text-ink/80`} aria-label={`${section.label} dinner total`}>
                                         {section.rows.reduce((sum, row) => sum + dinnerCount(row), 0)}
                                     </span>
-                                    <span className={colTable} aria-hidden="true" />
                                 </h3>
                             ) : null}
                             <div data-drop-category={categoryKey} role="presentation">
                                 {section.rows.length === 0 ? (
-                                    <div className="py-3">
-                                        {addSpot && spotKey(addSpot.category, addSpot.beforeId) === spotKey(section.category, null) ? (
-                                            <InlineAddInvite
-                                                onSubmit={(name) => add(name, section.category, null)}
-                                                onCancel={() => setAddSpot(null)}
-                                            />
-                                        ) : (
-                                            <Button
-                                                variant="secondary"
-                                                className="w-full"
-                                                onClick={() => setAddSpot({ category: section.category, beforeId: null })}
-                                            >
-                                                Add
-                                            </Button>
-                                        )}
-                                    </div>
+                                    <p className="py-3 text-ink/60">{`No invites in ${section.label} yet`}</p>
                                 ) : null}
                                 {section.rows.map((row) => {
                                     const name = getInviteName(row);
-                                    const nextId = nextIds.get(row.id) ?? null;
                                     return (
                                         <div key={row.id} role="listitem">
-                                            {editing ? renderAdd(section.category, row.id) : null}
                                             <div
                                                 data-invite-row={row.id}
                                                 data-category-key={categoryKey}
-                                                data-next-id={nextId ?? ""}
                                                 className="flex items-center gap-2 border-b border-taupe/10"
                                             >
                                                 <button
@@ -208,19 +153,12 @@ export function InviteListEditor({
                                                     </span>
                                                     <span className={`${colChurch} text-base text-ink`}>{churchCount(row)}</span>
                                                     <span className={`${colDinner} text-base text-ink`}>{dinnerCount(row)}</span>
-                                                    <span className={`${colTable} text-table text-ink/80`}>
-                                                        {shortTableName(row.guests.find((guest) => guest.tableName)?.tableName) ?? (
-                                                            <span className="text-ink/40">—</span>
-                                                        )}
-                                                    </span>
                                                 </button>
                                             </div>
                                         </div>
                                     );
                                 })}
-                                {editing && section.rows.length > 0
-                                    ? renderAdd(section.category, nextIds.get(section.rows[section.rows.length - 1].id) ?? null)
-                                    : null}
+                                {editing ? renderAdd(section.category, section.label) : null}
                             </div>
                         </div>
                     );
@@ -255,7 +193,6 @@ export function InviteListEditor({
                 <span className={colDinner} aria-label="Dinner total">
                     {totals.dinner}
                 </span>
-                <span className={colTable} aria-hidden="true" />
             </div>
 
             {sheetRow ? (
@@ -266,6 +203,7 @@ export function InviteListEditor({
                     onEditRsvp={onEditRsvp}
                     onMoveUp={onMoveInvite ? moveHandler(sheetRow.id, -1) : undefined}
                     onMoveDown={onMoveInvite ? moveHandler(sheetRow.id, 1) : undefined}
+                    onDelete={onRemoveInvite}
                 />
             ) : null}
         </div>

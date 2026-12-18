@@ -105,23 +105,17 @@ export function StatusLabel({
     );
 }
 
-/** A thin hairline with a small "+" that opens the inline name field. */
-export function AddDivider({ label, onAdd }: { label: string; onAdd: () => void }) {
+/** Quiet text link at the foot of a category that opens the inline name field. */
+export function AddInviteLink({ category, onAdd }: { category: string; onAdd: () => void }) {
     return (
-        <div className="relative flex h-3 items-center" role="presentation">
-            <span className="h-px w-full bg-taupe/15" aria-hidden="true" />
-            <button
-                type="button"
-                aria-label={label}
-                title={label}
-                onClick={onAdd}
-                className="absolute left-1/2 top-1/2 inline-flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center focus-visible:outline-none"
-            >
-                <span className="inline-flex size-5 items-center justify-center rounded-xs border border-taupe/30 bg-white text-ink/70 transition hover:border-ink hover:text-ink">
-                    <Plus size={12} aria-hidden="true" />
-                </span>
-            </button>
-        </div>
+        <button
+            type="button"
+            onClick={onAdd}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-table text-ink/70 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+            <Plus size={16} aria-hidden="true" />
+            {`Add invite to ${category}`}
+        </button>
     );
 }
 
