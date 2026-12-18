@@ -30,6 +30,8 @@ Passing the literal `--express` flag to a skill (e.g. `pickup-issue --express`, 
 ### C. Quality Gate (before proposing a commit or PR)
 
 - `pnpm run lint` (0 errors, 0 warnings), `pnpm run build`, and `pnpm test` must pass (via `pnpm run check`). Run `pnpm run test:e2e` when UI flows changed.
+- Unit tests named `.test.ts` run in plain Node; `.test.tsx` files get jsdom. A `.ts` test that needs browser features starts with `// @vitest-environment jsdom`.
+- e2e tests run in Chromium and Mobile Safari. Tag desktop-only admin tests `@chromium-only`; never tag guest, phone or send-invite flows.
 - If any UI changed (components, pages, layouts, styles, copy, icons, badges, modals, or user-visible flows), capture before/after screenshots on demo data per §G before proposing or opening a PR.
 - Report failures as they are. Never use `--no-verify`, skip hooks, or delete/disable tests to get green.
 
@@ -102,5 +104,6 @@ Releases are automated via **Release Please** (`.github/workflows/release-please
     - `fix:` / `perf:` bumps patch (`0.1.0` → `0.1.1`).
     - Breaking changes stay pre-`1.0` until explicitly promoted.
 - **Flow:** Every merge to `main` auto-deploys to Vercel and updates a single open Release PR (`chore(main): release X.Y.Z`) that bumps `package.json` and `CHANGELOG.md`. Merging that Release PR creates the `vX.Y.Z` git tag and GitHub Release.
+- **Before merging a Release PR:** CI skips e2e on `main` and on Release PRs, so run it once on the merged code with `gh workflow run ci.yml --ref main` (or Actions → CI → Run workflow) and wait for it to pass.
 - **Promoting to `1.0.0`:** Include a commit footer `Release-As: 1.0.0` when ready.
 - **GitHub repo setting:** Requires `Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests`.

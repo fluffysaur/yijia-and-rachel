@@ -28,6 +28,8 @@ export default defineConfig({
         },
         {
             name: "Mobile Safari",
+            // Desktop admin tests are tagged to skip Safari, where they are slowest and least used.
+            grepInvert: /@chromium-only/,
             use: { ...devices["iPhone 12"] },
         },
     ],

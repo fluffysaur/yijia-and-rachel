@@ -7,9 +7,11 @@ on:
   push:
     branches:
       - main
+  # Manual full e2e run, e.g. on main before merging a release PR.
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -18,6 +20,7 @@ permissions:
 jobs:
   check:
     name: check
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -47,6 +50,10 @@ jobs:
 
   e2e:
     name: e2e
+    # Skipped on pushes to main and on Release Please PRs: that code already passed e2e on its own PR.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
