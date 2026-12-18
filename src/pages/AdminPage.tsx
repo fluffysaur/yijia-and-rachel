@@ -10,6 +10,7 @@ import {
     AdminPasswordSettings,
     AdminRsvpDeadlineSettings,
     AdminSummaryCards,
+    AdminSummaryLine,
     EditRsvpModal,
     exportCsv,
     InviteGroupsSection,
@@ -37,7 +38,8 @@ import {
     type AdminGuestEdit,
 } from "../lib/rsvpRepository";
 import type { AdminSummary, CheckInEventType, InviteGuest, InviteMessageTemplates } from "../types/rsvp";
-import { applyMove, cleanCategoryInput, listCategories } from "../lib/inviteList";
+import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "../lib/inviteList";
+import { summaryLine } from "../lib/inviteCategories";
 
 type AdminTab = "overview" | "check-in" | "content" | "settings";
 
@@ -92,6 +94,12 @@ export function AdminPage() {
     const [notionSyncOpen, setNotionSyncOpen] = useState(false);
     const [updatingNotion, setUpdatingNotion] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
+    const [summaryOpen, setSummaryOpen] = useState(false);
+    // The latest rows, for callbacks that outlive a render (Undo and Try again stay on screen).
+    const rowsRef = useRef<AdminInviteRow[]>([]);
+    useEffect(() => {
+        rowsRef.current = rows;
+    }, [rows]);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
@@ -289,10 +297,16 @@ export function AdminPage() {
         }
     };
 
-    /** Move an invite (drag, arrow keys); the list updates first and reloads if the save fails. */
-    const moveInvite = async (id: string, category: string | null, position: number) => {
-        const row = rows.find((item) => item.id === id);
-        if (!row) return;
+    /**
+     * Move an invite (drag, arrow keys, the category rail). The list updates first; if the save fails the invite
+     * goes back to its old category and place and this resolves false, so the list can offer Try again.
+     */
+    const moveInvite = async (id: string, category: string | null, position: number): Promise<true | string> => {
+        // Always the current invite: the save also writes its notes and password, so a stale copy would revert edits.
+        const latest = rowsRef.current;
+        const row = latest.find((item) => item.id === id);
+        if (!row) return "That invite no longer exists.";
+        const back = { category: row.category ?? null, position: currentPosition(latest, id) };
         setMessage(null);
         setRows((current) => applyMove(current, id, category, position));
         try {
@@ -305,13 +319,14 @@ export function AdminPage() {
                 position,
             });
             setRows((current) => current.map((item) => (item.id === id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+            return true;
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Unable to move the invite.");
-            await loadAdminData();
+            setRows((current) => applyMove(current, id, back.category, back.position));
+            return error instanceof Error && error.message ? error.message : "The save did not go through.";
         }
     };
 
-    const addInvite = async (name: string, category: string | null, position: number) => {
+    const addInvite = async (name: string, category: string | null, position: number): Promise<void> => {
         setMessage(null);
         try {
             const created = await createAdminInvite({ groupName: name, category, position });
@@ -643,13 +658,23 @@ export function AdminPage() {
                         {activeTab === "overview" ? (
                             <div className="mt-8 space-y-8">
                                 {summary && !adminDataRefreshing ? (
-                                    <AdminSummaryCards
-                                        summary={summary}
-                                        churchCheckedIn={checkInSummary.churchCheckedIn}
-                                        dinnerCheckedIn={checkInSummary.dinnerCheckedIn}
-                                    />
+                                    <div className="space-y-4">
+                                        <AdminSummaryLine
+                                            line={summaryLine(summary, rows)}
+                                            open={summaryOpen}
+                                            onToggle={() => setSummaryOpen((value) => !value)}
+                                            controlsId="summary"
+                                        />
+                                        {summaryOpen ? (
+                                            <AdminSummaryCards
+                                                summary={summary}
+                                                churchCheckedIn={checkInSummary.churchCheckedIn}
+                                                dinnerCheckedIn={checkInSummary.dinnerCheckedIn}
+                                            />
+                                        ) : null}
+                                    </div>
                                 ) : (
-                                    <AdminSummaryCardsSkeleton />
+                                    <AdminSummaryLineSkeleton />
                                 )}
                                 <InviteGroupsSection
                                     rows={rows}
@@ -666,8 +691,8 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
-                                    onMoveInvite={(id, category, position) => void moveInvite(id, category, position)}
-                                    onAddInvite={(name, category, position) => void addInvite(name, category, position)}
+                                    onMoveInvite={moveInvite}
+                                    onAddInvite={addInvite}
                                     onRemoveGuest={(row, guest) => void removeGuest(row, guest)}
                                     onToggleGuestInvited={(row, guest, event, value) =>
                                         void toggleGuestInvited(row, guest, event, value)
@@ -721,25 +746,14 @@ export function AdminPage() {
     );
 }
 
-function AdminSummaryCardsSkeleton() {
+function AdminSummaryLineSkeleton() {
     return (
-        <section
-            id="summary"
-            className="grid gap-4 scroll-mt-24 lg:grid-cols-2"
-            aria-label="Loading summary"
-        >
-            {Array.from({ length: 3 }).map((_, index) => (
-                <article
-                    key={index}
-                    className={`relative rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 sm:p-8 ${index === 0 ? "lg:col-span-2" : ""}`}
-                >
-                    <div className="h-6 w-32 animate-pulse rounded-xs bg-taupe/15" />
-                    <div className="mt-6 h-3 w-20 animate-pulse rounded-xs bg-taupe/15" />
-                    <div className="mt-2 h-14 w-24 animate-pulse rounded-xs bg-taupe/15" />
-                    <div className="mt-2 h-4 w-28 animate-pulse rounded-xs bg-taupe/15" />
-                    <div className="mt-6 h-0.5 bg-taupe/15" />
-                </article>
-            ))}
+        <section id="summary" className="scroll-mt-24" aria-label="Loading summary">
+            <div className="flex min-h-11 items-center gap-6 rounded-xs border border-taupe/15 bg-white/95 px-4 py-2 shadow-xs">
+                {Array.from({ length: 4 }).map((_, index) => (
+                    <div key={index} className="h-4 w-32 animate-pulse rounded-xs bg-taupe/15" />
+                ))}
+            </div>
         </section>
     );
 }

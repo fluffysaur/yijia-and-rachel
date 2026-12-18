@@ -40,7 +40,8 @@ test.describe("Invite templates and send flow", () => {
         await seedAdminSession(page);
         await page.goto("/admin");
 
-        const notInvited = page.getByRole("button", { name: "Not invited" });
+        // Exact: the summary line above the list also says "not invited yet" and is a button too.
+        const notInvited = page.getByRole("button", { name: "Not invited", exact: true });
         // Wait for the list to render first: counting an empty page would make `before` 0.
         await expect(notInvited.first()).toBeVisible();
         const before = await notInvited.count();

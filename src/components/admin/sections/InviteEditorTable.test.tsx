@@ -56,22 +56,66 @@ function setup() {
 }
 
 describe("InviteEditorTable", () => {
-    it("shows the editor columns with counts, table and Notion status", () => {
+    it("shows the slim columns with the table and a status, and no Guests, Kids or Notion status column", () => {
         setup();
         const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-        expect(headers).toEqual(expect.arrayContaining(["Invite", "Guests", "Church", "Dinner", "Kids", "Table", "Notion status"]));
+        expect(headers).toEqual(["Reorder", "Invite", "Church", "Dinner", "Status", "Table", "Actions"]);
         const alpha = screen.getByRole("button", { name: "Expand Alpha & family" }).closest("tr") as HTMLElement;
         expect(within(alpha).getByText("Table 3")).toBeInTheDocument();
-        expect(within(alpha).getByText(/Not in Notion yet/)).toBeInTheDocument();
-        const bravo = screen.getByRole("button", { name: "Expand Bravo" }).closest("tr") as HTMLElement;
-        expect(within(bravo).getByText("Saved")).toBeInTheDocument();
+        expect(within(alpha).getByText("Not invited")).toBeInTheDocument();
+        expect(alpha.className).toContain("h-12");
     });
 
-    it("marks a row Notion changed instead of waiting", () => {
+    it("shows Notion state as a dot by the name: hollow when not in Notion yet, solid when changed there", () => {
         setup();
+        const alpha = screen.getByRole("button", { name: "Expand Alpha & family" }).closest("tr") as HTMLElement;
+        expect(within(alpha).getByRole("img", { name: "Not in Notion yet" })).toBeInTheDocument();
+        const bravo = screen.getByRole("button", { name: "Expand Bravo" }).closest("tr") as HTMLElement;
+        expect(within(bravo).queryByRole("img")).toBeNull();
         const charlie = screen.getByRole("button", { name: "Expand Charlie" }).closest("tr") as HTMLElement;
-        expect(within(charlie).getByText("Notion changed")).toBeInTheDocument();
-        expect(within(charlie).queryByText(/Not in Notion yet/)).not.toBeInTheDocument();
+        expect(within(charlie).getByRole("img", { name: "Changed in Notion" })).toBeInTheDocument();
+        expect(within(charlie).queryByRole("img", { name: "Not in Notion yet" })).not.toBeInTheDocument();
+    });
+
+    it("hides the category headings when one category is chosen and keeps arrow keys inside it", () => {
+        const props = {
+            pageRows: rows,
+            allRows: rows,
+            canEdit: true,
+            loading: false,
+            renderActions: () => null,
+            onMoveInvite: vi.fn(),
+            onAddInvite: vi.fn(),
+            emptyState: "Nothing",
+        };
+        const { rerender } = render(<InviteEditorTable {...props} />);
+        expect(screen.getByRole("rowheader", { name: /Family/ })).toBeInTheDocument();
+        rerender(<InviteEditorTable {...props} showCategoryHeadings={false} stepWithinCategory />);
+        expect(screen.queryByRole("rowheader", { name: /Family/ })).toBeNull();
+        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Charlie" }), { key: "ArrowDown" });
+        expect(props.onMoveInvite).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Charlie" }), { key: "ArrowUp" });
+        expect(props.onMoveInvite).toHaveBeenCalledWith("r3", "Family", 1);
+    });
+
+    it("places a move against the whole category when the table shows only a page of it", () => {
+        const onMoveInvite = vi.fn();
+        render(
+            <InviteEditorTable
+                pageRows={[rows[0], rows[1]]}
+                allRows={rows}
+                canEdit
+                loading={false}
+                renderActions={() => null}
+                onMoveInvite={onMoveInvite}
+                onAddInvite={vi.fn()}
+                emptyState="Nothing"
+            />,
+        );
+        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        expect(onMoveInvite).toHaveBeenCalledWith("r2", "Family", 2);
+        const body = document.querySelector("tbody[data-drop-category='Family']") as HTMLElement;
+        expect(body.dataset.dropBefore).toBe("r3");
     });
 
     it("expands a row into people with their own invited checkboxes", () => {

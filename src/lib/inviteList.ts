@@ -72,6 +72,16 @@ export function positionFor(rows: InviteGroup[], id: string, category: string | 
     return index === -1 ? others.length : index;
 }
 
+/** Where `id` sits now: its 0-based position among its own category's invites, the value that puts it back there. */
+export function currentPosition(rows: InviteGroup[], id: string): number {
+    const moving = rows.find((row) => row.id === id);
+    if (!moving) return 0;
+    const category = moving.category ?? null;
+    return orderInvites(rows)
+        .filter((row) => (row.category ?? null) === category)
+        .findIndex((row) => row.id === id);
+}
+
 /** The rows after moving `id` to `position` of `category`; renumbers only that category, like the server. */
 export function applyMove<T extends InviteGroup>(rows: T[], id: string, category: string | null, position: number): T[] {
     const moving = rows.find((row) => row.id === id);
@@ -85,11 +95,16 @@ export function applyMove<T extends InviteGroup>(rows: T[], id: string, category
     );
 }
 
-/** The invite one step up or down (crossing into the neighbouring category at the ends), for keyboard reordering. */
+/**
+ * The invite one step up or down (crossing into the neighbouring category at the ends), for keyboard reordering.
+ * With `withinCategory` a step past the end of the invite's own category does nothing, so a category filter never
+ * moves an invite out of the list being shown.
+ */
 export function stepTarget(
     rows: InviteGroup[],
     id: string,
     direction: -1 | 1,
+    withinCategory = false,
 ): { category: string | null; position: number } | null {
     const ordered = orderInvites(rows);
     const index = ordered.findIndex((row) => row.id === id);
@@ -101,6 +116,7 @@ export function stepTarget(
         const same = ordered.filter((row) => row.id !== id && (row.category ?? null) === category);
         return { category, position: same.findIndex((row) => row.id === neighbour.id) + (direction === 1 ? 1 : 0) };
     }
+    if (withinCategory) return null;
     // At the edge of a category: join the neighbouring one at its near end.
     const nextCategory = neighbour.category ?? null;
     return { category: nextCategory, position: direction === 1 ? 0 : ordered.filter((row) => (row.category ?? null) === nextCategory).length };

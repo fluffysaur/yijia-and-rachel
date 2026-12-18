@@ -8,6 +8,7 @@ export { AdminPasswordSettings } from "./sections/AdminPasswordSettings";
 export { AdminRsvpDeadlineSettings } from "./sections/AdminRsvpDeadlineSettings";
 export { AdminSignInCard } from "./sections/AdminSignInCard";
 export { AdminSummaryCards } from "./sections/AdminSummaryCards";
+export { AdminSummaryLine } from "./sections/AdminSummaryLine";
 export { EditRsvpModal } from "./sections/EditRsvpModal";
 export { InviteMessageModal } from "./sections/InviteMessageModal";
 export { InviteGroupsSection } from "./sections/InviteGroupsSection";

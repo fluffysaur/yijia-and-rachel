@@ -282,3 +282,111 @@ describe("AdminPage active event toggle", () => {
         expect(church).toHaveAttribute("aria-pressed", "false");
     });
 });
+
+function renderAdmin() {
+    return render(
+        <MemoryRouter initialEntries={["/admin"]}>
+            <AuthProvider>
+                <ContentProvider>
+                    <RsvpModalProvider>
+                        <AdminPage />
+                    </RsvpModalProvider>
+                </ContentProvider>
+            </AuthProvider>
+        </MemoryRouter>,
+    );
+}
+
+describe("AdminPage summary line", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("folds the summary into one line that opens the full cards", async () => {
+        setupAdminLoad();
+        renderAdmin();
+
+        const line = await screen.findByRole("button", { name: /1 of 1 invites replied/ });
+        expect(line).toHaveTextContent("1 coming to church");
+        expect(line).toHaveTextContent("1 coming to dinner");
+        expect(line).toHaveTextContent("0 not invited yet");
+        expect(screen.queryByRole("heading", { name: "Dinner meals" })).toBeNull();
+
+        fireEvent.click(line);
+        expect(line).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByRole("region", { name: "Summary" })).toBeInTheDocument();
+        fireEvent.click(line);
+        expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+    });
+});
+
+describe("AdminPage moving an invite", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    function rowIn(id: string, name: string, category: string, sortOrder: number): AdminInviteRow {
+        return { ...makeRow(), id, groupName: name, category, sortOrder, guests: [{ ...makeRow().guests[0], id: `${id}-g` }] };
+    }
+
+    it("puts the invite back and offers Try again when the save fails", async () => {
+        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+        vi.spyOn(repository, "listAdminInvites").mockResolvedValue([
+            rowIn("a", "Alpha", "Family", 0),
+            rowIn("b", "Bravo", "Family", 1),
+            rowIn("c", "Charlie", "Friends", 0),
+        ]);
+        const update = vi.spyOn(repository, "updateAdminInviteGroup").mockRejectedValue(new Error("offline"));
+        renderAdmin();
+
+        const handle = await screen.findByRole("button", { name: "Reorder Bravo" });
+        fireEvent.keyDown(handle, { key: "ArrowDown" });
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo: offline. It is back where it was.");
+        const table = screen.getByRole("table", { name: "Invites table" });
+        const family = table.querySelector("tbody[data-drop-category='Family']") as HTMLElement;
+        expect(within(family).getByRole("button", { name: "Expand Bravo" })).toBeInTheDocument();
+        expect(update).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    });
+
+    it("Undo sends the notes as they are now, not as they were when the invite was moved", async () => {
+        const rows = [rowIn("a", "Alpha", "Family", 0), rowIn("b", "Bravo", "Family", 1), rowIn("c", "Charlie", "Friends", 0)];
+        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+        // A small stand-in server: saves are kept, so a reload returns them.
+        let stored = rows;
+        vi.spyOn(repository, "listAdminInvites").mockImplementation(async () => stored);
+        vi.spyOn(repository, "updateAdminRsvp").mockResolvedValue(undefined);
+        const update = vi.spyOn(repository, "updateAdminInviteGroup").mockImplementation(async (input) => {
+            const saved = {
+                ...(stored.find((item) => item.id === input.id) as AdminInviteRow),
+                category: input.category ?? "Family",
+                notes: input.notes,
+            };
+            stored = stored.map((item) => (item.id === input.id ? saved : item));
+            return saved;
+        });
+        renderAdmin();
+
+        fireEvent.keyDown(await screen.findByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        expect(await screen.findByRole("status")).toHaveTextContent("Moved Bravo to Friends");
+
+        fireEvent.click(screen.getByRole("button", { name: "Actions for Bravo" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1) as HTMLElement);
+        const dialog = screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+        fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Seat by the door" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(dialog).toHaveAttribute("aria-hidden", "true"));
+
+        const callsBefore = update.mock.calls.length;
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+        await waitFor(() => expect(update.mock.calls.length).toBe(callsBefore + 1));
+        expect(update).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: "b", category: "Family", notes: "Seat by the door" }),
+        );
+    });
+});

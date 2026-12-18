@@ -2,6 +2,24 @@ import { GripVertical, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Button } from "../../Button";
 import type { InviteGuest } from "../../../types/rsvp";
+import { getTableStatus, tableStatusLabels } from "../../../lib/inviteStatus";
+import type { AdminInviteRow } from "../types";
+
+/** Header cell look shared by the invites table's columns. */
+export const tableHeadClass = "bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe";
+
+/** Outlined charcoal folio count tag for category headers (lining sans numerals so counts stay crisp beside serif titles). */
+export function CategoryCountBadge({ count, surface = "ivory" }: { count: number; surface?: "ivory" | "white" }) {
+    return (
+        <span
+            className={`inline-flex shrink-0 items-center rounded-xs border border-ink/40 px-2 py-1 font-sans text-xs font-semibold leading-none text-ink lining-nums tabular-nums ${
+                surface === "white" ? "bg-white" : "bg-ivory"
+            }`}
+        >
+            {count}
+        </span>
+    );
+}
 
 /** Small hairline tag marking a +1 or child slot. */
 export function SlotTag({ guest }: { guest: Pick<InviteGuest, "slotType" | "isPlusOne"> }) {
@@ -55,11 +73,13 @@ export function AddDivider({ label, onAdd }: { label: string; onAdd: () => void 
 export function InlineAddInvite({
     label = "New invite name",
     submitLabel = "Add",
+    placeholder,
     onSubmit,
     onCancel,
 }: {
     label?: string;
     submitLabel?: string;
+    placeholder?: string;
     onSubmit: (name: string) => void;
     onCancel: () => void;
 }) {
@@ -92,7 +112,7 @@ export function InlineAddInvite({
             <input
                 ref={inputRef}
                 aria-label={label}
-                placeholder={label.includes("category") ? "Category name" : "Main guest name"}
+                placeholder={placeholder ?? (label.includes("category") ? "Category name" : "Main guest name")}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 className="min-h-11 min-w-0 basis-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -208,5 +228,61 @@ export function RemoveSlotConfirm({
                 </Button>
             </div>
         </div>
+    );
+}
+
+/** Status of an invite in the table: Replied, Waiting, or "Not invited" (which opens the invite message). */
+export function InviteStatusCell({
+    row,
+    onInviteMessage,
+}: {
+    row: Pick<AdminInviteRow, "rsvp" | "invitedAt" | "guests">;
+    onInviteMessage?: () => void;
+}) {
+    const status = getTableStatus(row);
+    if (status === "notInvited" && onInviteMessage) return <NotInvitedTag onClick={onInviteMessage} />;
+    return <span className="text-sm text-ink/80">{tableStatusLabels[status]}</span>;
+}
+
+const dotClass = "inline-block size-2 shrink-0 rounded-full";
+
+/** A small dot by an invite's name: solid rose when Notion edited it, hollow when it is not in Notion yet. */
+export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" | "notionSyncPending"> }) {
+    if (row.notionChanged) {
+        return (
+            <span
+                role="img"
+                aria-label="Changed in Notion"
+                title="Edited in Notion. Review it in Notion Sync."
+                className={`${dotClass} bg-rose`}
+            />
+        );
+    }
+    if (row.notionSyncPending) {
+        return (
+            <span
+                role="img"
+                aria-label="Not in Notion yet"
+                title="Press Update Notion to send this change."
+                className={`${dotClass} border border-rose bg-transparent`}
+            />
+        );
+    }
+    return null;
+}
+
+/** Explains the two Notion dots; sits under the table. */
+export function NotionLegend() {
+    return (
+        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-ink/70">
+            <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className={`${dotClass} bg-rose`} />
+                Changed in Notion
+            </span>
+            <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className={`${dotClass} border border-rose bg-transparent`} />
+                Not in Notion yet
+            </span>
+        </p>
     );
 }

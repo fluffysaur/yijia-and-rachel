@@ -1,33 +1,37 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../Button";
 import { getGuestDisplayName, getInviteName, type InviteGuest } from "../../../types/rsvp";
 import { groupByCategory, orderInvites, positionFor, stepTarget } from "../../../lib/inviteList";
-import { useInviteDrag } from "../useInviteDrag";
+import { useInviteDrag, type DropMark } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
-import { getInviteStatus } from "../../../lib/inviteStatus";
 import { slotHasReply } from "../../../lib/inviteList";
 import {
+    CategoryCountBadge,
     DragHandle,
     InlineAddInvite,
     InvitedCheckbox,
-    NotInvitedTag,
-    NotionChangedTag,
-    NotionWaitingTag,
+    InviteStatusCell,
+    NotionDot,
     RemoveSlotButton,
     RemoveSlotConfirm,
     SlotTag,
+    tableHeadClass,
 } from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
-const headClass = "bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe";
+const headClass = tableHeadClass;
 
 function firstTable(row: AdminInviteRow) {
     return row.guests.find((guest) => guest.tableName)?.tableName ?? null;
 }
 
-/** Desktop master table: drag handles, "+ Add invite here" between rows, rows that expand into people. */
+/**
+ * Desktop master table: drag handles, "+ Add invite here" between rows, rows that expand into people.
+ * `pageRows` may be one category's invites (the category rail); `allRows` still holds every invite, so a move or
+ * an add is placed against the whole category and never disturbs other categories or pages.
+ */
 export function InviteEditorTable({
     pageRows,
     allRows,
@@ -40,6 +44,9 @@ export function InviteEditorTable({
     onToggleGuestInvited,
     onRemoveGuest,
     emptyState,
+    showCategoryHeadings = true,
+    stepWithinCategory = false,
+    onDragMarkChange,
 }: {
     pageRows: AdminInviteRow[];
     allRows: AdminInviteRow[];
@@ -53,21 +60,32 @@ export function InviteEditorTable({
     /** Removes a +1 or child slot right away (the expanded rows save as you go). */
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
     emptyState: ReactNode;
+    /** False while a single category is chosen, because the rail already names it. */
+    showCategoryHeadings?: boolean;
+    /** Arrow keys stop at the edge of the invite's category instead of joining the next one. */
+    stepWithinCategory?: boolean;
+    /** Reports where a dragged invite would land (null when no drag), so the rail can light that category. */
+    onDragMarkChange?: (mark: DropMark | null) => void;
 }) {
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [addSpot, setAddSpot] = useState<AddSpot>(null);
     const [confirmingSlotId, setConfirmingSlotId] = useState<string | null>(null);
     const editing = canEdit && Boolean(onMoveInvite && onAddInvite);
-    const columns = 9;
+    const columns = 7;
 
     const drag = useInviteDrag({
         enabled: editing,
         onDrop: (id, mark) => onMoveInvite?.(id, mark.category, positionFor(allRows, id, mark.category, mark.beforeId)),
         onStep: (id, direction) => {
-            const target = stepTarget(allRows, id, direction);
+            const target = stepTarget(allRows, id, direction, stepWithinCategory);
             if (target) onMoveInvite?.(id, target.category, target.position);
         },
     });
+
+    const dragMark = drag.mark;
+    useEffect(() => {
+        onDragMarkChange?.(dragMark);
+    }, [dragMark, onDragMarkChange]);
 
     const sections = useMemo(() => groupByCategory(pageRows), [pageRows]);
     const nextIds = useMemo(() => {
@@ -118,15 +136,6 @@ export function InviteEditorTable({
             </tr>
         ) : null;
 
-    const notionStatus = (row: AdminInviteRow) =>
-        row.notionChanged ? (
-            <NotionChangedTag />
-        ) : row.notionSyncPending ? (
-            <NotionWaitingTag />
-        ) : (
-            <span className="text-ink/70">Saved</span>
-        );
-
     return (
         <table className="w-full min-w-180 text-left text-sm" aria-label="Invites table">
             <thead className="sticky top-0 z-10 border-b border-taupe/15 bg-white text-taupe shadow-xs">
@@ -135,12 +144,10 @@ export function InviteEditorTable({
                         <span className="sr-only">Reorder</span>
                     </th>
                     <th className={headClass}>Invite</th>
-                    <th className={headClass}>Guests</th>
                     <th className={headClass}>Church</th>
                     <th className={headClass}>Dinner</th>
-                    <th className={headClass}>Kids</th>
+                    <th className={headClass}>Status</th>
                     <th className={headClass}>Table</th>
-                    <th className={headClass}>Notion status</th>
                     <th className={`${headClass} w-16 text-right sm:w-20 sm:pr-6`}>
                         <span className="sr-only">Actions</span>
                     </th>
@@ -171,23 +178,29 @@ export function InviteEditorTable({
                         <tbody
                             key={categoryKey || "none"}
                             data-drop-category={categoryKey}
+                            data-drop-before={
+                                section.rows.length ? (nextIds.get(section.rows[section.rows.length - 1].id) ?? "") : ""
+                            }
                             className="border-t border-taupe/15"
                         >
-                            <tr className="bg-cream/40">
-                                <th
-                                    scope="rowgroup"
-                                    colSpan={columns}
-                                    className="px-4 py-2 text-left font-display text-xl font-normal text-ink sm:px-6"
-                                >
-                                    {section.label}
-                                    <span className="ml-2 text-sm text-ink/60">{section.rows.length}</span>
-                                </th>
-                            </tr>
+                            {showCategoryHeadings ? (
+                                <tr className="bg-cream/40">
+                                    <th
+                                        scope="rowgroup"
+                                        colSpan={columns}
+                                        className="px-4 py-2 text-left font-display text-xl font-medium text-ink sm:px-6"
+                                    >
+                                        <span className="inline-flex flex-wrap items-center gap-2">
+                                            <span>{section.label}</span>
+                                            <CategoryCountBadge count={section.rows.length} surface="white" />
+                                        </span>
+                                    </th>
+                                </tr>
+                            ) : null}
                             {section.rows.map((row) => {
                                 const name = getInviteName(row);
                                 const open = expanded.has(row.id);
                                 const nextId = nextIds.get(row.id) ?? null;
-                                const kids = row.guests.filter((guest) => guest.slotType === "child").length;
                                 return (
                                     <Fragment key={row.id}>
                                         {renderAddRow(section.category, row.id)}
@@ -200,11 +213,11 @@ export function InviteEditorTable({
                                             data-invite-row={row.id}
                                             data-category-key={categoryKey}
                                             data-next-id={nextId ?? ""}
-                                            className={`transition-colors hover:bg-cream/25 ${
+                                            className={`h-12 transition-colors hover:bg-cream/25 ${
                                                 drag.draggingId === row.id ? "bg-cream/60 opacity-70" : ""
                                             }`}
                                         >
-                                            <td className="py-1 pl-4 pr-4 sm:pl-6">
+                                            <td className="py-0 pl-4 pr-4 sm:pl-6">
                                                 {editing ? (
                                                     <DragHandle
                                                         label={`Reorder ${name}`}
@@ -213,34 +226,36 @@ export function InviteEditorTable({
                                                     />
                                                 ) : null}
                                             </td>
-                                            <td className="py-1 pr-4">
-                                                <button
-                                                    type="button"
-                                                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-left font-medium text-ink"
-                                                    aria-expanded={open}
-                                                    aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
-                                                    onClick={() => toggle(row.id)}
-                                                >
-                                                    {open ? (
-                                                        <ChevronDown size={16} aria-hidden="true" />
-                                                    ) : (
-                                                        <ChevronRight size={16} aria-hidden="true" />
-                                                    )}
-                                                    {name}
-                                                </button>
-                                                {onInviteMessage && getInviteStatus(row) === "notInvited" ? (
-                                                    <span className="ml-3">
-                                                        <NotInvitedTag onClick={() => onInviteMessage(row)} />
-                                                    </span>
-                                                ) : null}
+                                            <td className="w-full max-w-0 py-0 pr-4">
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-left font-medium text-ink"
+                                                        aria-expanded={open}
+                                                        aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
+                                                        title={name}
+                                                        onClick={() => toggle(row.id)}
+                                                    >
+                                                        {open ? (
+                                                            <ChevronDown size={16} className="shrink-0" aria-hidden="true" />
+                                                        ) : (
+                                                            <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                                                        )}
+                                                        <span className="truncate">{name}</span>
+                                                    </button>
+                                                    <NotionDot row={row} />
+                                                </div>
                                             </td>
-                                            <td className="py-1 pr-4">{row.guests.length}</td>
-                                            <td className="py-1 pr-4">{row.guests.filter((g) => g.churchInvited).length}</td>
-                                            <td className="py-1 pr-4">{row.guests.filter((g) => g.dinnerInvited).length}</td>
-                                            <td className="py-1 pr-4">{kids}</td>
-                                            <td className="py-1 pr-4">{firstTable(row) ?? <span className="text-ink/40">—</span>}</td>
-                                            <td className="py-1 pr-4">{notionStatus(row)}</td>
-                                            <td className="py-1 pr-4 sm:pr-6">{renderActions(row)}</td>
+                                            <td className="whitespace-nowrap py-0 pr-4">{row.guests.filter((g) => g.churchInvited).length}</td>
+                                            <td className="whitespace-nowrap py-0 pr-4">{row.guests.filter((g) => g.dinnerInvited).length}</td>
+                                            <td className="whitespace-nowrap py-0 pr-4">
+                                                <InviteStatusCell
+                                                    row={row}
+                                                    onInviteMessage={onInviteMessage ? () => onInviteMessage(row) : undefined}
+                                                />
+                                            </td>
+                                            <td className="whitespace-nowrap py-0 pr-4">{firstTable(row) ?? <span className="text-ink/40">—</span>}</td>
+                                            <td className="py-0 pr-4 sm:pr-6">{renderActions(row)}</td>
                                         </tr>
                                         {open
                                             ? row.guests.map((guest) => (
@@ -251,7 +266,6 @@ export function InviteEditorTable({
                                                               {getGuestDisplayName(guest)}
                                                               <SlotTag guest={guest} />
                                                           </td>
-                                                          <td />
                                                           <td className="py-0 pr-4">
                                                               <InvitedCheckbox
                                                                   checked={guest.churchInvited}
@@ -280,7 +294,7 @@ export function InviteEditorTable({
                                                                   />
                                                               ) : null}
                                                           </td>
-                                                          <td colSpan={3} />
+                                                          <td colSpan={2} />
                                                       </tr>
                                                       {confirmingSlotId === guest.id ? (
                                                           <tr className="bg-cream/20">

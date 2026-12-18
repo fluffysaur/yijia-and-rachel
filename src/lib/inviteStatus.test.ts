@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InviteGuest, RsvpResponse } from "../types/rsvp";
-import { getInviteStatus } from "./inviteStatus";
+import { getInviteStatus, getTableStatus } from "./inviteStatus";
 
 const guest = (overrides: Partial<InviteGuest> = {}) =>
     ({ churchAttending: false, dinnerAttending: false, notionRsvpStatus: null, ...overrides }) as InviteGuest;
@@ -26,5 +26,17 @@ describe("getInviteStatus", () => {
     it("falls back to Invited and Not invited", () => {
         expect(getInviteStatus({ rsvp: null, invitedAt: "2026-11-01", guests: [guest()] })).toBe("invited");
         expect(getInviteStatus({ rsvp: null, invitedAt: null, guests: [guest()] })).toBe("notInvited");
+    });
+});
+
+describe("getTableStatus", () => {
+    it("folds the five statuses into replied, waiting and not invited", () => {
+        expect(getTableStatus({ rsvp, invitedAt: null, guests: [guest({ dinnerAttending: true })] })).toBe("replied");
+        expect(getTableStatus({ rsvp, invitedAt: null, guests: [guest()] })).toBe("replied");
+        expect(getTableStatus({ rsvp: null, invitedAt: "2026-11-01", guests: [guest({ notionRsvpStatus: "Attending" })] })).toBe(
+            "replied",
+        );
+        expect(getTableStatus({ rsvp: null, invitedAt: "2026-11-01", guests: [guest()] })).toBe("waiting");
+        expect(getTableStatus({ rsvp: null, invitedAt: null, guests: [guest()] })).toBe("notInvited");
     });
 });

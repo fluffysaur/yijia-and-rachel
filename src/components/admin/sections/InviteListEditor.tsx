@@ -6,7 +6,15 @@ import { groupByCategory, inviteSummary, isMixedInvite, orderInvites, positionFo
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
+import {
+    AddDivider,
+    CategoryCountBadge,
+    DragHandle,
+    InlineAddInvite,
+    NotInvitedTag,
+    NotionChangedTag,
+    NotionWaitingTag,
+} from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -17,6 +25,7 @@ export function InviteListEditor({
     pageRows,
     allRows,
     canEdit,
+    showCategoryHeadings = true,
     onEditRsvp,
     onInviteMessage,
     onMoveInvite,
@@ -28,10 +37,12 @@ export function InviteListEditor({
     allRows: AdminInviteRow[];
     /** False while a filter or search hides invites, because order edits would be ambiguous. */
     canEdit: boolean;
+    /** False while a single category is chosen, because the category picker already names it. */
+    showCategoryHeadings?: boolean;
     onEditRsvp: (row: AdminInviteRow) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
-    onMoveInvite?: (id: string, category: string | null, position: number) => void;
-    onAddInvite?: (name: string, category: string | null, position: number) => void;
+    onMoveInvite?: (id: string, category: string | null, position: number) => void | Promise<void>;
+    onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
 }) {
     const [editMode, setEditMode] = useState(false);
     const [addSpot, setAddSpot] = useState<AddSpot>(null);
@@ -110,10 +121,12 @@ export function InviteListEditor({
                     const categoryKey = section.category ?? "";
                     return (
                         <div key={categoryKey || "none"} role="presentation">
-                            <h3 className="flex items-baseline justify-between border-b border-taupe/20 pb-2 font-display text-2xl text-ink">
-                                {section.label}
-                                <span className="text-sm text-ink/60">{section.rows.length}</span>
-                            </h3>
+                            {showCategoryHeadings ? (
+                                <h3 className="flex flex-wrap items-center gap-2 border-b border-taupe/20 pb-2 font-display text-2xl font-medium text-ink">
+                                    <span>{section.label}</span>
+                                    <CategoryCountBadge count={section.rows.length} surface="ivory" />
+                                </h3>
+                            ) : null}
                             <div data-drop-category={categoryKey} role="presentation">
                                 {section.rows.length === 0 ? (
                                     <div className="py-3">

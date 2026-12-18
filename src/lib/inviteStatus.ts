@@ -22,3 +22,18 @@ export function getInviteStatus(row: Pick<AdminInviteRow, "rsvp" | "invitedAt" |
     if (row.guests.some((guest) => guest.notionRsvpStatus)) return "partial";
     return row.invitedAt ? "invited" : "notInvited";
 }
+
+/** The three-way status the invites table shows: a reply (from the site or Notion), still waiting, or not yet invited. */
+export type TableStatusKind = "replied" | "waiting" | "notInvited";
+
+export const tableStatusLabels: Record<TableStatusKind, string> = {
+    replied: "Replied",
+    waiting: "Waiting",
+    notInvited: "Not invited",
+};
+
+export function getTableStatus(row: Pick<AdminInviteRow, "rsvp" | "invitedAt" | "guests">): TableStatusKind {
+    const status = getInviteStatus(row);
+    if (status === "notInvited") return "notInvited";
+    return status === "invited" ? "waiting" : "replied";
+}

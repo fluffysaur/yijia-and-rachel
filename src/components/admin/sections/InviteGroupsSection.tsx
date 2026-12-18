@@ -5,6 +5,7 @@ import {
     CloudDownload,
     CloudUpload,
     Download,
+    FileText,
     List,
     LoaderCircle,
     Maximize2,
@@ -17,13 +18,12 @@ import {
     X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
-import { NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
+import { NotionChangedTag, NotionLegend, NotionWaitingTag } from "./inviteEditorParts";
 import { usePagination } from "../../../lib/usePagination";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { useFullscreenApi } from "../../../lib/useFullscreenApi";
@@ -40,9 +40,20 @@ import {
 import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
 import { inviteTemplatesPath } from "../adminPaths";
 import { countActiveFilters } from "../../../lib/activeFilterCount";
-import { orderInvites } from "../../../lib/inviteList";
+import { currentPosition, noCategoryLabel, orderInvites, positionFor } from "../../../lib/inviteList";
+import {
+    categoryExists,
+    categoryStats,
+    matchesCategory,
+    movedMessage,
+    type CategoryFilter,
+} from "../../../lib/inviteCategories";
+import type { DropMark } from "../useInviteDrag";
 import { InviteListEditor } from "./InviteListEditor";
 import { InviteEditorTable } from "./InviteEditorTable";
+import { InviteCategoryPicker, InviteCategoryRail } from "./InviteCategoryRail";
+import { InviteMoreMenu, type InviteMenuItem } from "./InviteMoreMenu";
+import { InviteMoveNotice, type MoveNotice } from "./InviteMoveNotice";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -261,13 +272,16 @@ export function InviteGroupsSection({
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
-    onMoveInvite?: (id: string, category: string | null, position: number) => void;
-    onAddInvite?: (name: string, category: string | null, position: number) => void;
+    /** Resolves false, or the reason as text, when the save failed and the invite is back where it was. */
+    onMoveInvite?: (
+        id: string,
+        category: string | null,
+        position: number,
+    ) => void | boolean | string | Promise<boolean | string | void>;
+    onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
 }) {
-    const toolbarMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-    const toolbarMenuRef = useRef<HTMLDivElement | null>(null);
     const rowMenuRef = useRef<HTMLDivElement | null>(null);
     const rowActionTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
     const [view, setView] = useState<TableView>("master");
@@ -275,22 +289,27 @@ export function InviteGroupsSection({
     const [checkInFilter, setCheckInFilter] = useState<CheckInFilter>("all");
     const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>("all");
     const [mealFilter, setMealFilter] = useState<MealFilter>("all");
-    const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
     const [rowMenuOpenKey, setRowMenuOpenKey] = useState<string | null>(null);
     const [rowMenuRow, setRowMenuRow] = useState<AdminInviteRow | null>(null);
-    const [toolbarMenuPosition, setToolbarMenuPosition] = useState({ left: 0, top: 0, width: 180 });
     const [rowMenuPosition, setRowMenuPosition] = useState({ left: 0, top: 0, width: 176 });
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [moreMenuOpen, setMoreMenuOpen] = useState(false);
     const filterButtonRef = useRef<HTMLButtonElement | null>(null);
-    const moreMenuRef = useRef<HTMLDivElement | null>(null);
-    const moreMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const sectionRef = useRef<HTMLElement | null>(null);
     const listScrollerRef = useRef<HTMLDivElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const [searchOpen, setSearchOpen] = useState(false);
+    const rowsRef = useRef(rows);
+    useEffect(() => {
+        rowsRef.current = rows;
+    }, [rows]);
+    const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(null);
+    const [dragMark, setDragMark] = useState<DropMark | null>(null);
+    const [moveNotice, setMoveNotice] = useState<MoveNotice | null>(null);
     const isDesktop = useMediaQuery("(min-width: 1024px)");
+    // The category rail needs the room; below xl a picker opens the same list.
+    const isXl = useMediaQuery("(min-width: 1280px)");
     // Phones get a slim bar and the browser Fullscreen API; desktop keeps the existing layout.
     const compactFullscreen = isFullscreen && !isDesktop;
     const barHiddenByScroll = useScrollHidden(listScrollerRef, compactFullscreen);
@@ -304,60 +323,25 @@ export function InviteGroupsSection({
         dietary: dietaryFilter,
         meal: mealFilter,
     });
-    const hasActiveFilters = activeFilterCount > 0 || filter.trim() !== "";
+    // Reordering and adding stay on while only a category is chosen; search or any other filter turns them off.
+    const canReorder = activeFilterCount === 0 && filter.trim() === "";
+    const categories = useMemo(() => categoryStats(rows), [rows]);
+    const selectedCategory = categoryExists(categories, categoryFilter) ? categoryFilter : null;
+    const hasActiveFilters = !canReorder || selectedCategory !== null;
+
+    useEffect(() => {
+        // The chosen category emptied out (its last invite moved away), so go back to every invite.
+        if (!loading && rows.length > 0 && !categoryExists(categories, categoryFilter)) setCategoryFilter(null);
+    }, [categories, categoryFilter, loading, rows.length]);
 
     const clearFilters = () => {
+        setCategoryFilter(null);
         setRsvpFilter("all");
         setCheckInFilter("all");
         setDietaryFilter("all");
         setMealFilter("all");
         onFilterChange("");
     };
-
-    const closeMoreMenu = (returnFocus: boolean) => {
-        setMoreMenuOpen(false);
-        if (returnFocus) moreMenuTriggerRef.current?.focus();
-    };
-
-    const handleMoreMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-        const items = Array.from(
-            event.currentTarget.querySelectorAll<HTMLButtonElement>("[role='menuitem']:not(:disabled)"),
-        );
-        const index = items.indexOf(document.activeElement as HTMLButtonElement);
-
-        if (event.key === "ArrowDown") {
-            event.preventDefault();
-            items[(index + 1) % items.length]?.focus();
-        } else if (event.key === "ArrowUp") {
-            event.preventDefault();
-            items[(index - 1 + items.length) % items.length]?.focus();
-        } else if (event.key === "Home") {
-            event.preventDefault();
-            items[0]?.focus();
-        } else if (event.key === "End") {
-            event.preventDefault();
-            items[items.length - 1]?.focus();
-        } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            closeMoreMenu(true);
-        } else if (event.key === "Tab") {
-            setMoreMenuOpen(false);
-        }
-    };
-
-    useEffect(() => {
-        if (!moreMenuOpen) return;
-
-        moreMenuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']:not(:disabled)")?.focus();
-
-        const handlePointerDown = (event: MouseEvent) => {
-            if (!moreMenuRef.current?.contains(event.target as Node)) setMoreMenuOpen(false);
-        };
-
-        document.addEventListener("mousedown", handlePointerDown);
-        return () => document.removeEventListener("mousedown", handlePointerDown);
-    }, [moreMenuOpen]);
 
     useEffect(() => {
         if (!filtersOpen) return;
@@ -405,6 +389,7 @@ export function InviteGroupsSection({
     const masterRows = useMemo(
         () =>
             orderInvites(rows).filter((row) => {
+                if (!matchesCategory(row, selectedCategory)) return false;
                 const checkedTotal = row.guests.reduce(
                     (count, g) => count + (g.churchCheckedIn ? 1 : 0) + (g.dinnerCheckedIn ? 1 : 0),
                     0,
@@ -452,12 +437,13 @@ export function InviteGroupsSection({
                     search,
                 );
             }),
-        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search, selectedCategory],
     );
 
     const churchRows = useMemo(
         () =>
             rows.flatMap((row) => {
+                if (!matchesCategory(row, selectedCategory)) return [];
                 if (rsvpFilter === "rsvped" && !row.rsvp) return [];
                 if (rsvpFilter === "pending" && row.rsvp) return [];
                 if (!row.rsvp) return [];
@@ -493,12 +479,13 @@ export function InviteGroupsSection({
                         );
                     });
             }),
-        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search, selectedCategory],
     );
 
     const dinnerRows = useMemo(
         () =>
             rows.flatMap((row) => {
+                if (!matchesCategory(row, selectedCategory)) return [];
                 if (rsvpFilter === "rsvped" && !row.rsvp) return [];
                 if (rsvpFilter === "pending" && row.rsvp) return [];
                 if (!row.rsvp) return [];
@@ -535,12 +522,12 @@ export function InviteGroupsSection({
                         );
                     });
             }),
-        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search],
+        [checkInFilter, dietaryFilter, mealFilter, rows, rsvpFilter, search, selectedCategory],
     );
 
-    const masterPagination = usePagination(masterRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
-    const churchPagination = usePagination(churchRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
-    const dinnerPagination = usePagination(dinnerRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter]);
+    const masterPagination = usePagination(masterRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter, selectedCategory]);
+    const churchPagination = usePagination(churchRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter, selectedCategory]);
+    const dinnerPagination = usePagination(dinnerRows, [view, filter, rsvpFilter, checkInFilter, dietaryFilter, mealFilter, selectedCategory]);
     const activePagination =
         view === "master" ? masterPagination : view === "church" ? churchPagination : dinnerPagination;
 
@@ -560,6 +547,7 @@ export function InviteGroupsSection({
     );
     const visibleRowCount =
         view === "master" ? masterRows.length : view === "church" ? churchRows.length : dinnerRows.length;
+    const emptyMessage = view === "master" ? "No invites match" : "No matching records found.";
     const tableColSpan = view === "master" ? 5 : view === "church" ? 7 : 8;
 
     const churchAttendeeCount = useMemo(
@@ -582,17 +570,6 @@ export function InviteGroupsSection({
         [rows],
     );
 
-    const updateToolbarMenuPosition = () => {
-        const rect = toolbarMenuTriggerRef.current?.getBoundingClientRect();
-        if (!rect) return;
-
-        setToolbarMenuPosition({
-            left: rect.right - 180,
-            top: rect.bottom + 8,
-            width: 180,
-        });
-    };
-
     const updateRowMenuPosition = (rowKey: string) => {
         const trigger = rowActionTriggerRefs.current[rowKey];
         const rect = trigger?.getBoundingClientRect();
@@ -605,13 +582,6 @@ export function InviteGroupsSection({
         });
     };
 
-    const toggleToolbarMenu = () => {
-        updateToolbarMenuPosition();
-        setToolbarMenuOpen((value) => !value);
-        setRowMenuOpenKey(null);
-        setRowMenuRow(null);
-    };
-
     const toggleRowMenu = (rowKey: string, row: AdminInviteRow) => {
         if (rowMenuOpenKey === rowKey) {
             setRowMenuOpenKey(null);
@@ -622,40 +592,31 @@ export function InviteGroupsSection({
         updateRowMenuPosition(rowKey);
         setRowMenuOpenKey(rowKey);
         setRowMenuRow(row);
-        setToolbarMenuOpen(false);
     };
 
     useEffect(() => {
-        if (!toolbarMenuOpen && !rowMenuOpenKey) return;
+        if (!rowMenuOpenKey) return;
 
         const handlePointerDown = (event: MouseEvent) => {
             const target = event.target as Node;
             const activeRowTrigger = rowMenuOpenKey ? rowActionTriggerRefs.current[rowMenuOpenKey] : null;
 
-            if (
-                toolbarMenuTriggerRef.current?.contains(target) ||
-                toolbarMenuRef.current?.contains(target) ||
-                activeRowTrigger?.contains(target) ||
-                rowMenuRef.current?.contains(target)
-            ) {
+            if (activeRowTrigger?.contains(target) || rowMenuRef.current?.contains(target)) {
                 return;
             }
 
-            setToolbarMenuOpen(false);
             setRowMenuOpenKey(null);
             setRowMenuRow(null);
         };
 
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
-                setToolbarMenuOpen(false);
                 setRowMenuOpenKey(null);
                 setRowMenuRow(null);
             }
         };
 
         const handleReposition = () => {
-            if (toolbarMenuOpen) updateToolbarMenuPosition();
             if (rowMenuOpenKey) updateRowMenuPosition(rowMenuOpenKey);
         };
 
@@ -670,7 +631,7 @@ export function InviteGroupsSection({
             window.removeEventListener("scroll", handleReposition, true);
             window.removeEventListener("resize", handleReposition);
         };
-    }, [toolbarMenuOpen, rowMenuOpenKey]);
+    }, [rowMenuOpenKey]);
 
     const renderActionButton = (rowKey: string, row: AdminInviteRow) => (
         <div className="flex justify-end">
@@ -818,83 +779,126 @@ export function InviteGroupsSection({
             </tr>
         ));
 
+    const moveInvite = async (id: string, category: string | null, position: number) => {
+        if (!onMoveInvite) return;
+        // Undo and Try again outlive the render that made them, so read the current rows.
+        const latest = rowsRef.current;
+        const row = latest.find((item) => item.id === id);
+        if (!row) return;
+        const name = getInviteName(row);
+        const from = { category: row.category ?? null, position: currentPosition(latest, id) };
+        setMoveNotice(null);
+        const result = await onMoveInvite(id, category, position);
+        if (result === false || typeof result === "string") {
+            setMoveNotice({
+                kind: "failed",
+                message: `Could not move ${name}${typeof result === "string" ? `: ${result}` : ""}. It is back where it was.`,
+                onRetry: () => void moveInvite(id, category, position),
+            });
+            return;
+        }
+        if (from.category !== category) {
+            setMoveNotice({
+                kind: "moved",
+                message: movedMessage(name, category ?? noCategoryLabel),
+                onUndo: () => void undoMove(id, name, from),
+            });
+        }
+    };
+
+    /** Puts an invite back in its old category and place. */
+    const undoMove = async (id: string, name: string, from: { category: string | null; position: number }) => {
+        if (!onMoveInvite) return;
+        setMoveNotice(null);
+        const result = await onMoveInvite(id, from.category, from.position);
+        if (result === false || typeof result === "string") {
+            setMoveNotice({
+                kind: "failed",
+                message: `Could not undo moving ${name}${typeof result === "string" ? `: ${result}` : ""}. It is still where you moved it.`,
+                onRetry: () => void undoMove(id, name, from),
+            });
+        }
+    };
+
+    /** A new category only exists through its invites, so it is created with the first one. */
+    const addCategory = async (category: string, firstInvite: string) => {
+        if (!onAddInvite) return;
+        await onAddInvite(firstInvite, category, positionFor(rows, "", category, null));
+        setView("master");
+        setCategoryFilter({ category });
+    };
+
+    const railProps = {
+        stats: categories,
+        total: rows.length,
+        replied: rows.filter((row) => row.rsvp).length,
+        selected: selectedCategory,
+        onSelect: setCategoryFilter,
+        dropTarget: dragMark,
+        onAddCategory: onAddInvite ? addCategory : undefined,
+        addDisabledReason: canReorder ? null : "Clear search and filters first.",
+    };
+
+    const menuItems: Record<"update" | "sync" | "refresh" | "fullscreen" | "export" | "templates", InviteMenuItem> = {
+        update: {
+            label: updatingNotion
+                ? "Updating Notion"
+                : notionWaitingCount
+                  ? `Update Notion (${notionWaitingCount})`
+                  : "Update Notion",
+            icon: CloudUpload,
+            onSelect: onUpdateNotion,
+            disabled: updatingNotion,
+        },
+        sync: {
+            label: notionChangedCount ? `Notion Sync (${notionChangedCount})` : "Notion Sync",
+            icon: CloudDownload,
+            onSelect: onSyncNotion,
+        },
+        refresh: { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
+        fullscreen: {
+            label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
+            icon: isFullscreen ? Minimize2 : Maximize2,
+            onSelect: () => setIsFullscreen((prev) => !prev),
+        },
+        export: { label: "Export CSV", icon: Download, onSelect: () => onExport(visibleMasterRows) },
+        templates: { label: "Edit templates", icon: FileText, to: inviteTemplatesPath },
+    };
+
+    /** The phone and compact-fullscreen menu: every action, since the buttons only show from lg up. */
     const renderMoreMenu = () => (
-        <div ref={moreMenuRef} className="relative lg:hidden">
-            <button
-                ref={moreMenuTriggerRef}
-                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={moreMenuOpen}
-                aria-label="More actions"
-                onClick={() => setMoreMenuOpen((value) => !value)}
-            >
-                <MoreHorizontal size={16} className="shrink-0" />
-            </button>
-            {moreMenuOpen ? (
-                <div
-                    role="menu"
-                    aria-label="More actions"
-                    className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
-                    onKeyDown={handleMoreMenuKeyDown}
-                >
-                    {[
-                        ...(onUpdateNotion
-                            ? [
-                                  {
-                                      label: updatingNotion
-                                          ? "Updating Notion"
-                                          : notionWaitingCount
-                                            ? `Update Notion (${notionWaitingCount})`
-                                            : "Update Notion",
-                                      icon: CloudUpload,
-                                      onSelect: onUpdateNotion,
-                                      disabled: updatingNotion,
-                                  },
-                              ]
-                            : []),
-                        {
-                            label: notionChangedCount ? `Notion Sync (${notionChangedCount})` : "Notion Sync",
-                            icon: CloudDownload,
-                            onSelect: onSyncNotion,
-                            disabled: false,
-                        },
-                        { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
-                        {
-                            label: isFullscreen ? "Exit fullscreen" : "Fullscreen",
-                            icon: isFullscreen ? Minimize2 : Maximize2,
-                            onSelect: () => setIsFullscreen((prev) => !prev),
-                            disabled: false,
-                        },
-                        {
-                            label: "Export CSV",
-                            icon: Download,
-                            onSelect: () => onExport(visibleMasterRows),
-                            disabled: false,
-                        },
-                    ].map(({ label, icon: Icon, onSelect, disabled }) => (
-                        <button
-                            key={label}
-                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
-                            type="button"
-                            role="menuitem"
-                            disabled={disabled}
-                            onClick={() => {
-                                closeMoreMenu(false);
-                                onSelect();
-                            }}
-                        >
-                            <Icon size={16} className="shrink-0" aria-hidden="true" />
-                            {label}
-                        </button>
-                    ))}
-                </div>
-            ) : null}
-        </div>
+        <InviteMoreMenu
+            className="lg:hidden"
+            onOpenChange={setMoreMenuOpen}
+            items={[
+                ...(onUpdateNotion ? [menuItems.update] : []),
+                menuItems.sync,
+                menuItems.refresh,
+                menuItems.fullscreen,
+                menuItems.export,
+                menuItems.templates,
+            ]}
+        />
     );
 
-    const renderFilterPanel = (className: string) => (
+    const renderFilterPanel = (className: string, withCategory = false) => (
         <div id="invite-filters" className={`${className} ${filtersOpen ? "grid" : "hidden"}`}>
+            {withCategory ? (
+                <FilterSelect
+                    value={selectedCategory === null ? "all" : `c:${selectedCategory.category ?? ""}`}
+                    onChange={(value) =>
+                        setCategoryFilter(value === "all" ? null : { category: value.slice(2) || null })
+                    }
+                    ariaLabel="Filter category"
+                >
+                    <option value="all">All categories</option>
+                    {categories.map((stat) => (
+                        <option key={stat.category ?? ""} value={`c:${stat.category ?? ""}`}>
+                            {stat.label}
+                        </option>
+                    ))}
+                </FilterSelect>
+            ) : null}
             <FilterSelect
                 value={rsvpFilter}
                 onChange={(value) => setRsvpFilter(value as RsvpFilter)}
@@ -1049,6 +1053,7 @@ export function InviteGroupsSection({
             </div>
             {renderFilterPanel(
                 "absolute inset-x-0 top-full grid-cols-2 gap-3 border-b border-taupe/15 bg-white p-3 shadow-md",
+                true,
             )}
         </div>
     );
@@ -1069,14 +1074,9 @@ export function InviteGroupsSection({
             {compactFullscreen ? renderFullscreenBar() : null}
 
             {compactFullscreen ? null : (
-                <div className="flex flex-col gap-4">
-                    <div>
-                        <h2 className="font-display text-3xl text-ink">Invites &amp; RSVP</h2>
-                        <p className="mt-1 text-base leading-relaxed text-ink/80">
-                            Add and edit guests here, then invite, edit RSVPs, and check in. Update Notion sends your changes there. Notion Sync brings in and reviews edits made in Notion.
-                        </p>
-                    </div>
-                    <div className="hidden flex-wrap gap-2 lg:flex">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h2 className="min-w-0 flex-1 font-display text-3xl text-ink">Invites &amp; RSVP</h2>
+                    <div className="hidden items-center gap-2 lg:flex">
                         {onUpdateNotion ? (
                             <Button onClick={onUpdateNotion} disabled={updatingNotion} aria-busy={updatingNotion}>
                                 {updatingNotion ? (
@@ -1107,16 +1107,6 @@ export function InviteGroupsSection({
                                 </span>
                             ) : null}
                         </Button>
-                        <Button
-                            variant="secondary"
-                            className="min-w-11 px-3"
-                            onClick={onRefresh}
-                            disabled={refreshing}
-                            aria-label="Refresh invites"
-                            title={refreshing ? "Refreshing" : "Refresh"}
-                        >
-                            <RefreshCw size={16} className={refreshing ? "shrink-0 animate-spin" : "shrink-0"} />
-                        </Button>
                         <button
                             className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
                                 isFullscreen
@@ -1129,96 +1119,96 @@ export function InviteGroupsSection({
                             title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
                         >
                             {isFullscreen ? <Minimize2 size={16} className="shrink-0" /> : <Maximize2 size={16} className="shrink-0" />}
-                            <span className={isFullscreen ? "inline" : "hidden sm:inline"}>
-                                {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-                            </span>
+                            <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
                         </button>
-                        <button
-                            ref={toolbarMenuTriggerRef}
-                            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 px-3 text-ink transition hover:border-ink hover:bg-cream"
-                            type="button"
-                            aria-expanded={toolbarMenuOpen}
-                            aria-label="CSV actions"
-                            title="CSV actions"
-                            onClick={toggleToolbarMenu}
-                        >
-                            <MoreHorizontal size={16} className="shrink-0" />
-                        </button>
+                        <InviteMoreMenu
+                            label="More invite actions"
+                            items={[menuItems.refresh, menuItems.export, menuItems.templates]}
+                        />
                     </div>
                 </div>
             )}
 
+            <div
+                className={
+                    compactFullscreen
+                        ? "contents"
+                        : `mt-3 lg:mt-5 ${isFullscreen ? "flex min-h-0 flex-1 gap-6" : isXl ? "flex gap-6" : ""}`
+                }
+            >
+                {isXl && !compactFullscreen ? <InviteCategoryRail {...railProps} /> : null}
+                <div
+                    className={
+                        compactFullscreen ? "contents" : `min-w-0 flex-1 ${isFullscreen ? "flex min-h-0 flex-col" : ""}`
+                    }
+                >
             {compactFullscreen ? null : (
-                <div className="sticky top-16 z-30 -mx-2 mt-3 border-b border-taupe/15 bg-white px-2 py-3 lg:static lg:mx-0 lg:mt-5 lg:border-0 lg:p-0">
-                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-                        {[
-                            { value: "master", label: "Master", icon: List },
-                            { value: "church", label: "Church", icon: Church },
-                            { value: "dinner", label: "Dinner", icon: Utensils },
-                        ].map(({ value, label, icon: Icon }) => (
+                <div className="sticky top-16 z-30 -mx-2 border-b border-taupe/15 bg-white px-2 py-3 lg:static lg:mx-0 lg:border-0 lg:p-0">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap lg:shrink-0 lg:flex-nowrap">
+                            {[
+                                { value: "master", label: "Master", icon: List },
+                                { value: "church", label: "Church", icon: Church },
+                                { value: "dinner", label: "Dinner", icon: Utensils },
+                            ].map(({ value, label, icon: Icon }) => (
+                                <button
+                                    key={value}
+                                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                        view === value
+                                            ? "border-ink bg-ink text-white shadow-xs"
+                                            : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                                    }`}
+                                    type="button"
+                                    aria-pressed={view === value}
+                                    onClick={() => setView(value as TableView)}
+                                >
+                                    <Icon size={16} className="shrink-0" aria-hidden="true" />
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="flex min-w-0 flex-1 gap-2">
+                            <input
+                                className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                value={filter}
+                                onChange={(event) => onFilterChange(event.target.value)}
+                                placeholder="Filter by name, meal, dietary, remarks"
+                                aria-label="Filter invites"
+                            />
                             <button
-                                key={value}
-                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                    view === value
-                                        ? "border-ink bg-ink text-white shadow-xs"
-                                        : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                                ref={filterButtonRef}
+                                className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
                                 }`}
                                 type="button"
-                                aria-pressed={view === value}
-                                onClick={() => setView(value as TableView)}
+                                aria-expanded={filtersOpen}
+                                aria-controls="invite-filters"
+                                aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
+                                onClick={() => setFiltersOpen((value) => !value)}
                             >
-                                <Icon size={16} className="shrink-0" aria-hidden="true" />
-                                {label}
+                                <SlidersHorizontal size={16} className="shrink-0" />
+                                {activeFilterCount > 0 ? (
+                                    <span className="text-xs font-semibold" data-testid="active-filter-count">
+                                        {activeFilterCount}
+                                    </span>
+                                ) : null}
                             </button>
-                        ))}
+                            {renderMoreMenu()}
+                        </div>
                     </div>
 
-                    <div className="mt-3 flex gap-2 lg:mt-4">
-                        <input
-                            className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                            value={filter}
-                            onChange={(event) => onFilterChange(event.target.value)}
-                            placeholder="Filter by name, meal, dietary, remarks"
-                            aria-label="Filter invites"
-                        />
-                        <button
-                            ref={filterButtonRef}
-                            className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden ${
-                                activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
-                            }`}
-                            type="button"
-                            aria-expanded={filtersOpen}
-                            aria-controls="invite-filters"
-                            aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
-                            onClick={() => setFiltersOpen((value) => !value)}
-                        >
-                            <SlidersHorizontal size={16} className="shrink-0" />
-                            {activeFilterCount > 0 ? (
-                                <span className="text-xs font-semibold" data-testid="active-filter-count">
-                                    {activeFilterCount}
-                                </span>
-                            ) : null}
-                        </button>
-                        {renderMoreMenu()}
-                    </div>
+                    {isXl ? null : <InviteCategoryPicker {...railProps} />}
 
-                    {renderFilterPanel("mt-3 grid-cols-2 gap-3 md:grid-cols-4 lg:grid")}
+                    {renderFilterPanel("mt-3 grid-cols-2 gap-3 md:grid-cols-4")}
                 </div>
             )}
 
             {compactFullscreen ? null : (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink/75">
-                        <span>
-                            <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
-                            {view === "master" ? "invites" : "attendees"}
-                        </span>
-                        <Link
-                            to={inviteTemplatesPath}
-                            className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 transition hover:text-taupe"
-                        >
-                            Edit templates
-                        </Link>
+                    <p className="text-sm text-ink/75">
+                        <strong className="font-semibold text-ink">{visibleRowCount}</strong>{" "}
+                        {view === "master" ? "invites" : "attendees"}
                     </p>
                     {view !== "master" ? (
                         <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
@@ -1237,6 +1227,14 @@ export function InviteGroupsSection({
                 <p className="mt-4 inline-flex items-center gap-2 text-sm text-ink/75">
                     <LoaderCircle size={16} className="animate-spin text-ink" />
                     Refreshing dashboard...
+                </p>
+            ) : null}
+
+            {moveNotice ? <InviteMoveNotice notice={moveNotice} onDismiss={() => setMoveNotice(null)} /> : null}
+
+            {view === "master" && !canReorder && onMoveInvite && onAddInvite && !compactFullscreen ? (
+                <p className="mt-3 hidden text-sm text-ink/70 lg:block">
+                    Clear the search and filters to reorder or add invites.
                 </p>
             ) : null}
 
@@ -1267,7 +1265,7 @@ export function InviteGroupsSection({
                     </div>
                 ) : visibleRowCount === 0 ? (
                     <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
-                        No matching records found.
+                        {emptyMessage}
                         {hasActiveFilters ? (
                             <div className="mt-4 not-italic">
                                 <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
@@ -1280,10 +1278,11 @@ export function InviteGroupsSection({
                     <InviteListEditor
                         pageRows={masterPagination.pageItems}
                         allRows={rows}
-                        canEdit={!hasActiveFilters}
+                        canEdit={canReorder}
+                        showCategoryHeadings={selectedCategory === null}
                         onEditRsvp={onEditRsvp}
                         onInviteMessage={onInviteMessage}
-                        onMoveInvite={onMoveInvite}
+                        onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
                     />
                 ) : view === "church" ? (
@@ -1303,17 +1302,20 @@ export function InviteGroupsSection({
                     <InviteEditorTable
                         pageRows={masterPagination.pageItems}
                         allRows={rows}
-                        canEdit={!hasActiveFilters}
+                        canEdit={canReorder}
                         loading={loading}
+                        showCategoryHeadings={selectedCategory === null}
+                        stepWithinCategory={selectedCategory !== null}
+                        onDragMarkChange={setDragMark}
                         renderActions={(row) => renderActionButton(row.id, row)}
                         onInviteMessage={onInviteMessage}
-                        onMoveInvite={onMoveInvite}
+                        onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
                         onToggleGuestInvited={onToggleGuestInvited}
                         onRemoveGuest={onRemoveGuest}
                         emptyState={
                             <>
-                                No matching records found.
+                                {emptyMessage}
                                 {hasActiveFilters ? (
                                     <div className="mt-4 not-italic">
                                         <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
@@ -1412,6 +1414,12 @@ export function InviteGroupsSection({
                 )}
             </div>
 
+            {view === "master" && !compactFullscreen ? (
+                <div className="mt-3 hidden lg:block">
+                    <NotionLegend />
+                </div>
+            ) : null}
+
             {loading ? null : (
                 <Pagination
                     page={activePagination.page}
@@ -1423,33 +1431,8 @@ export function InviteGroupsSection({
                     compact={compactFullscreen}
                 />
             )}
-
-            {toolbarMenuOpen
-                ? createPortal(
-                      <div
-                          ref={toolbarMenuRef}
-                          className="fixed z-100 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
-                          style={{
-                              left: toolbarMenuPosition.left,
-                              top: toolbarMenuPosition.top,
-                              width: toolbarMenuPosition.width,
-                          }}
-                      >
-                          <button
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
-                              type="button"
-                              onClick={() => {
-                                  setToolbarMenuOpen(false);
-                                  onExport(visibleMasterRows);
-                              }}
-                          >
-                              <Download size={16} className="shrink-0" />
-                              Download CSV
-                          </button>
-                      </div>,
-                      document.body,
-                  )
-                : null}
+                </div>
+            </div>
 
             {rowMenuOpenKey && rowMenuRow
                 ? createPortal(
