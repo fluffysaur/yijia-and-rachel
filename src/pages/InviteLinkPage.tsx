@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../components/auth/AuthContext";
+import { EntryGate } from "../components/auth/EntryGate";
 import { useSiteContent } from "../components/content/ContentContext";
 import { InviteOpening, type InviteLoadError } from "../components/invite/InviteOpening";
 import { useRsvpModal } from "../components/RsvpModalContext";
@@ -16,37 +17,71 @@ const invalidLinkState = { inviteLink: "invalid" } as const;
 /** Router state that tells the home page to fade in from the white the invite card faded to. */
 const fromInviteState = { fromInvite: true } as const;
 
+/** The password page's line on a bare `/invite`, where the guest lost the link's password rather than mistyped it. */
+const bareLinkIntro = "Enter the password from your invitation to open it.";
+
 /**
  * Landing page for a personal invite link (`/invite#<password>`): signs the guest in without typing,
  * then shows their sealed envelope. The password sits after `#`, so it never reaches the server logs;
  * it is wiped from the address straight away.
+ *
+ * A bare `/invite` (a link preview tap that dropped the `#`, or a typed address) asks for the password
+ * here, then opens the envelope. A guest who is already signed in goes straight to their envelope.
  */
 export function InviteLinkPage() {
-    const { role, signIn } = useAuth();
-    const { openRsvp } = useRsvpModal();
-    const { status: contentStatus, content, retry: retryContent } = useSiteContent();
+    const { role } = useAuth();
     const location = useLocation();
-    const navigate = useNavigate();
     // Read once, before the hash is wiped. An admin who taps a guest's link stays signed in as admin.
     const [password] = useState(() => parseInviteLinkHash(location.hash));
+    const [hadHash] = useState(() => location.hash.length > 1);
     const [startedAsAdmin] = useState(role === "admin");
+
+    if (startedAsAdmin) {
+        return (
+            <Navigate
+                to="/admin"
+                replace
+            />
+        );
+    }
+
+    if (password) return <LinkSignIn password={password} />;
+
+    // Something after `#` that is not a password: a broken link.
+    if (hadHash) {
+        return (
+            <Navigate
+                to="/"
+                replace
+                state={invalidLinkState}
+            />
+        );
+    }
+
+    return (
+        <EntryGate intro={bareLinkIntro}>
+            <SignedInInvite />
+        </EntryGate>
+    );
+}
+
+/** Signs the guest in with the link's password, then shows their envelope. */
+function LinkSignIn({ password }: { password: string }) {
+    const { signIn } = useAuth();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [failure, setFailure] = useState<string | null>(null);
-    // The guest's invite once signed in; the envelope opens when the site copy has loaded too.
     const [invite, setInvite] = useState<InviteWithRsvp | null>(null);
     const [attempt, setAttempt] = useState(0);
 
-    // Otherwise <Navigate> below replaces the whole entry, hash included.
-    const signingIn = Boolean(password) && !startedAsAdmin;
-
+    // Wipe the password from the address and history.
     useEffect(() => {
-        if (signingIn && location.hash) {
+        if (location.hash) {
             navigate({ pathname: location.pathname, search: location.search }, { replace: true });
         }
-    }, [location.hash, location.pathname, location.search, navigate, signingIn]);
+    }, [location.hash, location.pathname, location.search, navigate]);
 
     useEffect(() => {
-        if (!signingIn || !password) return;
-
         let active = true;
         signIn(password, { via: "link" })
             .then(async (session) => {
@@ -71,47 +106,76 @@ export function InviteLinkPage() {
         return () => {
             active = false;
         };
-    }, [attempt, navigate, password, signIn, signingIn]);
+    }, [attempt, navigate, password, signIn]);
+
+    return (
+        <InviteStage
+            invite={invite}
+            signInError={
+                failure
+                    ? {
+                          message: failure,
+                          onRetry: () => {
+                              setFailure(null);
+                              setAttempt((value) => value + 1);
+                          },
+                          onPassword: () => navigate("/", { replace: true }),
+                      }
+                    : null
+            }
+        />
+    );
+}
+
+/** The signed-in guest's envelope, on a bare `/invite`. */
+function SignedInInvite() {
+    const { session } = useAuth();
+    const navigate = useNavigate();
+    const groupId = session?.inviteGroupId ?? null;
+    const [invite, setInvite] = useState<InviteWithRsvp | null>(null);
+
+    useEffect(() => {
+        let active = true;
+        // If the envelope's details will not load, the site still opens.
+        const load = groupId ? getInviteWithRsvp(groupId).catch(() => null) : Promise.resolve(null);
+        void load.then((found) => {
+            if (!active) return;
+            if (found) {
+                setInvite(found);
+            } else {
+                navigate("/", { replace: true });
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+    }, [groupId, navigate]);
+
+    return (
+        <InviteStage
+            invite={invite}
+            signInError={null}
+        />
+    );
+}
+
+/** One stage throughout: the winged letter flies while the invite loads, then lands as the sealed envelope. */
+function InviteStage({ invite, signInError }: { invite: InviteWithRsvp | null; signInError: InviteLoadError | null }) {
+    const { role } = useAuth();
+    const { openRsvp } = useRsvpModal();
+    const { status: contentStatus, content, retry: retryContent } = useSiteContent();
+    const navigate = useNavigate();
 
     // The envelope needs the lunch and dinner details, so a failed load stops here with a retry.
     const contentFailed = Boolean(invite) && contentStatus === "error";
-    const failureMessage = contentFailed ? "We couldn't load your invitation details. Check your connection and try again." : failure;
-
-    if (startedAsAdmin) {
-        return (
-            <Navigate
-                to="/admin"
-                replace
-            />
-        );
-    }
-
-    if (!password) {
-        return (
-            <Navigate
-                to="/"
-                replace
-                state={invalidLinkState}
-            />
-        );
-    }
-
-    const loadError: InviteLoadError | null = failureMessage
+    const loadError: InviteLoadError | null = contentFailed
         ? {
-              message: failureMessage,
-              onRetry: () => {
-                  if (contentFailed) {
-                      retryContent();
-                      return;
-                  }
-                  setFailure(null);
-                  setAttempt((value) => value + 1);
-              },
-              onPassword: contentFailed ? undefined : () => navigate("/", { replace: true }),
+              message: "We couldn't load your invitation details. Check your connection and try again.",
+              onRetry: retryContent,
           }
-        : null;
+        : signInError;
 
-    // One stage throughout: the winged letter flies while we sign in, then lands as the sealed envelope.
     return (
         <InviteOpening
             invitation={invite && contentStatus === "ready" ? buildInvitation(content, role, invite) : null}

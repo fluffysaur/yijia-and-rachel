@@ -101,6 +101,35 @@ test.describe("Personal invite link", () => {
         await expect(page.getByRole("heading", { level: 1, name: /Yi Jia & Rachel/ })).toBeFocused();
     });
 
+    test("asks for the password on a bare /invite, then opens the envelope", async ({ page }) => {
+        // A link preview tap can drop the #password.
+        await page.goto("/invite");
+
+        await expect(page.getByText("Enter the password from your invitation to open it.")).toBeVisible();
+        await expect(page.getByRole("alert")).toHaveCount(0);
+        await page.getByPlaceholder("Password").fill("daniel-tan-maple");
+        await page.getByRole("button", { name: "Enter" }).click();
+
+        await expect(page.getByRole("button", { name: "Open your invitation" })).toBeEnabled();
+        await expect(page).toHaveURL(/\/invite$/);
+    });
+
+    test("shows a signed-in guest their envelope again on a bare /invite", async ({ page }) => {
+        await page.goto("/invite#daniel-tan-maple");
+        await expect(page.getByRole("button", { name: "Open your invitation" })).toBeEnabled();
+
+        await page.goto("/invite");
+        await expect(page.getByRole("button", { name: "Open your invitation" })).toBeEnabled();
+        await expect(page.getByText(gateText)).toBeHidden();
+    });
+
+    test("opens the admin dashboard when the admin signs in on a bare /invite", async ({ page }) => {
+        await page.goto("/invite");
+        await page.getByPlaceholder("Password").fill("admin");
+        await page.getByRole("button", { name: "Enter" }).click();
+        await expect(page).toHaveURL(/\/admin$/);
+    });
+
     test("sends an outdated link to the password page with a note", async ({ page }) => {
         await page.goto("/invite#no-such-password");
 
