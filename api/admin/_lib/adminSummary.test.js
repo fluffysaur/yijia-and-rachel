@@ -10,6 +10,7 @@ const guest = (overrides = {}) => ({
   dinnerAttending: false,
   dinnerMeal: "Standard (Chinese Banquet)",
   notionRsvpStatus: null,
+  suggestedName: null,
   ...overrides,
 });
 
@@ -22,5 +23,15 @@ describe("server admin summary", () => {
       { rsvp: null, guests: [guest({ dinnerInvited: false })] },
     ];
     expect(buildAdminSummary(rows)).toEqual(buildClientSummary(rows));
+  });
+
+  it("counts guests with a name fix waiting, the same on both sides", () => {
+    const rows = [
+      { rsvp: null, guests: [guest({ suggestedName: "Daniel Wei Tan" }), guest({ isPlusOne: true })] },
+      { rsvp: { id: "a" }, guests: [guest({ suggestedName: "Marcus Lee Jun Hao" }), guest({ suggestedName: "Sam" })] },
+      { rsvp: null, guests: [guest()] },
+    ];
+    expect(buildAdminSummary(rows).nameFixes).toBe(3);
+    expect(buildClientSummary(rows).nameFixes).toBe(3);
   });
 });

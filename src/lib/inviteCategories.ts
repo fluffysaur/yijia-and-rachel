@@ -35,7 +35,7 @@ export function categoryFilterLabel(stats: CategoryStat[], filter: CategoryFilte
     return stats.find((stat) => stat.category === filter.category)?.label ?? null;
 }
 
-export type SummaryLine = { replied: number; total: number; church: number; dinner: number; notInvited: number };
+export type SummaryLine = { replied: number; total: number; church: number; dinner: number; notInvited: number; nameFixes: number };
 
 /** The numbers on the one-line summary above the invites. */
 export function summaryLine(summary: AdminSummary, rows: AdminInviteRow[]): SummaryLine {
@@ -44,6 +44,7 @@ export function summaryLine(summary: AdminSummary, rows: AdminInviteRow[]): Summ
         total: summary.totalInviteGroups,
         church: summary.church.attending,
         dinner: summary.dinner.attending,
+        nameFixes: summary.nameFixes ?? 0,
         notInvited: rows.filter((row) => getInviteStatus(row) === "notInvited").length,
     };
 }

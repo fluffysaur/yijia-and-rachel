@@ -44,6 +44,12 @@ export function TableTag({ tone = "neutral", className = "", ...props }: { tone?
     );
 }
 
+/** Marks an invite where a guest suggested how their name should be written, until an admin settles it. */
+export function NameFixBadge({ row }: { row: { guests: Pick<InviteGuest, "suggestedName">[] } }) {
+    if (!row.guests.some((guest) => guest.suggestedName)) return null;
+    return <TableTag tone="sage">Name fix</TableTag>;
+}
+
 /** Tag marking a +1 or child slot, the same wherever a name is shown. */
 export function SlotTag({
     guest,

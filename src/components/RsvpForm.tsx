@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "./Button";
 import { DietaryField } from "./DietaryField";
+import { NameFixButton, NameFixTag } from "./NameFixSheet";
 import {
   dinnerMealOptions,
   getGuestDisplayName,
@@ -39,6 +40,7 @@ export function RsvpForm({
     submitting,
     submitLabel = "Submit RSVP",
     dinnerNote,
+    onSuggestNameFix,
 }: {
     inviteGroup: InviteGroup;
     initialRsvp?: RsvpResponse | null;
@@ -47,6 +49,8 @@ export function RsvpForm({
     submitLabel?: string;
     // Dinner guidance comes from the signed-in session, not the bundle.
     dinnerNote?: string;
+    /** Sends a guest's suggested name fix; rejects when it could not be saved. Hides the pencil when left out. */
+    onSuggestNameFix?: (guestId: string, suggestedName: string) => Promise<string>;
 }) {
     const hasDinnerInvite = inviteGroup.guests.some((guest) => guest.dinnerInvited);
 
@@ -72,6 +76,8 @@ export function RsvpForm({
         buildInitialChoices(inviteGroup, initialRsvp),
     );
     const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+    // Fixes sent from this form (guestId -> suggested name), on top of any already pending on the invite.
+    const [sentFixes, setSentFixes] = useState<Record<string, string>>({});
 
     const allErrors = useMemo(() => {
         const errors = [...validateRsvpDraft(inviteGroup, draft).errors];
@@ -193,16 +199,39 @@ export function RsvpForm({
                             ? guestDraft.customName.trim() || guest.name.trim() || "Plus One"
                             : getGuestDisplayName(guest);
 
+                        // Main guests only: a +1's name is already theirs to type.
+                        const canFixName = Boolean(onSuggestNameFix) && !guest.isPlusOne;
+                        const pendingFix = sentFixes[guest.id] ?? guest.suggestedName ?? null;
+
                         return (
                             <div
                                 key={guest.id}
                                 className="rounded-xs border border-taupe/15 bg-white p-4"
                             >
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-medium text-ink">{headingLabel}</span>
+                                <div className="flex items-center gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <span className="font-medium text-ink">{headingLabel}</span>
+                                        {pendingFix ? (
+                                            <p className="mt-1">
+                                                <NameFixTag name={pendingFix} />
+                                            </p>
+                                        ) : null}
+                                    </div>
                                     {guest.isPlusOne ? (
-                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
+                                        <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
                                             +1
+                                        </span>
+                                    ) : null}
+                                    {canFixName ? (
+                                        <span className="-my-2 shrink-0">
+                                            <NameFixButton
+                                                guestName={guest.name}
+                                                pendingName={pendingFix}
+                                                onSend={async (name) => {
+                                                    const saved = (await onSuggestNameFix?.(guest.id, name)) ?? name;
+                                                    setSentFixes((current) => ({ ...current, [guest.id]: saved }));
+                                                }}
+                                            />
                                         </span>
                                     ) : null}
                                 </div>

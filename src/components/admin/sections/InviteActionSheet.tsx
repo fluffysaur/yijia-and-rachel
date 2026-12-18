@@ -1,11 +1,12 @@
 import { Church, Utensils } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../Button";
-import { getInviteName } from "../../../types/rsvp";
+import { getGuestDisplayName, getInviteName, type InviteGuest } from "../../../types/rsvp";
 import { getTableStatus, tableStatusLabels } from "../../../lib/inviteStatus";
 import { useDialogFocus } from "../../../lib/useDialogFocus";
 import type { AdminInviteRow } from "../types";
 import { StatusIcon } from "./inviteEditorParts";
+import { NameFixReview, type NameFixDecision } from "./NameFixReview";
 
 const actionClass =
     "flex min-h-12 w-full cursor-pointer items-center border-t border-taupe/15 px-1 text-left text-base text-ink transition hover:bg-cream/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40";
@@ -19,6 +20,7 @@ export function InviteActionSheet({
     onMoveUp,
     onMoveDown,
     onDelete,
+    onResolveNameFix,
 }: {
     row: AdminInviteRow;
     onClose: () => void;
@@ -29,6 +31,8 @@ export function InviteActionSheet({
     onMoveDown?: (() => void) | null;
     /** Removes the invite (the page shows an Undo bar); left out when removing is not available. */
     onDelete?: (row: AdminInviteRow) => void;
+    /** Accepts (renames the guest) or dismisses a guest's suggested name fix; resolves once saved. */
+    onResolveNameFix?: (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => Promise<void>;
 }) {
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -86,6 +90,19 @@ export function InviteActionSheet({
                         {dinnerCount}
                     </span>
                 </p>
+                {onResolveNameFix
+                    ? row.guests
+                          .filter((guest) => guest.suggestedName)
+                          .map((guest) => (
+                              <div key={guest.id} className="mt-4">
+                                  <NameFixReview
+                                      guestName={getGuestDisplayName(guest)}
+                                      suggestedName={guest.suggestedName ?? ""}
+                                      onDecide={(decision) => onResolveNameFix(row, guest, decision)}
+                                  />
+                              </div>
+                          ))
+                    : null}
                 <Button
                     className="mt-4 w-full"
                     onClick={() => {

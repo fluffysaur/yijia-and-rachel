@@ -337,6 +337,39 @@ describe("InviteGroupsSection", () => {
     expect(handleToggleCheckIn).toHaveBeenCalledWith(mockRows[0], "dinner", "guest-alice");
   });
 
+  it("badges invites with a name fix and lets the sheet accept or dismiss it", async () => {
+    const withFix: AdminInviteRow = {
+      ...mockRows[0],
+      guests: [{ ...mockRows[0].guests[0], suggestedName: "Alice Mei Tan" }, ...mockRows[0].guests.slice(1)],
+    };
+    const onResolveNameFix = vi.fn().mockResolvedValue(undefined);
+    render(
+      <InviteGroupsSection
+        rows={[withFix, { ...mockRows[0], id: "invite-plain", groupName: "Zed Plain", guests: [{ ...mockRows[0].guests[0], id: "guest-zed", name: "Zed Plain" }] }]}
+        filter=""
+        onFilterChange={vi.fn()}
+        onSyncNotion={vi.fn()}
+        onRefresh={vi.fn()}
+        loading={false}
+        refreshing={false}
+        onExport={vi.fn()}
+        onToggleCheckIn={vi.fn()}
+        onInviteMessage={vi.fn()}
+        onEditRsvp={vi.fn()}
+        onResolveNameFix={onResolveNameFix}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: "Invites list" });
+    expect(within(list).getAllByText("Name fix")).toHaveLength(1);
+    fireEvent.click(within(list).getByRole("button", { name: /^Open Alice Tan/ }));
+    const sheet = screen.getByRole("dialog");
+    fireEvent.click(within(within(sheet).getByRole("group", { name: "Name fix for Alice Tan" })).getByRole("button", { name: "Accept" }));
+    await vi.waitFor(() =>
+      expect(onResolveNameFix).toHaveBeenCalledWith(withFix, withFix.guests[0], { type: "accept", name: "Alice Mei Tan" }),
+    );
+  });
+
   it("renders mobile empty-state message outside the desktop-only table when no records match", () => {
     render(
       <InviteGroupsSection

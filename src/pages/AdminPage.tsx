@@ -41,6 +41,7 @@ import { useDelayedInviteRemoval } from "../components/admin/useDelayedInviteRem
 import { InviteRemovedBar } from "../components/admin/sections/InviteRemovedBar";
 import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "../lib/inviteList";
 import { summaryLine } from "../lib/inviteCategories";
+import type { NameFixDecision } from "../components/admin/sections/NameFixReview";
 import { controlHeightClass } from "../components/admin/controlStyles";
 
 type AdminTab = "overview" | "check-in" | "content" | "settings";
@@ -344,6 +345,23 @@ export function AdminPage() {
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to add the invite.");
         }
+    };
+
+    /** Accept (renames the guest, flagging the invite for Notion) or dismiss a guest's suggested name fix. */
+    const resolveNameFix = async (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => {
+        const saved = await updateAdminInviteGroup({
+            id: row.id,
+            invitePassword: row.invitePassword ?? "",
+            notes: row.notes ?? "",
+            guests: [],
+            ...(decision.type === "accept"
+                ? { acceptNameFixes: [{ guestId: guest.id, name: decision.name }] }
+                : { dismissNameFixGuestIds: [guest.id] }),
+        });
+        setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+        setSummary((current) =>
+            current ? { ...current, nameFixes: Math.max(0, (current.nameFixes ?? 0) - 1) } : current,
+        );
     };
 
     const toggleGuestInvited = async (
@@ -719,6 +737,7 @@ export function AdminPage() {
                                     onAddInvite={addInvite}
                                     onRemoveGuest={(row, guest) => void removeGuest(row, guest)}
                                     onRemoveInvite={removeInvite}
+                                    onResolveNameFix={resolveNameFix}
                                     onToggleGuestInvited={(row, guest, event, value) =>
                                         void toggleGuestInvited(row, guest, event, value)
                                     }

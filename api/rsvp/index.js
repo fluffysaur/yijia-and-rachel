@@ -32,6 +32,7 @@ export function toGuestInvite(invite) {
       dinnerCheckedIn: guest.dinnerCheckedIn,
       notionPageId: null,
       tableName: null,
+      suggestedName: guest.suggestedName,
     })),
   };
 }
@@ -68,8 +69,42 @@ function cleanGuests(value) {
     }));
 }
 
+/** Compare names the way a guest would: ignoring case and extra spaces. */
+const sameName = (a, b) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Save a guest's suggested name fix (one pending per guest; a new one replaces the old). Only the
+ * session invite's main guests can be fixed, and the official name is never written here.
+ * Returns an error message, or null once saved.
+ */
+async function saveNameSuggestion(supabase, inviteGroupId, body) {
+  const guestId = typeof body?.guestId === "string" ? body.guestId : "";
+  const suggested = typeof body?.suggestedName === "string" ? body.suggestedName.trim().replace(/\s+/g, " ") : "";
+  const { data: guest, error } = await supabase
+    .from("invite_guests")
+    .select("*")
+    .eq("id", guestId)
+    .eq("invite_group_id", inviteGroupId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!guest || guest.is_plus_one || (guest.slot_type ?? "guest") !== "guest") {
+    return { status: 404, message: "We couldn't find that guest on your invite." };
+  }
+  if (!suggested) return { status: 400, message: "Type the name as it should read." };
+  if (suggested.length > 120) return { status: 400, message: "That name is too long." };
+  if (sameName(suggested, String(guest.name ?? ""))) return { status: 400, message: "That's how we have it already." };
+
+  const { error: updateError } = await supabase
+    .from("invite_guests")
+    .update({ suggested_name: suggested, suggested_name_at: new Date().toISOString() })
+    .eq("id", guest.id)
+    .eq("invite_group_id", inviteGroupId);
+  if (updateError) throw updateError;
+  return null;
+}
+
 export default async function handler(req, res) {
-  if (!jsonMethod(req, res, ["GET", "POST"])) return;
+  if (!jsonMethod(req, res, ["GET", "POST", "PATCH"])) return;
 
   const session = readBearerSession(req);
   if (!session) {
@@ -83,6 +118,14 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getServiceClient();
+
+    if (req.method === "PATCH") {
+      const failure = await saveNameSuggestion(supabase, session.inviteGroupId, req.body);
+      if (failure) {
+        res.status(failure.status).json({ error: failure.message });
+        return;
+      }
+    }
 
     if (req.method === "POST") {
       const { error } = await supabase.rpc("submit_guest_rsvp", {

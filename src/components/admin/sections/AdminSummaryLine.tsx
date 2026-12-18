@@ -34,6 +34,11 @@ export function AdminSummaryLine({
             <span>
                 <span className={figure}>{line.notInvited}</span> not invited yet
             </span>
+            {line.nameFixes > 0 ? (
+                <span>
+                    <span className={figure}>{line.nameFixes}</span> name {line.nameFixes === 1 ? "fix" : "fixes"} to review
+                </span>
+            ) : null}
             <span className="ml-auto inline-flex items-center gap-1 text-sm text-taupe">
                 {open ? "Hide details" : "Details"}
                 <ChevronDown size={16} aria-hidden="true" className={open ? "rotate-180" : ""} />

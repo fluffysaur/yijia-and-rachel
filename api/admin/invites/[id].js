@@ -31,6 +31,24 @@ function cleanGuest(guest) {
 
 const addableSlots = new Set(["plus_one", "child"]);
 
+const clearedSuggestion = { suggested_name: null, suggested_name_at: null };
+
+async function readSavedInvite(supabase, id) {
+  const { data: finalGuests, error: finalGuestsError } = await supabase
+    .from("invite_guests")
+    .select("*")
+    .eq("invite_group_id", id)
+    .order("sort_order", { ascending: true });
+  if (finalGuestsError) throw finalGuestsError;
+  const { data: savedGroup, error: savedGroupError } = await supabase
+    .from("invite_groups")
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (savedGroupError) throw savedGroupError;
+  return mapInviteGroup(savedGroup, finalGuests ?? []);
+}
+
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["PUT", "DELETE"])) return;
   if (!requireAdmin(req, res)) return;
@@ -65,6 +83,24 @@ export default async function handler(req, res) {
     }
 
     const input = req.body || {};
+
+    // Dismissing a guest's name fix only clears the suggestion: nothing about the invite changed, so
+    // it is not flagged for Notion. It never touches the column unless there is something to clear.
+    if (Array.isArray(input.dismissNameFixGuestIds)) {
+      const dismissIds = input.dismissNameFixGuestIds.map(String);
+      if (dismissIds.length) {
+        const { error: dismissError } = await supabase
+          .from("invite_guests")
+          .update(clearedSuggestion)
+          .eq("invite_group_id", req.query.id)
+          .in("id", dismissIds);
+        if (dismissError) throw dismissError;
+      }
+      const invite = await readSavedInvite(supabase, req.query.id);
+      res.status(200).json({ invite, notionPending: invite.notionSyncPending });
+      return;
+    }
+
     const invitePassword = String(input.invitePassword || input.invite_password || "").trim();
     const rawGuests = Array.isArray(input.guests) ? input.guests : [];
 
@@ -84,7 +120,7 @@ export default async function handler(req, res) {
     const currentGuests = (allGuests ?? []).filter((guest) => !removedIds.has(guest.id));
 
     const newName = typeof input.groupName === "string" ? input.groupName.trim() : "";
-    const groupName = newName || currentGroup.group_name;
+    let groupName = newName || currentGroup.group_name;
     const hasCategory = Object.hasOwn(input, "category");
     const category = hasCategory ? cleanCategory(input.category) : (currentGroup.category ?? null);
     const reorder = (hasCategory && category !== (currentGroup.category ?? null)) || Number.isInteger(input.position);
@@ -103,6 +139,21 @@ export default async function handler(req, res) {
         dinnerAttending: Boolean(dinnerInvited && guest.dinnerAttending),
       };
     });
+
+    // Accepting a guest's name fix (the admin may edit it first) renames that main guest like any admin
+    // edit, so it is flagged for Notion below. A one-person invite keeps its name in step with its host.
+    const acceptedFixes = (Array.isArray(input.acceptNameFixes) ? input.acceptNameFixes : [])
+      .map((fix) => ({ guestId: String(fix?.guestId ?? ""), name: String(fix?.name ?? "").trim().replace(/\s+/g, " ") }))
+      .filter((fix) => fix.guestId && fix.name);
+    const acceptedIds = [];
+    let acceptedGroupName = null;
+    for (const fix of acceptedFixes) {
+      const target = cleanedGuests.find((guest) => guest.id === fix.guestId && !guest.isPlusOne && (guest.slotType ?? "guest") === "guest");
+      if (!target) continue;
+      if (target.name === currentGroup.group_name) acceptedGroupName = fix.name;
+      target.name = fix.name;
+      acceptedIds.push(target.id);
+    }
 
     const normalizedPassword = normalizeInvitePassword(invitePassword);
     if (!invitePassword || !normalizedPassword) {
@@ -126,6 +177,8 @@ export default async function handler(req, res) {
       const host = cleanedGuests.find((guest) => !guest.isPlusOne && guest.name === currentGroup.group_name);
       if (host) host.name = newName;
     }
+
+    if (acceptedGroupName && !newName) groupName = acceptedGroupName;
 
     const now = new Date().toISOString();
     // New +1 or child slots from the editor go last on the invite; Notion gets them in the next update.
@@ -194,6 +247,15 @@ export default async function handler(req, res) {
       if (upsertError) throw upsertError;
     }
 
+    if (acceptedIds.length) {
+      const { error: clearError } = await supabase
+        .from("invite_guests")
+        .update(clearedSuggestion)
+        .eq("invite_group_id", req.query.id)
+        .in("id", acceptedIds);
+      if (clearError) throw clearError;
+    }
+
     if (removedGuests.length) {
       // Slots have no Notion page of their own; the next Notion update renumbers the host's slot keys and
       // lowers its +1 / kids counts.
@@ -234,20 +296,9 @@ export default async function handler(req, res) {
 
     const { notionPending } = await markInvitesPending(supabase, req.query.id, movedIds);
 
-    const { data: finalGuests, error: finalGuestsError } = await supabase
-      .from("invite_guests")
-      .select("*")
-      .eq("invite_group_id", req.query.id)
-      .order("sort_order", { ascending: true });
-    if (finalGuestsError) throw finalGuestsError;
-    const { data: savedGroup, error: savedGroupError } = await supabase
-      .from("invite_groups")
-      .select("*")
-      .eq("id", req.query.id)
-      .single();
-    if (savedGroupError) throw savedGroupError;
+    const invite = await readSavedInvite(supabase, req.query.id);
 
-    res.status(200).json({ invite: mapInviteGroup(savedGroup, finalGuests ?? []), notionPending });
+    res.status(200).json({ invite, notionPending });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Unable to update invite." });
   }
