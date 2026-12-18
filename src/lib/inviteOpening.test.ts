@@ -19,6 +19,7 @@ const lunchContent = { ceremony: demoContent.ceremony, dinner: null };
 describe("buildInvitation", () => {
     it("addresses the envelope and lists only the lunch for a lunch invite", () => {
         expect(buildInvitation(lunchContent, "lunch", { inviteGroup, rsvp: null })).toEqual({
+            groupKey: "g-1",
             addressee: "Alex Lim & family",
             events: [demoContent.ceremony],
             replied: false,

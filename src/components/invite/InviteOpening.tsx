@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
 import { LetterWings } from "../WingedLetter";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
 import {
     createInviteSoundPlayer,
+    markInviteSeen,
+    readInviteSeen,
     readInviteSoundMuted,
     writeInviteSoundMuted,
     type InviteSound,
@@ -70,7 +72,8 @@ const petalCount = { mobile: 6, desktop: 10 };
  * The stage a personal invite link opens on. While the guest signs in it shows a winged letter flying in
  * loops; once the invitation is ready the letter swoops to the centre and becomes the sealed envelope (the
  * same drawing, so nothing jumps). Tapping the seal plays the opening: the folded note card rises out,
- * the envelope glides away and the card unfolds. It always plays through, so a stray tap can't skip it.
+ * the envelope glides away and the card unfolds. The first opening on a device always plays through, so a
+ * stray tap can't skip it; once it has, later opens show a Skip button from the moment the invitation is ready.
  * Reduced motion shows a still letter, fades to the envelope and opens straight to the card.
  */
 export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite }: InviteOpeningProps) {
@@ -104,6 +107,10 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
 
     useEffect(() => clearTimers, [clearTimers]);
 
+    // Whether this device has already watched this group's opening in full (read once per group).
+    const groupKey = invitation?.groupKey;
+    const seenBefore = useMemo(() => (groupKey ? readInviteSeen(groupKey) : false), [groupKey]);
+
     // Load the clips while the guest looks at the envelope, so each cue sounds on time.
     useEffect(() => {
         if (reducedMotion) return;
@@ -118,6 +125,11 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
     useEffect(() => {
         if (phase === "open") headingRef.current?.focus({ preventScroll: true });
     }, [phase]);
+
+    // Remember a full opening (not a reduced-motion fade, not a skip).
+    useEffect(() => {
+        if (phase === "open" && arrival === "sequence" && !reducedMotion && groupKey) markInviteSeen(groupKey);
+    }, [phase, arrival, reducedMotion, groupKey]);
 
     // The seal wakes once the letter has landed. A timer, not `animationend`, so it can't be missed.
     useEffect(() => {
@@ -185,6 +197,16 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         writeInviteSoundMuted(next);
     };
 
+    /** Jump to the open card: stop pending steps and sounds, then let the heading take focus. */
+    const skip = () => {
+        clearTimers();
+        playerRef.current?.close();
+        playerRef.current = null;
+        setPetals(false);
+        setArrival("fade");
+        setPhase("open");
+    };
+
     /** Fade to white, then continue with the page scrolled back to the top. */
     const leave = (next: () => void) => {
         const go = () => {
@@ -207,6 +229,20 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
             data-reduced={reducedMotion ? "" : undefined}
             data-flew={cameFromLoader ? "" : undefined}
         >
+            {!reducedMotion && seenBefore && phase !== "open" && phase !== "loading" && phase !== "error" && (
+                <button
+                    type="button"
+                    className="absolute right-16 top-4 z-40 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-ivory/30 px-4 text-label uppercase tracking-[0.14em] text-ivory transition-colors duration-300 hover:bg-ivory/10"
+                    onClick={skip}
+                >
+                    Skip
+                    <SkipForward
+                        aria-hidden="true"
+                        className="size-4"
+                    />
+                </button>
+            )}
+
             {!reducedMotion && (
                 <button
                     type="button"

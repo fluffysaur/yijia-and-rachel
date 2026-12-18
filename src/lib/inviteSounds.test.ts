@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     createInviteSoundPlayer,
     inviteSoundMutedKey,
+    markInviteSeen,
+    readInviteSeen,
     readInviteSoundMuted,
     writeInviteSoundMuted,
 } from "./inviteSounds";
@@ -20,6 +22,23 @@ describe("invite sounds", () => {
         expect(readInviteSoundMuted()).toBe(true);
         writeInviteSoundMuted(false);
         expect(readInviteSoundMuted()).toBe(false);
+    });
+
+    it("remembers an opening per group and never throws when storage fails", () => {
+        expect(readInviteSeen("group-maple")).toBe(false);
+        markInviteSeen("group-maple");
+        expect(readInviteSeen("group-maple")).toBe(true);
+        expect(readInviteSeen("group-oak")).toBe(false);
+        const broken = {
+            getItem: () => {
+                throw new Error("denied");
+            },
+            setItem: () => {
+                throw new Error("denied");
+            },
+        } as unknown as Storage;
+        expect(() => markInviteSeen("group-maple", broken)).not.toThrow();
+        expect(readInviteSeen("group-maple", broken)).toBe(false);
     });
 
     describe("player with Web Audio", () => {

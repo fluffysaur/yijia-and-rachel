@@ -33,6 +33,26 @@ export function writeInviteSoundMuted(muted: boolean, storage: Storage = localSt
     }
 }
 
+/** Per-group storage name, so families sharing a phone each get a first opening. */
+const inviteSeenName = (groupKey: string) => `wedding-invite-opened:${groupKey}`;
+
+/** True once this device has seen the invite group's envelope open in full. Any storage failure counts as not seen. */
+export function readInviteSeen(groupKey: string, storage: Storage = localStorage): boolean {
+    try {
+        return storage.getItem(inviteSeenName(groupKey)) === "true";
+    } catch {
+        return false;
+    }
+}
+
+export function markInviteSeen(groupKey: string, storage: Storage = localStorage) {
+    try {
+        storage.setItem(inviteSeenName(groupKey), "true");
+    } catch {
+        // Private mode can refuse storage; the next visit then plays in full again.
+    }
+}
+
 const inviteSoundVolume = 0.6;
 
 type InviteSoundClips = Record<InviteSound, string | null>;
