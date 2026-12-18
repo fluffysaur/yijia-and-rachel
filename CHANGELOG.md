@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.8.1...v0.9.0) (2026-12-18)
+
+
+### Features
+
+* **admin:** category rail and slimmer desktop invites layout ([#132](https://github.com/fluffysaur/yijia-and-rachel/issues/132)) ([41260fe](https://github.com/fluffysaur/yijia-and-rachel/commit/41260fe09b6a5358ae1d259de08077716f6c6e3d))
+* **admin:** swipe-style send mode for invites ([#141](https://github.com/fluffysaur/yijia-and-rachel/issues/141)) ([190a446](https://github.com/fluffysaur/yijia-and-rachel/commit/190a446aa3443482f53a49ec161dcb6f6b2c52a6))
+* **loading:** winged letter loading screens ([#131](https://github.com/fluffysaur/yijia-and-rachel/issues/131)) ([dddb1f1](https://github.com/fluffysaur/yijia-and-rachel/commit/dddb1f1f513ae6a36bc84146448edfc32461a1c4))
+* **ui:** open custom dropdowns as a bottom sheet on mobile ([#140](https://github.com/fluffysaur/yijia-and-rachel/issues/140)) ([c239b00](https://github.com/fluffysaur/yijia-and-rachel/commit/c239b00356103e944bc2b2ec21fb2097153eed66))
+
+
+### Bug Fixes
+
+* **loading:** bank the winged letter into its turns ([#134](https://github.com/fluffysaur/yijia-and-rachel/issues/134)) ([669bf3a](https://github.com/fluffysaur/yijia-and-rachel/commit/669bf3ab642416b1c138451d0ac6fd8e99d60509))
+* **styles:** let Tailwind font classes apply to buttons and form controls ([#139](https://github.com/fluffysaur/yijia-and-rachel/issues/139)) ([31cc6e6](https://github.com/fluffysaur/yijia-and-rachel/commit/31cc6e6641182a0f95b74aa37fd5b4281d341184))
+
 ## [0.8.1](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.8.0...v0.8.1) (2026-12-17)
 
 
