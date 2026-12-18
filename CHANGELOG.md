@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.10.0...v0.11.0) (2026-12-18)
+
+
+### Features
+
+* **invite:** ask for the password on a bare /invite, then open the envelope ([#150](https://github.com/fluffysaur/yijia-and-rachel/issues/150)) ([a51e24b](https://github.com/fluffysaur/yijia-and-rachel/commit/a51e24bd0fbc27e6dcd963ca28eadc13add37299))
+
+
+### Bug Fixes
+
+* **invite:** keep the password when the Telegram preview is tapped ([#149](https://github.com/fluffysaur/yijia-and-rachel/issues/149)) ([d3f68ab](https://github.com/fluffysaur/yijia-and-rachel/commit/d3f68abb84afe78c5ae219acc7930c050eacfdb2))
+
 ## [0.10.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.9.0...v0.10.0) (2026-12-18)
 
 
