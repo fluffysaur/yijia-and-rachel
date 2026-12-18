@@ -91,13 +91,6 @@ body {
     line-height: var(--text-body--line-height);
 }
 
-button,
-input,
-select,
-textarea {
-    font: inherit;
-}
-
 .font-display {
     font-family: var(--font-display);
 }
