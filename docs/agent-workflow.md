@@ -44,6 +44,7 @@ Passing the literal `--express` flag to a skill (e.g. `pickup-issue --express`, 
 
 - Never commit secrets or `.env*` files (only `.env.example` is tracked), or build artifacts (`dist/`, `playwright-report/`, `test-results/`, `*.tsbuildinfo`).
 - Do not install or upgrade dependencies without asking.
+- Upgrading `@playwright/test` also means updating the e2e job's `mcr.microsoft.com/playwright:v<version>-noble` image tag in `.github/workflows/ci.yml` to the same version.
 - Do not mix unrelated refactors or reformatting into a feature branch; keep diffs minimal without re-wrapping untouched code.
 - Ask before destructive actions: deleting files, dropping data, resetting the DB.
 
