@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.9.0...v0.10.0) (2026-12-18)
+
+
+### Features
+
+* **admin:** slim the desktop Invites header and compact desktop controls ([#143](https://github.com/fluffysaur/yijia-and-rachel/issues/143)) ([b81fa53](https://github.com/fluffysaur/yijia-and-rachel/commit/b81fa533f47bc47fe7b7df28a954f79cd393b599)), closes [#142](https://github.com/fluffysaur/yijia-and-rachel/issues/142)
+* **invite:** show Skip on repeat opens of the invite link ([#147](https://github.com/fluffysaur/yijia-and-rachel/issues/147)) ([ceb1d6f](https://github.com/fluffysaur/yijia-and-rachel/commit/ceb1d6f1b3c3878f4ad46faf9a88f28d9effc012))
+* **rsvp:** let guests suggest a name fix for admin to review ([#148](https://github.com/fluffysaur/yijia-and-rachel/issues/148)) ([efe0a3b](https://github.com/fluffysaur/yijia-and-rachel/commit/efe0a3b0b0991b4329ae7a90ccf8b23f38d16546))
+
 ## [0.9.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.8.1...v0.9.0) (2026-12-18)
 
 
