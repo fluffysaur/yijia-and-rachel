@@ -9,11 +9,12 @@ import { InviteLinkPage } from "./InviteLinkPage";
 
 const auth = vi.hoisted(() => ({
     role: null as AccessRole | null,
+    session: null as AccessSession | null,
     signIn: vi.fn(),
 }));
 
 vi.mock("../components/auth/AuthContext", () => ({
-    useAuth: () => ({ role: auth.role, signIn: auth.signIn }),
+    useAuth: () => ({ role: auth.role, session: auth.session, signIn: auth.signIn }),
 }));
 
 const siteContent = vi.hoisted(() => ({
@@ -76,6 +77,7 @@ const guestSession: AccessSession = { role: "lunch", expiresAt: Date.now() + 100
 describe("InviteLinkPage", () => {
     beforeEach(() => {
         auth.role = null;
+        auth.session = null;
         siteContent.state = { status: "ready", content: { ceremony: demoContent.ceremony, dinner: null }, retry: vi.fn() };
         auth.signIn.mockReset();
         rsvp.openRsvp.mockReset();
@@ -149,10 +151,44 @@ describe("InviteLinkPage", () => {
         expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|invalid$/);
     });
 
-    it("sends a link with no password to the password page with a note", () => {
+    it("asks for the password on a bare /invite, without calling the link broken", () => {
         renderAt("/invite");
+        expect(screen.getByText("Enter the password from your invitation to open it.")).toBeVisible();
+        expect(screen.getByPlaceholderText("Password")).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(screen.getByTestId("live")).toHaveTextContent(/^\/invite$/);
+        expect(auth.signIn).not.toHaveBeenCalled();
+    });
+
+    it("shows a signed-in guest their envelope on a bare /invite", async () => {
+        auth.role = "lunch";
+        auth.session = guestSession;
+        renderAt("/invite");
+
+        expect(await findSeal()).toBeVisible();
+        expect(rsvp.getInviteWithRsvp).toHaveBeenCalledWith("g-1");
+        expect(auth.signIn).not.toHaveBeenCalled();
+    });
+
+    it("opens the site when a signed-in guest's envelope will not load on a bare /invite", async () => {
+        auth.role = "lunch";
+        auth.session = guestSession;
+        rsvp.getInviteWithRsvp.mockRejectedValue(new Error("Unable to load your RSVP right now."));
+        renderAt("/invite");
+        expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
+    });
+
+    it("sends a link whose hash is not a password to the password page with a note", () => {
+        renderAt("/invite#%20%20");
         expect(screen.getByTestId("landed")).toHaveTextContent(/^\/\|invalid$/);
         expect(auth.signIn).not.toHaveBeenCalled();
+    });
+
+    it("keeps an admin on a bare /invite signed in as admin", async () => {
+        auth.role = "admin";
+        renderAt("/invite");
+        await act(async () => undefined);
+        expect(screen.getByTestId("landed")).toHaveTextContent(/^\/admin\|$/);
     });
 
     it("offers Try again when the site cannot be reached", async () => {

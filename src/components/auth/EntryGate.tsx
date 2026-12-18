@@ -4,7 +4,19 @@ import { Button } from "../Button";
 import { siteConfig } from "../../content/siteConfig";
 import { useAuth } from "./AuthContext";
 
-export function EntryGate({ children, requireAdmin = false }: { children: ReactNode; requireAdmin?: boolean }) {
+/**
+ * Password page in front of the site. `intro` replaces the line above the form, for a page that
+ * knows why the guest is here (a bare `/invite`).
+ */
+export function EntryGate({
+    children,
+    requireAdmin = false,
+    intro = "Enter your invite password to view wedding details and RSVP.",
+}: {
+    children: ReactNode;
+    requireAdmin?: boolean;
+    intro?: string;
+}) {
     const { role, signIn } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
@@ -81,7 +93,7 @@ export function EntryGate({ children, requireAdmin = false }: { children: ReactN
                             {siteConfig.couple.names}
                         </h1>
                         <p className="auth-rise-in auth-delay-2 mt-4 text-small leading-6 text-ink/80">
-                            Enter your invite password to view wedding details and RSVP.
+                            {intro}
                         </p>
                     </div>
                     <form
