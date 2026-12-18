@@ -3,6 +3,7 @@
   <head>
     <!-- Served at /invite (see vercel.json) so personal invite links get their own link preview.
          Crawlers never see the #password, so this preview is the same for every guest.
+         No og:url: Telegram opens og:url when the preview is tapped, which would drop the #password.
          Keep everything else in step with index.html. -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,7 +18,6 @@
       property="og:description"
       content="19 June 2027 · Tap to open your invitation."
     />
-    <meta property="og:url" content="__SITE_URL__/invite" />
     <meta property="og:image" content="__SITE_URL__/og-invite.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />

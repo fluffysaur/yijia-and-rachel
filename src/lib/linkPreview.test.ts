@@ -21,7 +21,11 @@ describe("invite link preview", () => {
         expect(meta(invite, "og:description")).toBe("19 June 2027 · Tap to open your invitation.");
         expect(meta(invite, "og:image")).toBe("__SITE_URL__/og-invite.jpg");
         expect(meta(invite, "twitter:image")).toBe("__SITE_URL__/og-invite.jpg");
-        expect(meta(invite, "og:url")).toBe("__SITE_URL__/invite");
+    });
+
+    it("sets no og:url, so tapping the preview keeps the #password", () => {
+        // Telegram opens og:url when the preview card is tapped, and that URL has no hash.
+        expect(meta(invite, "og:url")).toBeNull();
     });
 
     it("keeps the hero photo for the plain site address", () => {
