@@ -7,6 +7,7 @@ import { useInviteDrag, type DropMark } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { slotHasReply } from "../../../lib/inviteList";
 import {
+    CategoryCountBadge,
     DragHandle,
     InlineAddInvite,
     InvitedCheckbox,
@@ -187,10 +188,12 @@ export function InviteEditorTable({
                                     <th
                                         scope="rowgroup"
                                         colSpan={columns}
-                                        className="px-4 py-2 text-left font-display text-xl font-normal text-ink sm:px-6"
+                                        className="px-4 py-2 text-left font-display text-xl font-medium text-ink sm:px-6"
                                     >
-                                        {section.label}
-                                        <span className="ml-2 text-sm text-ink/60">{section.rows.length}</span>
+                                        <span className="inline-flex flex-wrap items-center gap-2">
+                                            <span>{section.label}</span>
+                                            <CategoryCountBadge count={section.rows.length} surface="white" />
+                                        </span>
                                     </th>
                                 </tr>
                             ) : null}

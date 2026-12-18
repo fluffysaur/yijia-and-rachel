@@ -8,6 +8,19 @@ import type { AdminInviteRow } from "../types";
 /** Header cell look shared by the invites table's columns. */
 export const tableHeadClass = "bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe";
 
+/** Outlined charcoal folio count tag for category headers (lining sans numerals so counts stay crisp beside serif titles). */
+export function CategoryCountBadge({ count, surface = "ivory" }: { count: number; surface?: "ivory" | "white" }) {
+    return (
+        <span
+            className={`inline-flex shrink-0 items-center rounded-xs border border-ink/40 px-2 py-1 font-sans text-xs font-semibold leading-none text-ink lining-nums tabular-nums ${
+                surface === "white" ? "bg-white" : "bg-ivory"
+            }`}
+        >
+            {count}
+        </span>
+    );
+}
+
 /** Small hairline tag marking a +1 or child slot. */
 export function SlotTag({ guest }: { guest: Pick<InviteGuest, "slotType" | "isPlusOne"> }) {
     if (!guest.isPlusOne) return null;

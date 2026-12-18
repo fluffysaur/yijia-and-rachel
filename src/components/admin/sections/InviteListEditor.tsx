@@ -6,7 +6,15 @@ import { groupByCategory, inviteSummary, isMixedInvite, orderInvites, positionFo
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
+import {
+    AddDivider,
+    CategoryCountBadge,
+    DragHandle,
+    InlineAddInvite,
+    NotInvitedTag,
+    NotionChangedTag,
+    NotionWaitingTag,
+} from "./inviteEditorParts";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -114,9 +122,9 @@ export function InviteListEditor({
                     return (
                         <div key={categoryKey || "none"} role="presentation">
                             {showCategoryHeadings ? (
-                                <h3 className="flex items-baseline justify-between border-b border-taupe/20 pb-2 font-display text-2xl text-ink">
-                                    {section.label}
-                                    <span className="text-sm text-ink/60">{section.rows.length}</span>
+                                <h3 className="flex flex-wrap items-center gap-2 border-b border-taupe/20 pb-2 font-display text-2xl font-medium text-ink">
+                                    <span>{section.label}</span>
+                                    <CategoryCountBadge count={section.rows.length} surface="ivory" />
                                 </h3>
                             ) : null}
                             <div data-drop-category={categoryKey} role="presentation">

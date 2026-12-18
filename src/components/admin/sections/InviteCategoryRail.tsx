@@ -178,7 +178,7 @@ export function InviteCategoryRail(props: RailProps) {
     );
 }
 
-/** Below xl and on phones: a full-width "All categories" picker that opens the same list. */
+/** Below xl and on phones: a full-width "All categories" picker that opens the same list as a floating overlay. */
 export function InviteCategoryPicker(props: RailProps) {
     const [open, setOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -190,17 +190,29 @@ export function InviteCategoryPicker(props: RailProps) {
         panelRef.current?.querySelector<HTMLElement>("[role='radio'][tabindex='0']")?.focus();
     }, [open]);
 
+    const close = () => {
+        setOpen(false);
+        triggerRef.current?.focus();
+    };
+
     return (
         <div
-            className="mt-3"
+            className="relative mt-3"
             onKeyDown={(event) => {
                 if (event.key === "Escape" && open) {
                     event.stopPropagation();
-                    setOpen(false);
-                    triggerRef.current?.focus();
+                    close();
                 }
             }}
         >
+            {open ? (
+                <div
+                    aria-hidden="true"
+                    data-testid="invite-category-picker-backdrop"
+                    className="fixed inset-0 z-20 bg-ink/15"
+                    onClick={close}
+                />
+            ) : null}
             <button
                 ref={triggerRef}
                 type="button"
@@ -208,7 +220,9 @@ export function InviteCategoryPicker(props: RailProps) {
                 aria-controls="invite-category-picker"
                 aria-label={`Category: ${label}`}
                 onClick={() => setOpen((value) => !value)}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xs border border-taupe/20 bg-white px-3 text-left text-base text-ink transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`relative z-30 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xs border bg-white px-3 text-left text-base text-ink transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    open ? "border-ink" : "border-taupe/20"
+                }`}
             >
                 <span className="min-w-0 truncate">{label}</span>
                 <ChevronDown size={16} aria-hidden="true" className={`shrink-0 ${open ? "rotate-180" : ""}`} />
@@ -217,16 +231,17 @@ export function InviteCategoryPicker(props: RailProps) {
                 <div
                     ref={panelRef}
                     id="invite-category-picker"
-                    className="mt-2 rounded-xs border border-taupe/20 bg-white p-2 shadow-md"
+                    className="absolute inset-x-0 top-full z-30 mt-1 rounded-xs border border-taupe/40 bg-white p-2 shadow-md before:pointer-events-none before:absolute before:inset-1 before:border before:border-taupe/10"
                 >
-                    <CategoryList
-                        {...props}
-                        onChoose={(filter) => {
-                            props.onSelect(filter);
-                            setOpen(false);
-                            triggerRef.current?.focus();
-                        }}
-                    />
+                    <div className="relative max-h-80 overflow-y-auto p-1">
+                        <CategoryList
+                            {...props}
+                            onChoose={(filter) => {
+                                props.onSelect(filter);
+                                close();
+                            }}
+                        />
+                    </div>
                 </div>
             ) : null}
         </div>
