@@ -26,6 +26,8 @@ export const openingTimeline = {
 
 /** What the envelope and its card show for one invite. */
 export type Invitation = {
+    /** The invite group's id: what a device remembers an opening by. */
+    groupKey: string;
     /** "Alex", "Alex & Sam" or "Alex, Sam & family": written on the folded card's cover. */
     addressee: string;
     /** The lunch, then the dinner if this invite is asked to it. */
@@ -40,6 +42,7 @@ export function buildInvitation(
     invite: InviteWithRsvp,
 ): Invitation {
     return {
+        groupKey: invite.inviteGroup.id,
         addressee: getInviteName(invite.inviteGroup),
         events: eventsForSession(content, role),
         replied: Boolean(invite.rsvp) || Boolean(invite.inviteGroup.hasSubmitted),

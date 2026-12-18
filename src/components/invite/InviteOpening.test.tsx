@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { demoContent } from "../../content/wedding";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
-import { inviteSoundMutedKey } from "../../lib/inviteSounds";
+import { inviteSoundMutedKey, markInviteSeen } from "../../lib/inviteSounds";
 import type { EventDetails } from "../../types/wedding";
 import { flight } from "../../lib/letterFlight";
 import { InviteOpening, inviteLeaveFadeMs, inviteSlowMs, type InviteLoadError } from "./InviteOpening";
@@ -27,7 +27,7 @@ const dinner: EventDetails = {
     endTime: "10:00 PM",
 };
 
-const lunchOnly: Invitation = { addressee: "Alex & family", events: [demoContent.ceremony], replied: false };
+const lunchOnly: Invitation = { groupKey: "group-maple", addressee: "Alex & family", events: [demoContent.ceremony], replied: false };
 
 function stubReducedMotion(reduce: boolean) {
     vi.stubGlobal(
@@ -76,6 +76,87 @@ describe("InviteOpening", () => {
         expect(screen.getByText("Alex & family")).toBeInTheDocument();
         expect(seal()).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    });
+
+    describe("repeat opens", () => {
+        const skipButton = () => screen.getByRole("button", { name: "Skip" });
+
+        it("plays the first open in full with no Skip, then remembers it for that group only", () => {
+            renderOpening();
+            expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+            fireEvent.click(seal());
+            advance(openingTimeline.done - 1);
+            expect(localStorage.length).toBe(0);
+            advance(1);
+            expect(heading()).toHaveFocus();
+            expect(localStorage.getItem("wedding-invite-opened:group-maple")).toBe("true");
+            expect(localStorage.getItem("wedding-invite-opened:group-oak")).toBeNull();
+        });
+
+        it("shows Skip from the start of a repeat open, beside the mute button", () => {
+            markInviteSeen("group-maple");
+            renderOpening();
+            expect(skipButton()).toBeVisible();
+            expect(screen.getByRole("button", { name: "Turn sound off" })).toBeVisible();
+        });
+
+        it("gives another group on the same device a first opening", () => {
+            markInviteSeen("group-oak");
+            renderOpening();
+            expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+        });
+
+        it("jumps to the open card, focuses the heading and plays no further sounds", () => {
+            markInviteSeen("group-maple");
+            renderOpening();
+            fireEvent.click(seal());
+            sounds.play.mockClear();
+            fireEvent.click(skipButton());
+            expect(sounds.close).toHaveBeenCalled();
+            expect(screen.getByRole("main")).toHaveAttribute("data-phase", "open");
+            expect(heading()).toHaveFocus();
+            expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+            advance(openingTimeline.done);
+            expect(sounds.play).not.toHaveBeenCalled();
+            expect(screen.queryByTestId("petals-once")).toBeNull();
+        });
+
+        it("can skip while the envelope is still landing", () => {
+            markInviteSeen("group-maple");
+            renderOpening();
+            fireEvent.click(skipButton());
+            advance(flight.landMs);
+            expect(screen.getByRole("main")).toHaveAttribute("data-phase", "open");
+        });
+
+        it("shows no Skip under reduced motion", () => {
+            stubReducedMotion(true);
+            markInviteSeen("group-maple");
+            renderOpening();
+            expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+        });
+
+        it("does not mark an open as seen under reduced motion", () => {
+            stubReducedMotion(true);
+            renderOpening();
+            fireEvent.click(seal());
+            expect(localStorage.length).toBe(0);
+        });
+
+        it("shows no Skip and does not throw when storage is unavailable", () => {
+            vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+                throw new Error("denied");
+            });
+            vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+                throw new Error("denied");
+            });
+            renderOpening();
+            expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+            fireEvent.click(seal());
+            advance(openingTimeline.done);
+            expect(heading()).toHaveFocus();
+            vi.restoreAllMocks();
+        });
     });
 
     it("keeps the card's buttons out of reach until it has opened", () => {
@@ -184,7 +265,7 @@ describe("InviteOpening", () => {
     });
 
     it("adds the dinner for a dinner invite and offers to view a sent RSVP", () => {
-        renderOpening({ addressee: "Alex & Sam", events: [demoContent.ceremony, dinner], replied: true });
+        renderOpening({ groupKey: "group-oak", addressee: "Alex & Sam", events: [demoContent.ceremony, dinner], replied: true });
         expect(screen.getByText("Church Ceremony")).toBeInTheDocument();
         expect(screen.getByText("Dinner Banquet")).toBeInTheDocument();
         expect(screen.getByText("Sample Dinner Hall")).toBeInTheDocument();
