@@ -117,14 +117,15 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         await expect(table.getByRole("button", { name: "Expand Casey Demo" })).toBeVisible();
     });
 
-    test("saves wait for the Update Notion button", async ({ page }) => {
+    test("saves wait for Update Notion in the more menu", async ({ page }) => {
         const section = await openInvites(page);
         const table = section.getByRole("table", { name: "Invites table" });
         await table.getByRole("button", { name: /^Expand Daniel Tan/ }).click();
         await table.getByRole("checkbox", { name: /^Dinner invite for/ }).first().click();
         await expect(table.getByRole("img", { name: "Not in Notion yet" })).toHaveCount(1);
-        await expect(section.getByLabel("1 invite not in Notion yet")).toBeVisible();
-        await section.getByRole("button", { name: /^Update Notion/ }).click();
+        await section.getByRole("button", { name: /^More (invite )?actions$/ }).click();
+        await expect(page.getByLabel("1 invite not in Notion yet")).toBeVisible();
+        await page.getByRole("menuitem", { name: /^Update Notion/ }).click();
         await expect(page.getByText("Notion is up to date.")).toBeVisible();
         await expect(table.getByRole("img", { name: "Not in Notion yet" })).toHaveCount(0);
     });

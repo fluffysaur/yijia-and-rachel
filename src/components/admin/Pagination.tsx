@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getPageWindow } from "../../lib/pagination";
+import { iconControlClass } from "./controlStyles";
 
 const controlClass =
     "inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xs border px-3 text-control font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
@@ -36,7 +37,7 @@ export function Pagination({
                     <nav aria-label="Pagination" className="flex items-center">
                         <button
                             type="button"
-                            className="inline-flex size-11 cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            className={`inline-flex ${iconControlClass} cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40`}
                             aria-label="Previous page"
                             disabled={page <= 1}
                             onClick={() => onPageChange(page - 1)}
@@ -48,7 +49,7 @@ export function Pagination({
                         </span>
                         <button
                             type="button"
-                            className="inline-flex size-11 cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            className={`inline-flex ${iconControlClass} cursor-pointer items-center justify-center text-ink/75 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40`}
                             aria-label="Next page"
                             disabled={page >= pageCount}
                             onClick={() => onPageChange(page + 1)}

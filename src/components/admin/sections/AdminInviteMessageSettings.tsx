@@ -10,6 +10,7 @@ import { exampleRsvpDeadline, getExampleInvite } from "../../../lib/inviteExampl
 import { buildInviteSegments, defaultInviteMessageTemplates } from "../../../lib/inviteMessage";
 import { getInviteMessageTemplates, updateInviteMessageTemplates } from "../../../lib/rsvpRepository";
 import type { InviteMessageTemplates } from "../../../types/rsvp";
+import { controlHeightClass, controlPadYClass } from "../controlStyles";
 
 type TemplateTab = "lunch" | "dinner";
 
@@ -203,7 +204,7 @@ export function AdminInviteMessageSettings() {
                             aria-selected={activeTab === tab.id}
                             aria-controls="invite-template-panel"
                             tabIndex={activeTab === tab.id ? 0 : -1}
-                            className={`min-h-11 cursor-pointer rounded-xs px-4 text-sm font-medium transition ${
+                            className={`${controlHeightClass} cursor-pointer rounded-xs px-4 text-sm font-medium transition ${
                                 activeTab === tab.id
                                     ? "border border-taupe/20 bg-white text-ink shadow-xs"
                                     : "border border-transparent text-taupe hover:text-ink"
@@ -341,7 +342,7 @@ export function AdminInviteMessageSettings() {
                         Cancel
                     </Button>
                     <button
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs bg-rose px-6 py-2 text-control font-medium uppercase tracking-[0.14em] text-white shadow-xs transition hover:bg-rose/85 disabled:cursor-not-allowed disabled:opacity-50"
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs bg-rose px-6 ${controlPadYClass} text-control font-medium uppercase tracking-[0.14em] text-white shadow-xs transition hover:bg-rose/85 disabled:cursor-not-allowed disabled:opacity-50`}
                         type="button"
                         onClick={() => void reset()}
                         disabled={saving}

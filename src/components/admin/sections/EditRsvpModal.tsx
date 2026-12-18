@@ -8,6 +8,7 @@ import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpRespo
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
 import { slotHasReply } from "../../../lib/inviteList";
 import { InvitedCheckbox, RemoveSlotButton, RemoveSlotConfirm, SlotTag } from "./inviteEditorParts";
+import { controlHeightClass, controlPadYClass } from "../controlStyles";
 
 const inputClass =
     "w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -77,7 +78,7 @@ function AttendToggle({
             aria-label={label}
             onClick={onToggle}
             className={clsx(
-                "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 py-2 text-sm font-medium text-ink transition disabled:cursor-not-allowed disabled:opacity-50",
+                `inline-flex ${controlHeightClass} flex-1 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 ${controlPadYClass} text-sm font-medium text-ink transition disabled:cursor-not-allowed disabled:opacity-50`,
                 pressed
                     ? "border-sage bg-sage/15"
                     : "border-taupe/20 bg-white text-ink/70 hover:border-ink hover:bg-cream/60",
@@ -256,7 +257,7 @@ function InviteStructure({
                 <div className="grid grid-cols-2 divide-x divide-dashed divide-taupe/40 border-t border-dashed border-taupe/40">
                     <button
                         type="button"
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60"
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60`}
                         onClick={() => addSlot("plus_one")}
                     >
                         <UserPlus size={16} aria-hidden="true" />
@@ -264,7 +265,7 @@ function InviteStructure({
                     </button>
                     <button
                         type="button"
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60"
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60`}
                         onClick={() => addSlot("child")}
                     >
                         <Baby size={16} aria-hidden="true" />

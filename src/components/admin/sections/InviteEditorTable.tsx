@@ -23,6 +23,7 @@ import {
     tableNameClass,
     tableNumCellClass,
 } from "./tableStyles";
+import { controlHeightClass } from "../controlStyles";
 
 type AddSpot = { category: string | null } | null;
 
@@ -230,7 +231,7 @@ export function InviteEditorTable({
                                                 <div className="flex items-center gap-2">
                                                     <button
                                                         type="button"
-                                                        className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-left"
+                                                        className={`inline-flex ${controlHeightClass} min-w-0 cursor-pointer items-center gap-2 text-left`}
                                                         aria-expanded={open}
                                                         aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
                                                         title={name}

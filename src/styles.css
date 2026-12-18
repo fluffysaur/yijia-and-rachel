@@ -68,6 +68,18 @@
     --radius-4xl: 1rem;
 }
 
+/*
+ * Compact admin controls: on the admin page (`data-admin` on <html>), a desktop with a mouse gets
+ * 36px controls instead of 44px touch targets. Use the constants in src/components/admin/controlStyles.ts.
+ */
+@custom-variant admin-fine {
+    @media (pointer: fine) and (width >= 64rem) {
+        :where([data-admin]) & {
+            @slot;
+        }
+    }
+}
+
 :root {
     color: var(--color-ink);
     background: var(--color-ivory);

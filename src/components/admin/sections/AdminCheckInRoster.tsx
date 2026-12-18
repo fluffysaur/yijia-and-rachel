@@ -8,6 +8,7 @@ import { Pagination } from "../Pagination";
 import { usePagination } from "../../../lib/usePagination";
 import { CardField, SlotTag, TableTag } from "./inviteEditorParts";
 import { cardSubClass, tableHeadClass, tableHeadGroupClass, tableNameClass } from "./tableStyles";
+import { controlHeightClass, controlMinWidthClass, iconControlClass } from "../controlStyles";
 
 type CheckInStatusFilter = "all" | "checked" | "not_checked";
 
@@ -191,7 +192,7 @@ export function AdminCheckInRoster({
                                 disabled={savingEvent}
                                 aria-pressed={activeEvent === "ceremony"}
                                 onClick={() => void onEventChange("ceremony")}
-                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "ceremony"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -204,7 +205,7 @@ export function AdminCheckInRoster({
                                 disabled={savingEvent}
                                 aria-pressed={activeEvent === "dinner"}
                                 onClick={() => void onEventChange("dinner")}
-                                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs px-4 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeEvent === "dinner"
                                         ? "bg-white text-ink shadow-xs"
                                         : "text-ink/75 hover:text-ink"
@@ -215,7 +216,7 @@ export function AdminCheckInRoster({
                         </div>
                     ) : null}
 
-                    <div className="inline-flex min-h-11 items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-ink">
+                    <div className={`inline-flex ${controlHeightClass} items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-ink`}>
                         <Check size={16} className="text-sage-text" />
                         <span>
                             {checkedInCount} of {allAttendees.length} arrived
@@ -224,7 +225,7 @@ export function AdminCheckInRoster({
 
                     <Button
                         variant="secondary"
-                        className="min-w-11 px-3"
+                        className={`${controlMinWidthClass} px-3`}
                         onClick={onRefresh}
                         disabled={refreshing}
                         aria-label="Refresh check-in roster"
@@ -233,7 +234,7 @@ export function AdminCheckInRoster({
                     </Button>
 
                     <button
-                        className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
                             isFullscreen
                                 ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
                                 : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
@@ -280,7 +281,7 @@ export function AdminCheckInRoster({
                             type="button"
                             aria-pressed={statusFilter === option.value}
                             onClick={() => setStatusFilter(option.value)}
-                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                            className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs px-3 text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 statusFilter === option.value
                                     ? "bg-white text-ink shadow-xs"
                                     : "text-ink/75 hover:text-ink"
@@ -321,7 +322,7 @@ export function AdminCheckInRoster({
                                     <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
                                         <div className="flex min-w-0 items-center gap-2">
                                             <button
-                                                className="group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                                className={`group flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs transition hover:bg-taupe/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                                                 type="button"
                                                 role="checkbox"
                                                 aria-checked={checked}
@@ -359,7 +360,7 @@ export function AdminCheckInRoster({
                                                         displayName={displayName}
                                                         listId="check-in-table-options"
                                                         onSave={onTableChange}
-                                                        inputClassName="min-h-11 w-36"
+                                                        inputClassName={`${controlHeightClass} w-36`}
                                                     />
                                                 </CardField>
                                             ) : null}

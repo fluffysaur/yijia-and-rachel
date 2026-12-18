@@ -11,6 +11,7 @@ import {
 } from "../../../lib/inviteStatus";
 import type { AdminInviteRow } from "../types";
 import { cardLabelClass, cardValueClass } from "./tableStyles";
+import { controlHeightClass, controlPadYClass, iconControlClass } from "../controlStyles";
 
 type TagTone = "neutral" | "rose" | "sage";
 
@@ -111,7 +112,7 @@ export function AddInviteLink({ category, onAdd }: { category: string; onAdd: ()
         <button
             type="button"
             onClick={onAdd}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-table text-ink/70 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className={`inline-flex ${controlHeightClass} cursor-pointer items-center gap-2 text-table text-ink/70 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
         >
             <Plus size={16} aria-hidden="true" />
             {`Add invite to ${category}`}
@@ -165,7 +166,7 @@ export function InlineAddInvite({
                 placeholder={placeholder ?? (label.includes("category") ? "Category name" : "Main guest name")}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="min-h-11 min-w-0 basis-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`${controlHeightClass} min-w-0 basis-full rounded-xs border border-taupe/20 bg-white px-3 ${controlPadYClass} text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
             />
             <Button type="submit" className="flex-1 px-4" disabled={!name.trim()}>
                 {submitLabel}
@@ -193,7 +194,7 @@ export function InvitedCheckbox({
     alignEnd?: boolean;
 }) {
     return (
-        <label className={`inline-flex size-11 cursor-pointer items-center ${alignEnd ? "justify-end" : "justify-center"}`}>
+        <label className={`inline-flex ${iconControlClass} cursor-pointer items-center ${alignEnd ? "justify-end" : "justify-center"}`}>
             <input
                 type="checkbox"
                 className="size-5 cursor-pointer accent-ink"
@@ -211,7 +212,7 @@ export function NotInvitedTag({ onClick, className = "" }: { onClick: () => void
     return (
         <button
             type="button"
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 text-ink/80 transition hover:text-ink ${className}`}
+            className={`inline-flex ${controlHeightClass} cursor-pointer items-center gap-2 text-ink/80 transition hover:text-ink ${className}`}
             onClick={onClick}
         >
             <span aria-hidden="true" className={`${dotClass} ${statusDotClass.notInvited}`} />
@@ -225,7 +226,7 @@ export function NotionChangedTag() {
     return (
         <span
             className="inline-flex items-center gap-2 text-table text-rose-text"
-            title="Edited in Notion. Review it in Notion Sync."
+            title="Edited in Notion. Open ⋯ › Review Notion edits."
         >
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-rose" />
             Notion changed
@@ -251,7 +252,7 @@ export function RemoveSlotButton({ slotType, onClick }: { slotType?: string; onC
             aria-label={label}
             title={label}
             onClick={onClick}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center text-ink/60 transition hover:text-rose-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center text-ink/60 transition hover:text-rose-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
         >
             <X size={16} aria-hidden="true" />
         </button>
@@ -319,14 +320,14 @@ export function InviteStatusCell({
                 aria-label={label}
                 title={label}
                 onClick={onInviteMessage}
-                className="inline-flex size-11 cursor-pointer items-center justify-center text-taupe transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                className={`inline-flex ${iconControlClass} cursor-pointer items-center justify-center text-taupe transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink`}
             >
                 <Circle size={16} aria-hidden="true" />
             </button>
         );
     }
     return (
-        <span className="inline-flex size-11 items-center justify-center">
+        <span className={`inline-flex ${iconControlClass} items-center justify-center`}>
             <StatusIcon status={status} />
         </span>
     );
@@ -339,7 +340,7 @@ export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" |
             <span
                 role="img"
                 aria-label="Changed in Notion"
-                title="Edited in Notion. Review it in Notion Sync."
+                title="Edited in Notion. Open ⋯ › Review Notion edits."
                 className={`${dotClass} bg-rose`}
             />
         );

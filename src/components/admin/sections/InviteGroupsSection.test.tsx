@@ -105,7 +105,7 @@ describe("InviteGroupsSection", () => {
     );
   });
 
-  it("counts waiting invites on the Update Notion button", () => {
+  it("counts waiting invites on Update Notion in the more menu", () => {
     const onUpdateNotion = vi.fn();
     render(
       <InviteGroupsSection
@@ -125,12 +125,13 @@ describe("InviteGroupsSection", () => {
     );
     const table = screen.getByRole("table", { name: "Invites table" });
     expect(within(table).getByRole("img", { name: "Not in Notion yet" })).toBeInTheDocument();
-    expect(screen.getByLabelText("1 invite not in Notion yet")).toHaveTextContent("1");
-    fireEvent.click(screen.getByRole("button", { name: /^Update Notion/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More invite actions" }));
+    expect(screen.getByLabelText("1 invite not in Notion yet")).toHaveTextContent("1 to send");
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Update Notion/ }));
     expect(onUpdateNotion).toHaveBeenCalledTimes(1);
   });
 
-  it("marks invites Notion changed and shows their count on the Sync button", () => {
+  it("marks invites Notion changed and shows their count on Review Notion edits", () => {
     const rows = [{ ...mockRows[0], notionChanged: true, notionSyncPending: true }, ...mockRows.slice(1)];
     render(
       <InviteGroupsSection
@@ -151,6 +152,7 @@ describe("InviteGroupsSection", () => {
     const table = screen.getByRole("table", { name: "Invites table" });
     expect(within(table).getByRole("img", { name: "Changed in Notion" })).toBeInTheDocument();
     expect(within(table).queryByRole("img", { name: "Not in Notion yet" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More invite actions" }));
     expect(screen.getByLabelText("1 invite changed in Notion")).toHaveTextContent("1");
   });
 
@@ -245,7 +247,7 @@ describe("InviteGroupsSection", () => {
     );
     const table = screen.getByRole("table");
     expect(screen.queryByRole("button", { name: /add invite/i })).toBeNull();
-    expect(screen.getByRole("heading", { name: /Invites & RSVP/ })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Invites" })).toBeDefined();
     expect(within(table).getByText("Alice Tan & Bob Tan")).toBeDefined();
 
     fireEvent.click(within(table).getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
@@ -253,7 +255,8 @@ describe("InviteGroupsSection", () => {
     expect(editButtons.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /notion sync/i }));
+    fireEvent.click(screen.getByRole("button", { name: "More invite actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Review Notion edits" }));
     expect(handleSync).toHaveBeenCalledTimes(1);
   });
 
@@ -482,22 +485,22 @@ describe("InviteGroupsSection mobile bar", () => {
     expect(screen.queryByText("No invites match")).toBeNull();
   });
 
-  it("opens the more menu with Notion Sync, closes on Escape and returns focus", () => {
+  it("opens the more menu with Review Notion edits, closes on Escape and returns focus", () => {
     const onSyncNotion = vi.fn();
     render(<InviteGroupsSection {...baseProps} onSyncNotion={onSyncNotion} rows={mockRows} filter="" onFilterChange={vi.fn()} />);
 
     const trigger = screen.getByRole("button", { name: "More actions" });
     fireEvent.click(trigger);
     const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items).toEqual(["Notion Sync", "Refresh", "Fullscreen", "Export CSV", "Edit templates"]);
-    expect(screen.getByRole("menuitem", { name: "Notion Sync" })).toHaveFocus();
+    expect(items).toEqual(["Review Notion edits", "Refresh", "Fullscreen", "Export CSV", "Edit templates"]);
+    expect(screen.getByRole("menuitem", { name: "Review Notion edits" })).toHaveFocus();
 
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(trigger).toHaveFocus();
 
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Notion Sync" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Review Notion edits" }));
     expect(onSyncNotion).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -586,13 +589,14 @@ describe("InviteGroupsSection phone fullscreen", () => {
 
   it("swaps the title and count line for a slim bar with icon-only tabs that keep accessible names", () => {
     render(<Harness />);
-    expect(screen.getByRole("heading", { name: /Invites & RSVP/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Invites" })).toBeInTheDocument();
+    expect(screen.queryByTestId("fullscreen-bar")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
 
-    expect(screen.queryByRole("heading", { name: /Invites & RSVP/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Edit templates" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Invites" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Invites" })).toHaveLength(1);
+    expect(within(screen.getByTestId("fullscreen-bar")).getByRole("heading", { name: "Invites" })).toBeInTheDocument();
     expect(screen.getByText("1 invites")).toBeInTheDocument();
 
     for (const name of ["Master", "Church", "Dinner"]) {
@@ -624,7 +628,7 @@ describe("InviteGroupsSection phone fullscreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Notion Sync",
+      "Review Notion edits",
       "Refresh",
       "Exit fullscreen",
       "Export CSV",
@@ -668,7 +672,7 @@ describe("InviteGroupsSection phone fullscreen", () => {
     fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
     expect(screen.queryByTestId("fullscreen-bar")).toBeNull();
     expect(request).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: /Invites & RSVP/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Invites" })).toBeInTheDocument();
   });
 
   it("shows the compact pager in fullscreen", () => {
@@ -677,5 +681,103 @@ describe("InviteGroupsSection phone fullscreen", () => {
     fireEvent.click(screen.getByRole("button", { name: /fullscreen table/i }));
     expect(screen.getByText("1–50 of 60")).toBeInTheDocument();
     expect(screen.queryByText(/Showing/)).toBeNull();
+  });
+});
+
+describe("InviteGroupsSection desktop header", () => {
+  const baseProps = {
+    filter: "",
+    onFilterChange: vi.fn(),
+    onSyncNotion: vi.fn(),
+    onUpdateNotion: vi.fn(),
+    onRefresh: vi.fn(),
+    loading: false,
+    refreshing: false,
+    onExport: vi.fn(),
+    onToggleCheckIn: vi.fn(),
+    onInviteMessage: vi.fn(),
+    onEditRsvp: vi.fn(),
+    onMarkInvited: vi.fn(),
+    onClearInvited: vi.fn(),
+  };
+  const notInvited = { ...mockRows[0], id: "invite-new", invitedAt: null, rsvp: null };
+  const desktopTrigger = () => screen.getByRole("button", { name: "More invite actions" });
+
+  it("puts Send with its count, the Fullscreen icon and the more menu in that order", () => {
+    render(<InviteGroupsSection {...baseProps} rows={[mockRows[0], notInvited]} />);
+    expect(screen.getByRole("heading", { name: "Invites" }).className).toContain("lg:whitespace-nowrap");
+
+    const fullscreen = screen.getByRole("button", { name: "Fullscreen table (Esc to exit)" });
+    expect(fullscreen).toHaveAttribute("title", "Fullscreen table (Esc to exit)");
+    expect(fullscreen.textContent).toBe("");
+    const cluster = Array.from(fullscreen.parentElement!.children);
+    expect(cluster).toHaveLength(3);
+    expect(cluster[0]).toHaveTextContent(/^Send1$/);
+    expect(within(cluster[0] as HTMLElement).getByLabelText("1 invite left to send")).toHaveTextContent("1");
+    expect(cluster[1]).toBe(fullscreen);
+    expect(within(cluster[2] as HTMLElement).getByRole("button", { name: "More invite actions" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Update Notion/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Notion Sync/ })).toBeNull();
+  });
+
+  it("turns Send into a disabled All sent button when nothing is left", () => {
+    render(<InviteGroupsSection {...baseProps} rows={[mockRows[0]]} />);
+    expect(screen.getByRole("button", { name: "All sent" })).toBeDisabled();
+  });
+
+  it("groups the Notion actions above Refresh, Export and Edit templates", () => {
+    render(
+      <InviteGroupsSection
+        {...baseProps}
+        rows={[{ ...mockRows[0], notionSyncPending: true }, { ...notInvited, notionChanged: true, notionSyncPending: true }]}
+      />,
+    );
+    fireEvent.click(desktopTrigger());
+    const group = screen.getByRole("group", { name: "Notion" });
+    expect(within(group).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Update Notion1 to send",
+      "Review Notion edits1",
+    ]);
+    expect(screen.getByRole("separator")).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Update Notion1 to send",
+      "Review Notion edits1",
+      "Refresh",
+      "Export CSV",
+      "Edit templates",
+    ]);
+  });
+
+  it("badges the more menu with everything waiting in Notion, and nothing when synced", () => {
+    const { unmount } = render(
+      <InviteGroupsSection
+        {...baseProps}
+        rows={[{ ...mockRows[0], notionSyncPending: true }, { ...notInvited, notionChanged: true, notionSyncPending: true }]}
+      />,
+    );
+    expect(within(desktopTrigger()).getByTestId("menu-badge")).toHaveTextContent("2");
+    expect(desktopTrigger()).toHaveAccessibleDescription("2 invites waiting in Notion");
+    unmount();
+
+    render(<InviteGroupsSection {...baseProps} rows={[mockRows[0]]} />);
+    expect(within(desktopTrigger()).queryByTestId("menu-badge")).toBeNull();
+  });
+
+  it("shows a spinner while updating Notion and offers to try again after a failure", () => {
+    const rows = [{ ...mockRows[0], notionSyncPending: true }];
+    const { rerender } = render(<InviteGroupsSection {...baseProps} rows={rows} updatingNotion />);
+    fireEvent.click(desktopTrigger());
+    const updating = screen.getByRole("menuitem", { name: "Updating Notion…" });
+    expect(updating).toBeDisabled();
+    expect(updating).toHaveAttribute("aria-busy", "true");
+    expect(updating.querySelector(".animate-spin")).not.toBeNull();
+
+    rerender(<InviteGroupsSection {...baseProps} rows={rows} notionUpdateFailed />);
+    expect(within(desktopTrigger()).getByTestId("menu-badge")).toHaveTextContent("!");
+    const retry = screen.getByRole("menuitem", { name: /^Update failed · Try again/ });
+    expect(retry).toBeEnabled();
+    expect(retry.className).toContain("text-rose-text");
+    fireEvent.click(retry);
+    expect(baseProps.onUpdateNotion).toHaveBeenCalled();
   });
 });

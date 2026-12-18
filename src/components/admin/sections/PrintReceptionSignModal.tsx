@@ -3,6 +3,7 @@ import { Printer, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useDialogFocus } from "../../../lib/useDialogFocus";
 import { Button } from "../../Button";
+import { controlHeightClass, iconControlClass } from "../controlStyles";
 
 export function PrintReceptionSignModal({
   open,
@@ -79,7 +80,7 @@ export function PrintReceptionSignModal({
           </div>
           <div className="flex items-center gap-2">
             <Button
-              className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"
+              className={`flex ${controlHeightClass} items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]`}
               variant="primary"
               onClick={handlePrint}
             >
@@ -88,7 +89,7 @@ export function PrintReceptionSignModal({
             </Button>
             <button
               type="button"
-              className="flex size-11 items-center justify-center rounded-xs text-ink/60 transition hover:bg-taupe/10 hover:text-ink"
+              className={`flex ${iconControlClass} items-center justify-center rounded-xs text-ink/60 transition hover:bg-taupe/10 hover:text-ink`}
               onClick={onClose}
               aria-label="Close modal"
             >

@@ -13,6 +13,7 @@ import {
     StatusIcon,
 } from "./inviteEditorParts";
 import { InviteActionSheet } from "./InviteActionSheet";
+import { controlHeightClass } from "../controlStyles";
 
 type AddSpot = { category: string | null } | null;
 
@@ -141,7 +142,7 @@ export function InviteListEditor({
                                             >
                                                 <button
                                                     type="button"
-                                                    className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                                                    className={`flex ${controlHeightClass} min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink`}
                                                     aria-label={`Open ${name}`}
                                                     aria-haspopup="dialog"
                                                     onClick={() => setSheetId(row.id)}

@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { Button } from "../../Button";
 import { Field, inputClass } from "./ContentField";
 import { newQuestionId, type DraftErrors, type QuestionsDraft } from "../../../lib/contentDrafts";
+import { iconControlClass } from "../controlStyles";
 
 /** FAQ and Q&A: items fold open for in-place edit. Everything stays unsaved until the review step. */
 export function QuestionListEditor({
@@ -77,7 +78,7 @@ export function QuestionListEditor({
                                         type="button"
                                         variant="ghost"
                                         aria-label={`Move ${title} up`}
-                                        className="size-11 shrink-0 px-0!"
+                                        className={`${iconControlClass} shrink-0 px-0!`}
                                         disabled={index === 0}
                                         onClick={() => move(index, -1)}
                                     >
@@ -87,7 +88,7 @@ export function QuestionListEditor({
                                         type="button"
                                         variant="ghost"
                                         aria-label={`Move ${title} down`}
-                                        className="size-11 shrink-0 px-0!"
+                                        className={`${iconControlClass} shrink-0 px-0!`}
                                         disabled={index === items.length - 1}
                                         onClick={() => move(index, 1)}
                                     >

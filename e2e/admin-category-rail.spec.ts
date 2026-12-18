@@ -5,7 +5,7 @@ async function openInvites(page: Page) {
     await seedAdminSession(page);
     await page.goto("/admin");
     const section = page.locator("#invites");
-    await expect(section.getByRole("heading", { name: "Invites & RSVP" })).toBeVisible();
+    await expect(section.getByRole("heading", { name: "Invites", exact: true })).toBeVisible();
     await section.scrollIntoViewIfNeeded();
     return section;
 }
@@ -142,16 +142,24 @@ test.describe("Slim invites layout", () => {
         await expect(page.getByRole("region", { name: "Summary" })).toBeVisible();
         await line.click();
 
-        // The header holds the title and actions in one row.
-        const title = section.getByRole("heading", { name: "Invites & RSVP" });
-        const notion = section.getByRole("button", { name: /^Update Notion/ });
+        // The header holds the title and Send, Fullscreen and ⋯ in one row; the Notion actions live in ⋯.
+        const title = section.getByRole("heading", { name: "Invites", exact: true });
+        const send = section.getByRole("button", { name: /^(Send|All sent)/ });
         const more = section.getByRole("button", { name: "More invite actions" });
         const titleBox = (await title.boundingBox())!;
         const moreBox = (await more.boundingBox())!;
         expect(Math.abs(titleBox.y + titleBox.height / 2 - (moreBox.y + moreBox.height / 2))).toBeLessThan(24);
-        await expect(notion).toBeVisible();
+        await expect(send).toBeVisible();
+        await expect(section.getByRole("button", { name: "Fullscreen table (Esc to exit)" })).toBeVisible();
+        expect(titleBox.height).toBeLessThan(48);
         await more.click();
-        await expect(page.getByRole("menuitem")).toHaveText([/Refresh/, /Export CSV/, /Edit templates/]);
+        await expect(page.getByRole("menuitem")).toHaveText([
+            /Update Notion/,
+            /Review Notion edits/,
+            /Refresh/,
+            /Export CSV/,
+            /Edit templates/,
+        ]);
         await page.keyboard.press("Escape");
         await expect(more).toBeFocused();
 

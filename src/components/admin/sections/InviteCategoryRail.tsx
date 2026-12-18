@@ -11,6 +11,7 @@ import {
 } from "../../../lib/inviteCategories";
 import { cleanCategoryInput } from "../../../lib/inviteList";
 import { InlineAddInvite } from "./inviteEditorParts";
+import { controlHeightClass } from "../controlStyles";
 
 type RailProps = {
     stats: CategoryStat[];
@@ -221,7 +222,7 @@ export function InviteCategoryPicker(props: RailProps) {
                 aria-controls="invite-category-picker"
                 aria-label={`Category: ${label}`}
                 onClick={() => setOpen((value) => !value)}
-                className={`relative z-30 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xs border bg-white px-3 text-left text-base text-ink transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                className={`relative z-30 flex ${controlHeightClass} w-full cursor-pointer items-center justify-between gap-3 rounded-xs border bg-white px-3 text-left text-base text-ink transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                     open ? "border-ink" : "border-taupe/20"
                 }`}
             >

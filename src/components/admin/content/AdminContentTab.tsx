@@ -24,6 +24,7 @@ import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { loadAdminContent, saveSection, SaveConflictError, sectionNames } from "../../../lib/siteContentAdmin";
 import type { SiteSectionMeta } from "../../../types/wedding";
 import type { SiteContentResult } from "../../../lib/siteContent";
+import { iconControlClass } from "../controlStyles";
 
 /** Remembered between visits so the name field in the review step is already filled in. */
 export const adminNameStorageKey = "wedding-admin-editor-name";
@@ -285,7 +286,7 @@ export function AdminContentTab() {
             <div>
                 <div className="mb-6 flex items-center gap-2">
                     {!isWide ? (
-                        <Button type="button" variant="ghost" aria-label="Back to sections" className="size-11 px-0!" onClick={() => requestLeave("list")}>
+                        <Button type="button" variant="ghost" aria-label="Back to sections" className={`${iconControlClass} px-0!`} onClick={() => requestLeave("list")}>
                             <ChevronLeft size={20} />
                         </Button>
                     ) : null}
