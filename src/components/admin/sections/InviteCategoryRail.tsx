@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Button } from "../../Button";
+import { DropdownSurface } from "../../DropdownSurface";
+import { useIsSheet } from "../../../lib/useIsSheet";
 import {
     categoryFilterLabel,
     isSameCategoryFilter,
@@ -95,7 +97,7 @@ function AddCategory({
 }
 
 /** The category list: a single-select radio group (arrow keys move and select), each with its count and replied bar. */
-function CategoryList(props: RailProps) {
+function CategoryList(props: RailProps & { sheet?: boolean }) {
     const entries = toEntries(props);
     const listRef = useRef<HTMLUListElement | null>(null);
     const selectedIndex = Math.max(
@@ -116,7 +118,7 @@ function CategoryList(props: RailProps) {
 
     return (
         <>
-            <ul ref={listRef} role="radiogroup" aria-label="Category" className="space-y-1" onKeyDown={handleKeyDown}>
+            <ul ref={listRef} role="radiogroup" aria-label="Category" className={props.sheet ? "" : "space-y-1"} onKeyDown={handleKeyDown}>
                 {entries.map((entry, index) => {
                     const checked = index === selectedIndex;
                     const dropping =
@@ -135,12 +137,16 @@ function CategoryList(props: RailProps) {
                                 // Dragging an invite onto a category moves it to the end of that category.
                                 data-rail-category={entry.filter ? (entry.filter.category ?? "") : undefined}
                                 onClick={() => (props.onChoose ?? props.onSelect)(entry.filter)}
-                                className={`block min-h-11 w-full cursor-pointer rounded-xs border px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                    dropping
-                                        ? "border-ink bg-cream"
-                                        : checked
-                                          ? "border-taupe/30 bg-cream/60"
-                                          : "border-transparent hover:bg-cream/40"
+                                className={`block min-h-11 w-full cursor-pointer px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    props.sheet
+                                        ? `rounded-none border-b border-taupe/15 px-4 ${checked ? "bg-cream" : "hover:bg-cream/40"}`
+                                        : `rounded-xs border ${
+                                              dropping
+                                                  ? "border-ink bg-cream"
+                                                  : checked
+                                                    ? "border-taupe/30 bg-cream/60"
+                                                    : "border-transparent hover:bg-cream/40"
+                                          }`
                                 }`}
                             >
                                 <span className="flex items-baseline justify-between gap-3">
@@ -158,7 +164,7 @@ function CategoryList(props: RailProps) {
                 })}
             </ul>
             {props.onAddCategory ? (
-                <div className="mt-2 border-t border-taupe/15 pt-2">
+                <div className={props.sheet ? "p-2" : "mt-2 border-t border-taupe/15 pt-2"}>
                     <AddCategory onAddCategory={props.onAddCategory} disabledReason={props.addDisabledReason} />
                 </div>
             ) : null}
@@ -182,13 +188,8 @@ export function InviteCategoryRail(props: RailProps) {
 export function InviteCategoryPicker(props: RailProps) {
     const [open, setOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const panelRef = useRef<HTMLDivElement | null>(null);
+    const isSheet = useIsSheet();
     const label = categoryFilterLabel(props.stats, props.selected) ?? "All categories";
-
-    useEffect(() => {
-        if (!open) return;
-        panelRef.current?.querySelector<HTMLElement>("[role='radio'][tabindex='0']")?.focus();
-    }, [open]);
 
     const close = () => {
         setOpen(false);
@@ -205,7 +206,7 @@ export function InviteCategoryPicker(props: RailProps) {
                 }
             }}
         >
-            {open ? (
+            {open && !isSheet ? (
                 <div
                     aria-hidden="true"
                     data-testid="invite-category-picker-backdrop"
@@ -227,23 +228,25 @@ export function InviteCategoryPicker(props: RailProps) {
                 <span className="min-w-0 truncate">{label}</span>
                 <ChevronDown size={16} aria-hidden="true" className={`shrink-0 ${open ? "rotate-180" : ""}`} />
             </button>
-            {open ? (
-                <div
-                    ref={panelRef}
-                    id="invite-category-picker"
-                    className="absolute inset-x-0 top-full z-30 mt-1 rounded-xs border border-taupe/40 bg-white p-2 shadow-md before:pointer-events-none before:absolute before:inset-1 before:border before:border-taupe/10"
-                >
-                    <div className="relative max-h-80 overflow-y-auto p-1">
-                        <CategoryList
-                            {...props}
-                            onChoose={(filter) => {
-                                props.onSelect(filter);
-                                close();
-                            }}
-                        />
-                    </div>
+            <DropdownSurface
+                open={open}
+                onClose={close}
+                title="Category"
+                id="invite-category-picker"
+                initialFocusSelector="[role='radio'][tabindex='0']"
+                popoverClassName="absolute inset-x-0 top-full z-30 mt-1 rounded-xs border border-taupe/40 bg-white p-2 shadow-md before:pointer-events-none before:absolute before:inset-1 before:border before:border-taupe/10"
+            >
+                <div className={isSheet ? "" : "relative max-h-80 overflow-y-auto p-1"}>
+                    <CategoryList
+                        {...props}
+                        sheet={isSheet}
+                        onChoose={(filter) => {
+                            props.onSelect(filter);
+                            close();
+                        }}
+                    />
                 </div>
-            ) : null}
+            </DropdownSurface>
         </div>
     );
 }
