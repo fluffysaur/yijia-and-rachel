@@ -31,14 +31,27 @@ const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2
 const easeOutBack = (t: number) => 1 + 2.25 * Math.pow(t - 1, 3) + 1.25 * Math.pow(t - 1, 2);
 const mix = (from: number, to: number, k: number) => from + (to - from) * k;
 
-/** Flying loops: eases out of `from` onto the figure of eight, banking into each turn. */
+/**
+ * Flying loops: eases out of `from` onto the figure of eight, leaning into the direction of travel.
+ * The lean comes from the horizontal speed worked out from the path itself (not from frame to frame),
+ * as in the mockup (about a tenth of a degree per px/s), so it is the same at any frame rate.
+ */
 export function loopPose(seconds: number, from: Pose): Pose {
-    const k = easeOutCubic(clamp(seconds / (flight.enterMs / 1000), 0, 1));
+    const enter = flight.enterMs / 1000;
+    const e = clamp(seconds / enter, 0, 1);
+    const k = easeOutCubic(e);
+    const dk = e < 1 ? (3 * Math.pow(1 - e, 2)) / enter : 0;
     const a = seconds * 1.25 - 0.6;
-    const x = mix(from.x, flight.ax * Math.sin(a), k);
-    const y = mix(from.y, flight.y0 + flight.ay * Math.sin(2 * a), k);
-    const bank = clamp((x - from.x) * 0.6, -16, 16);
-    return { x, y, r: mix(from.r, bank, k), s: mix(from.s, flight.scale, k) };
+    const loopX = flight.ax * Math.sin(a);
+    const loopY = flight.y0 + flight.ay * Math.sin(2 * a);
+    const speedX = dk * (loopX - from.x) + k * flight.ax * 1.25 * Math.cos(a);
+    const bank = clamp(speedX * 0.1, -16, 16);
+    return {
+        x: mix(from.x, loopX, k),
+        y: mix(from.y, loopY, k),
+        r: mix(from.r, bank, k),
+        s: mix(from.s, flight.scale, k),
+    };
 }
 
 /** The swoop to the centre, growing into the full-size envelope with a small overshoot. */
