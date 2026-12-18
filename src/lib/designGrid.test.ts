@@ -8,6 +8,8 @@ const allowedFinePx = new Set([0, 1, 2]);
 const scannedExtensions = new Set([".css", ".tsx"]);
 const ignoredFiles = new Set(["designGrid.test.ts"]);
 const ignoredValueLines = [
+  // The one 14px exception: admin tables and cards only (see GEMINI.md, section 4).
+  "--text-table",
   "box-shadow",
   "shadow-[",
   "rootMargin",

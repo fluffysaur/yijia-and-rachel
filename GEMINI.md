@@ -6,7 +6,7 @@ This project follows specific design system invariants and verification rules.
 
 1. **4px Design Grid**:
    - All Tailwind spacing, sizing, and typography tokens must align strictly with a 4px grid (multiples of 4px; 0, 1, 2px permitted for fine borders).
-   - Never introduce fractional classes like `py-1.5` or font-sizes like `0.875rem` (14px).
+   - Never introduce fractional classes like `py-1.5` or font-sizes like `0.875rem` (14px). One exception: the named `text-table` token (14px, 20px line height, `--text-table` in `src/styles.css`) for admin tables and cards only. Never use it on guest pages, summary cards, settings or the Content tab.
    - Prefer standard numeric scale utilities (e.g. `h-95`, `sm:h-115`, `lg:h-135` where token = px / 4) instead of arbitrary bracket syntax like `h-[380px]` or `sm:h-[460px]`.
    - Test suite: `npx vitest run src/lib/designGrid.test.ts`.
 
@@ -24,7 +24,7 @@ This project follows specific design system invariants and verification rules.
 
 4. **Admin & Dashboard Stationery Suite**:
    - **Visual Language**: Administrative dashboards and management suites must match the wedding stationery aesthetic: high-contrast Cormorant Garamond serif headings, double-hairline matting frames (`before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10`), micro-radii (`rounded-xs`), and subtle cream hover highlights.
-   - **Editorial Ledger Tables**: Tables must feature uppercase tracked headers (`text-xs font-semibold uppercase tracking-[0.16em] text-taupe`), clean hairline dividers, and high-contrast charcoal cell text (`text-ink` or `text-ink/80`) rather than muted taupe.
+   - **Editorial Ledger Tables**: Names are 16px semibold in full ink (`text-base font-semibold text-ink`); other cells are 14px (`text-table`). Column headers are 14px medium, sentence case, no tracking, darker than taupe (`text-table font-medium text-ink/80`). Numeric columns are right-aligned with `tabular-nums`. Keep hairline dividers and the pale dash for empty cells. Phone cards use 16px names, 14px sentence-case labels and 16px values. Tags are 14px sentence case and statuses carry a dot (colour is never the only cue). Use the shared pieces in `src/components/admin/sections/tableStyles.ts` and `inviteEditorParts.tsx` (`tableHeadClass`, `TableTag`, `SlotTag`, `StatusLabel`, `CardField`) instead of repeating class strings.
    - **Stationery Form Controls**: Inputs, selects, textareas, and modal cards use micro-radii (`rounded-xs`), hairline borders (`border-taupe/20`), and subtle cream matting (`bg-cream/30 border border-taupe/15`).
 
 5. **Gallery & Media**:

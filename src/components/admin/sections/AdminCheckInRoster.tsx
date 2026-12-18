@@ -6,6 +6,8 @@ import type { AdminInviteRow } from "../types";
 import { AdminInlineStatus } from "../AdminInlineStatus";
 import { Pagination } from "../Pagination";
 import { usePagination } from "../../../lib/usePagination";
+import { CardField, SlotTag, TableTag } from "./inviteEditorParts";
+import { cardSubClass, tableHeadClass, tableHeadGroupClass, tableNameClass } from "./tableStyles";
 
 type CheckInStatusFilter = "all" | "checked" | "not_checked";
 
@@ -337,65 +339,36 @@ export function AdminCheckInRoster({
                                                 </span>
                                             </button>
                                             <div className="min-w-0">
-                                                <p className="inline-flex flex-wrap items-center gap-2 font-medium text-ink">
+                                                <p className={`inline-flex flex-wrap items-center gap-2 ${tableNameClass}`}>
                                                     <span>{displayName}</span>
-                                                    {guest.isPlusOne ? (
-                                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose">
-                                                            +1
-                                                        </span>
-                                                    ) : null}
+                                                    <SlotTag guest={guest} className="" />
                                                 </p>
-                                                <p className="text-sm text-ink/75">{getInviteName(row)}</p>
+                                                <p className={cardSubClass}>{getInviteName(row)}</p>
                                             </div>
                                         </div>
-                                        <span
-                                            className={`shrink-0 rounded-xs border px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] ${
-                                                checked
-                                                    ? "border-sage/40 bg-sage/15 text-ink"
-                                                    : "border-taupe/20 bg-white/80 text-ink/70"
-                                            }`}
-                                        >
-                                            {checked ? "Arrived" : "Pending"}
-                                        </span>
+                                        <TableTag tone={checked ? "sage" : "neutral"}>{checked ? "Arrived" : "Pending"}</TableTag>
                                     </div>
 
                                     {activeEvent === "dinner" || guest.dietaryPreference ? (
-                                        <dl className="mt-3 space-y-2 text-sm text-ink/80">
+                                        <dl className="mt-3 space-y-2">
                                             {activeEvent === "dinner" ? (
-                                                <div className="flex items-center justify-between gap-3">
-                                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                        Table
-                                                    </dt>
-                                                    <dd className="text-right text-ink">
-                                                        <TableCell
-                                                            key={guest.tableName ?? ""}
-                                                            guest={guest}
-                                                            displayName={displayName}
-                                                            listId="check-in-table-options"
-                                                            onSave={onTableChange}
-                                                            inputClassName="min-h-11 w-36"
-                                                        />
-                                                    </dd>
-                                                </div>
+                                                <CardField label="Table" center>
+                                                    <TableCell
+                                                        key={guest.tableName ?? ""}
+                                                        guest={guest}
+                                                        displayName={displayName}
+                                                        listId="check-in-table-options"
+                                                        onSave={onTableChange}
+                                                        inputClassName="min-h-11 w-36"
+                                                    />
+                                                </CardField>
                                             ) : null}
                                             {activeEvent === "dinner" ? (
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                        Meal
-                                                    </dt>
-                                                    <dd className="text-right text-ink">{guest.dinnerMeal}</dd>
-                                                </div>
+                                                <CardField label="Meal">{guest.dinnerMeal}</CardField>
                                             ) : null}
-                                            <div className="flex items-start justify-between gap-3">
-                                                <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    Dietary
-                                                </dt>
-                                                <dd className="text-right text-ink">
-                                                    {guest.dietaryPreference || (
-                                                        <span className="text-ink/40">—</span>
-                                                    )}
-                                                </dd>
-                                            </div>
+                                            <CardField label="Dietary">
+                                                {guest.dietaryPreference || <span className="text-ink/40">—</span>}
+                                            </CardField>
                                         </dl>
                                     ) : null}
                                 </li>
@@ -417,29 +390,29 @@ export function AdminCheckInRoster({
                         : "overflow-y-hidden"
                 }`}
             >
-                <table className="w-full min-w-160 text-left text-sm">
-                    <thead className="sticky top-0 z-10 border-b border-taupe/15 bg-white text-taupe shadow-xs">
+                <table className="w-full min-w-160 text-left text-table">
+                    <thead className={tableHeadGroupClass}>
                         <tr>
-                            <th className="bg-white py-3 pl-4 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                            <th className={`${tableHeadClass} pl-4`}>
                                 Arrived
                             </th>
-                            <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                            <th className={tableHeadClass}>
                                 Guest
                             </th>
                             {activeEvent === "dinner" ? (
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                <th className={tableHeadClass}>
                                     Table
                                 </th>
                             ) : null}
-                            <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                            <th className={tableHeadClass}>
                                 Invite
                             </th>
                             {activeEvent === "dinner" ? (
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                                <th className={tableHeadClass}>
                                     Meal
                                 </th>
                             ) : null}
-                            <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                            <th className={tableHeadClass}>
                                 Dietary
                             </th>
                         </tr>
@@ -485,13 +458,9 @@ export function AdminCheckInRoster({
                                             </button>
                                         </td>
                                         <td className="py-3 pr-4">
-                                            <span className="inline-flex items-center gap-2 font-medium text-ink">
+                                            <span className={`inline-flex items-center gap-2 ${tableNameClass}`}>
                                                 {displayName}
-                                                {guest.isPlusOne ? (
-                                                    <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
-                                                        +1
-                                                    </span>
-                                                ) : null}
+                                                <SlotTag guest={guest} className="" />
                                             </span>
                                         </td>
                                         {activeEvent === "dinner" ? (

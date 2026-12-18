@@ -1,22 +1,103 @@
 import { GripVertical, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../../Button";
 import type { InviteGuest } from "../../../types/rsvp";
-import { getTableStatus, tableStatusLabels } from "../../../lib/inviteStatus";
+import {
+    getTableStatus,
+    inviteStatusLabels,
+    tableStatusLabels,
+    type InviteStatusKind,
+    type TableStatusKind,
+} from "../../../lib/inviteStatus";
 import type { AdminInviteRow } from "../types";
+import { cardLabelClass, cardValueClass } from "./tableStyles";
 
-/** Header cell look shared by the invites table's columns. */
-export const tableHeadClass = "bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe";
+type TagTone = "neutral" | "rose" | "sage";
 
-/** Small hairline tag marking a +1 or child slot. */
-export function SlotTag({ guest }: { guest: Pick<InviteGuest, "slotType" | "isPlusOne"> }) {
+const tagToneClass: Record<TagTone, string> = {
+    neutral: "border-taupe/30 bg-white/80 text-ink/70",
+    rose: "border-rose/30 bg-blush/30 text-rose-text",
+    sage: "border-sage/40 bg-sage/15 text-ink",
+};
+
+/** Small hairline tag (+1, Child, Mixed, Has RSVP, Arrived, Pending) in the admin table text size, sentence case. */
+export function TableTag({ tone = "neutral", className = "", ...props }: { tone?: TagTone } & ComponentProps<"span">) {
+    return (
+        <span
+            className={`inline-block shrink-0 rounded-xs border px-2 text-table font-medium ${tagToneClass[tone]} ${className}`}
+            {...props}
+        />
+    );
+}
+
+/** Tag marking a +1 or child slot, the same wherever a name is shown. */
+export function SlotTag({
+    guest,
+    className = "ml-2",
+}: {
+    guest: Pick<InviteGuest, "slotType" | "isPlusOne">;
+    className?: string;
+}) {
     if (!guest.isPlusOne) return null;
     return (
-        <span className="ml-2 inline-block rounded-xs border border-taupe/30 px-2 text-xs font-medium uppercase tracking-[0.12em] text-ink/70">
+        <TableTag tone="rose" className={className}>
             {guest.slotType === "child" ? "Child" : "+1"}
+        </TableTag>
+    );
+}
+
+/** A label and its value on a phone card, with the label left and the value right. */
+export function CardField({
+    label,
+    children,
+    center = false,
+}: {
+    label: string;
+    children: ReactNode;
+    center?: boolean;
+}) {
+    return (
+        <div className={`flex justify-between gap-3 ${center ? "items-center" : "items-baseline"}`}>
+            <dt className={cardLabelClass}>{label}</dt>
+            <dd className={cardValueClass}>{children}</dd>
+        </div>
+    );
+}
+
+const dotClass = "inline-block size-2 shrink-0 rounded-full";
+
+const statusDotClass: Record<InviteStatusKind, string> = {
+    rsvped: "bg-sage-deep",
+    declined: "bg-rose",
+    partial: "bg-gold",
+    invited: "bg-taupe",
+    notInvited: "border border-taupe bg-transparent",
+};
+
+/** A status word with its dot, so colour is never the only cue. */
+export function StatusLabel({
+    kind,
+    label = inviteStatusLabels[kind],
+    title,
+}: {
+    kind: InviteStatusKind;
+    label?: string;
+    title?: string;
+}) {
+    return (
+        <span className="inline-flex items-center gap-2 text-table text-ink/80" title={title}>
+            <span aria-hidden="true" className={`${dotClass} ${statusDotClass[kind]}`} />
+            {label}
         </span>
     );
 }
+
+/** The three-way table status drawn with the same dots as the five-way one. */
+const tableStatusDotKind: Record<TableStatusKind, InviteStatusKind> = {
+    replied: "rsvped",
+    waiting: "invited",
+    notInvited: "notInvited",
+};
 
 /** Bare drag grip (no button box) with a 44px target; arrow keys move the invite one place. */
 export function DragHandle({ label, active, ...props }: { label: string; active?: boolean } & ComponentProps<"span">) {
@@ -120,14 +201,17 @@ export function InvitedCheckbox({
     label,
     onChange,
     disabled,
+    alignEnd = false,
 }: {
     checked: boolean;
     label: string;
     onChange: (checked: boolean) => void;
     disabled?: boolean;
+    /** Puts the box on the right edge of its target, under a right-aligned number column. */
+    alignEnd?: boolean;
 }) {
     return (
-        <label className="inline-flex size-11 cursor-pointer items-center justify-center">
+        <label className={`inline-flex size-11 cursor-pointer items-center ${alignEnd ? "justify-end" : "justify-center"}`}>
             <input
                 type="checkbox"
                 className="size-5 cursor-pointer accent-ink"
@@ -141,14 +225,15 @@ export function InvitedCheckbox({
 }
 
 /** Marks an invite not yet sent; opens the invite message. */
-export function NotInvitedTag({ onClick }: { onClick: () => void }) {
+export function NotInvitedTag({ onClick, className = "" }: { onClick: () => void; className?: string }) {
     return (
         <button
             type="button"
-            className="inline-flex min-h-11 cursor-pointer items-center text-sm text-ink/70 underline decoration-taupe/40 underline-offset-4 transition hover:text-ink"
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 text-ink/80 transition hover:text-ink ${className}`}
             onClick={onClick}
         >
-            Not invited
+            <span aria-hidden="true" className={`${dotClass} ${statusDotClass.notInvited}`} />
+            <span className="text-table underline decoration-taupe/40 underline-offset-4">{inviteStatusLabels.notInvited}</span>
         </button>
     );
 }
@@ -157,7 +242,7 @@ export function NotInvitedTag({ onClick }: { onClick: () => void }) {
 export function NotionChangedTag() {
     return (
         <span
-            className="inline-flex items-center gap-2 text-sm text-rose-text"
+            className="inline-flex items-center gap-2 text-table text-rose-text"
             title="Edited in Notion. Review it in Notion Sync."
         >
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-rose" />
@@ -169,7 +254,7 @@ export function NotionChangedTag() {
 /** Marks an invite whose changes are waiting for "Update Notion". */
 export function NotionWaitingTag() {
     return (
-        <span className="text-sm text-ink/60" title="Press Update Notion to send this change.">
+        <span className="text-table text-ink/70" title="Press Update Notion to send this change.">
             Not in Notion yet
         </span>
     );
@@ -228,10 +313,8 @@ export function InviteStatusCell({
 }) {
     const status = getTableStatus(row);
     if (status === "notInvited" && onInviteMessage) return <NotInvitedTag onClick={onInviteMessage} />;
-    return <span className="text-sm text-ink/80">{tableStatusLabels[status]}</span>;
+    return <StatusLabel kind={tableStatusDotKind[status]} label={tableStatusLabels[status]} />;
 }
-
-const dotClass = "inline-block size-2 shrink-0 rounded-full";
 
 /** A small dot by an invite's name: solid rose when Notion edited it, hollow when it is not in Notion yet. */
 export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" | "notionSyncPending"> }) {
@@ -261,7 +344,7 @@ export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" |
 /** Explains the two Notion dots; sits under the table. */
 export function NotionLegend() {
     return (
-        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-ink/70">
+        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-table text-ink/70">
             <span className="inline-flex items-center gap-2">
                 <span aria-hidden="true" className={`${dotClass} bg-rose`} />
                 Changed in Notion

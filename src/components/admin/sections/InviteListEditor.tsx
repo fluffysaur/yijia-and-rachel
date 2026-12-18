@@ -6,7 +6,16 @@ import { groupByCategory, inviteSummary, isMixedInvite, orderInvites, positionFo
 import { useInviteDrag } from "../useInviteDrag";
 import type { AdminInviteRow } from "../types";
 import { getInviteStatus } from "../../../lib/inviteStatus";
-import { AddDivider, DragHandle, InlineAddInvite, NotInvitedTag, NotionChangedTag, NotionWaitingTag } from "./inviteEditorParts";
+import {
+    AddDivider,
+    DragHandle,
+    InlineAddInvite,
+    NotInvitedTag,
+    NotionChangedTag,
+    NotionWaitingTag,
+    TableTag,
+} from "./inviteEditorParts";
+import { cardSubClass } from "./tableStyles";
 
 type AddSpot = { category: string | null; beforeId: string | null } | null;
 
@@ -116,7 +125,7 @@ export function InviteListEditor({
                             {showCategoryHeadings ? (
                                 <h3 className="flex items-baseline justify-between border-b border-taupe/20 pb-2 font-display text-2xl text-ink">
                                     {section.label}
-                                    <span className="text-sm text-ink/60">{section.rows.length}</span>
+                                    <span className="text-table text-ink/70">{section.rows.length}</span>
                                 </h3>
                             ) : null}
                             <div data-drop-category={categoryKey} role="presentation">
@@ -164,15 +173,10 @@ export function InviteListEditor({
                                                     <span className="block truncate font-display text-xl leading-snug text-ink">
                                                         {name}
                                                     </span>
-                                                    <span className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink/70">
+                                                    <span className={`mt-1 flex flex-wrap items-center gap-x-2 ${cardSubClass}`}>
                                                         {inviteSummary(row)}
                                                         {isMixedInvite(row) ? (
-                                                            <span
-                                                                className="rounded-xs border border-taupe/30 px-2 text-xs font-medium uppercase tracking-[0.12em] text-ink/70"
-                                                                title="Not everyone is invited to the same events"
-                                                            >
-                                                                Mixed
-                                                            </span>
+                                                            <TableTag title="Not everyone is invited to the same events">Mixed</TableTag>
                                                         ) : null}
                                                     </span>
                                                 </button>

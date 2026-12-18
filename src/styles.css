@@ -54,6 +54,8 @@
     --text-control--line-height: calc(1.5 / 1);
     --text-body: 1rem;
     --text-body--line-height: calc(1.5 / 1);
+    --text-table: 0.875rem;
+    --text-table--line-height: calc(1.25 / 0.875);
     --text-body-lg: 1.25rem;
     --text-body-lg--line-height: calc(2 / 1.25);
     --radius-xs: 0.125rem;
