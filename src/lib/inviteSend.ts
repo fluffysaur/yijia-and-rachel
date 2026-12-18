@@ -20,3 +20,11 @@ export function copyInviteText(text: string): Promise<void> {
     if (!navigator.clipboard?.writeText) return Promise.reject(new Error("Clipboard is not available."));
     return navigator.clipboard.writeText(text);
 }
+
+/** The app's share page with the message filled in. `link` is the guest's personal link (Telegram wants it as its own field). */
+export function buildShareUrl(app: InviteApp, text: string, link: string): string {
+    if (app === "telegram") {
+        return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    }
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}

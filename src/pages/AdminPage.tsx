@@ -698,6 +698,8 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
+                                    onMarkInvited={(row) => updateInviteStatus(row, new Date().toISOString())}
+                                    onClearInvited={(row) => updateInviteStatus(row, null)}
                                     onMoveInvite={moveInvite}
                                     onAddInvite={addInvite}
                                     onRemoveGuest={(row, guest) => void removeGuest(row, guest)}
