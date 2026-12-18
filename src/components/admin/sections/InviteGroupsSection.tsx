@@ -65,6 +65,8 @@ import {
 import type { DropMark } from "../useInviteDrag";
 import { InviteListEditor } from "./InviteListEditor";
 import { InviteEditorTable } from "./InviteEditorTable";
+import { SendInvitesMode } from "./SendInvitesMode";
+import { buildSendQueue } from "../../../lib/sendQueue";
 import { InviteCategoryPicker, InviteCategoryRail } from "./InviteCategoryRail";
 import { InviteMoreMenu, type InviteMenuItem } from "./InviteMoreMenu";
 import { InviteMoveNotice, type MoveNotice } from "./InviteMoveNotice";
@@ -242,6 +244,8 @@ export function InviteGroupsSection({
     onToggleGuestInvited,
     onRemoveGuest,
     onRemoveInvite,
+    onMarkInvited,
+    onClearInvited,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -268,7 +272,11 @@ export function InviteGroupsSection({
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
     /** Removes a whole invite (the page shows an Undo bar before the delete is sent). */
     onRemoveInvite?: (row: AdminInviteRow) => void;
+    /** Saves the invited date; with `onClearInvited` this turns on the Send invites mode. */
+    onMarkInvited?: (row: AdminInviteRow) => Promise<void>;
+    onClearInvited?: (row: AdminInviteRow) => Promise<void>;
 }) {
+    const [sendOpen, setSendOpen] = useState(false);
     const rowMenuRef = useRef<HTMLDivElement | null>(null);
     const rowActionTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
     const [view, setView] = useState<TableView>("master");
@@ -315,6 +323,7 @@ export function InviteGroupsSection({
     const categories = useMemo(() => categoryStats(rows), [rows]);
     const selectedCategory = categoryExists(categories, categoryFilter) ? categoryFilter : null;
     const hasActiveFilters = !canReorder || selectedCategory !== null;
+    const sendLeft = useMemo(() => buildSendQueue(rows, selectedCategory).length, [rows, selectedCategory]);
 
     useEffect(() => {
         // The chosen category emptied out (its last invite moved away), so go back to every invite.
@@ -1107,6 +1116,18 @@ export function InviteGroupsSection({
                             items={[menuItems.refresh, menuItems.export, menuItems.templates]}
                         />
                     </div>
+                    {onMarkInvited && onClearInvited ? (
+                        <Button
+                            className="w-full lg:w-auto"
+                            disabled={loading || sendLeft === 0}
+                            onClick={() => {
+                                setIsFullscreen(false);
+                                setSendOpen(true);
+                            }}
+                        >
+                            {`Send invites (${sendLeft} left)`}
+                        </Button>
+                    ) : null}
                 </div>
             )}
 
@@ -1468,6 +1489,18 @@ export function InviteGroupsSection({
                       document.body,
                   )
                 : null}
+
+            {sendOpen && onMarkInvited && onClearInvited ? (
+                <SendInvitesMode
+                    rows={rows}
+                    category={selectedCategory}
+                    onClose={() => setSendOpen(false)}
+                    onMarkInvited={onMarkInvited}
+                    onClearInvited={onClearInvited}
+                    onEditMessage={onInviteMessage}
+                    onEditInvite={onEditRsvp}
+                />
+            ) : null}
         </section>
     );
 }
