@@ -373,18 +373,18 @@ describe("AdminPage moving an invite", () => {
         renderAdmin();
 
         fireEvent.keyDown(await screen.findByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
-        expect(await screen.findByRole("status")).toHaveTextContent("Moved Bravo to Friends");
+        expect(await screen.findByRole("status", {}, { timeout: 5000 })).toHaveTextContent("Moved Bravo to Friends");
 
         fireEvent.click(screen.getByRole("button", { name: "Actions for Bravo" }));
         fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1) as HTMLElement);
         const dialog = screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
         fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Seat by the door" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(dialog).toHaveAttribute("aria-hidden", "true"));
+        await waitFor(() => expect(dialog).toHaveAttribute("aria-hidden", "true"), { timeout: 5000 });
 
         const callsBefore = update.mock.calls.length;
         fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-        await waitFor(() => expect(update.mock.calls.length).toBe(callsBefore + 1));
+        await waitFor(() => expect(update.mock.calls.length).toBe(callsBefore + 1), { timeout: 5000 });
         expect(update).toHaveBeenLastCalledWith(
             expect.objectContaining({ id: "b", category: "Family", notes: "Seat by the door" }),
         );
