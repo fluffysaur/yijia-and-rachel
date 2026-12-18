@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
 import { Button } from "../Button";
+import { WingedLetter } from "../WingedLetter";
 import { useSiteContent } from "./ContentContext";
 
 /** Shows the page once the site copy has loaded: a neutral blank screen while loading, a retry if it fails. */
@@ -42,16 +42,15 @@ export function ContentGate({ children }: { children: ReactNode }) {
             aria-busy="true"
             className="flex min-h-screen items-center justify-center bg-white text-ink/60"
         >
-            <p
-                role="status"
-                className="content-loading-spinner inline-flex items-center gap-2 text-small"
-            >
-                <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 motion-safe:animate-spin"
-                />
-                Loading…
-            </p>
+            <div className="content-loading-spinner flex flex-col items-center gap-2">
+                <WingedLetter />
+                <p
+                    role="status"
+                    className="font-display text-xl italic"
+                >
+                    Loading…
+                </p>
+            </div>
         </main>
     );
 }

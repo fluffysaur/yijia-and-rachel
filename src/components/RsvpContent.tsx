@@ -1,6 +1,6 @@
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RsvpDetail } from "./RsvpDetail";
+import { WingedLetter } from "./WingedLetter";
 import { RsvpForm } from "./RsvpForm";
 import { Link } from "react-router";
 import {
@@ -221,12 +221,16 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                 </p>
             ) : !feedback && loading ? (
                 <div className="flex items-center gap-2 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
-                    <LoaderCircle
-                        className="animate-spin"
-                        size={20}
-                        aria-hidden="true"
+                    <WingedLetter
+                        size="xs"
+                        motion="hover"
                     />
-                    Loading your invite...
+                    <span
+                        role="status"
+                        className="font-display text-lg italic"
+                    >
+                        Loading your invite…
+                    </span>
                 </div>
             ) : null}
 
