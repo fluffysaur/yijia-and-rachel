@@ -14,6 +14,19 @@ import { cardLabelClass, cardValueClass } from "./tableStyles";
 
 type TagTone = "neutral" | "rose" | "sage";
 
+/** Outlined charcoal folio count tag for category headers (lining sans numerals so counts stay crisp beside serif titles). */
+export function CategoryCountBadge({ count, surface = "ivory" }: { count: number; surface?: "ivory" | "white" }) {
+    return (
+        <span
+            className={`inline-flex shrink-0 items-center rounded-xs border border-ink/40 px-2 py-1 font-sans text-xs font-semibold leading-none text-ink lining-nums tabular-nums ${
+                surface === "white" ? "bg-white" : "bg-ivory"
+            }`}
+        >
+            {count}
+        </span>
+    );
+}
+
 const tagToneClass: Record<TagTone, string> = {
     neutral: "border-taupe/30 bg-white/80 text-ink/70",
     rose: "border-rose/30 bg-blush/30 text-rose-text",

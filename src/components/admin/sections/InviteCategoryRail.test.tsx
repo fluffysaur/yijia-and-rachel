@@ -104,4 +104,18 @@ describe("InviteCategoryPicker", () => {
         render(<InviteCategoryPicker {...baseProps} selected={{ category: null }} />);
         expect(screen.getByRole("button", { name: "Category: No category" })).toBeInTheDocument();
     });
+
+    it("opens as a floating overlay with a backdrop that closes on click", () => {
+        render(<InviteCategoryPicker {...baseProps} />);
+        const trigger = screen.getByRole("button", { name: "Category: All categories" });
+        fireEvent.click(trigger);
+
+        const panel = document.getElementById("invite-category-picker");
+        expect(panel?.className).toContain("absolute");
+        const backdrop = screen.getByTestId("invite-category-picker-backdrop");
+        fireEvent.click(backdrop);
+
+        expect(screen.queryByRole("radiogroup")).toBeNull();
+        expect(trigger).toHaveFocus();
+    });
 });
