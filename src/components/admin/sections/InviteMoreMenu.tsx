@@ -1,6 +1,8 @@
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "react-router";
+import { DropdownSurface } from "../../DropdownSurface";
+import { useIsSheet } from "../../../lib/useIsSheet";
 
 export type InviteMenuItem = {
     label: string;
@@ -13,6 +15,8 @@ export type InviteMenuItem = {
 
 const itemClass =
     "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50";
+const sheetItemClass =
+    "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-none border-b border-taupe/15 px-4 text-left text-base text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A "more" menu: arrow keys move between items, Home and End jump, Escape closes and returns focus to the trigger. */
 export function InviteMoreMenu({
@@ -29,6 +33,8 @@ export function InviteMoreMenu({
     const [open, setOpenState] = useState(false);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
+    const isSheet = useIsSheet();
+    const rowClass = isSheet ? sheetItemClass : itemClass;
 
     const setOpen = (next: boolean) => {
         setOpenState(next);
@@ -62,15 +68,14 @@ export function InviteMoreMenu({
             event.preventDefault();
             event.stopPropagation();
             close(true);
-        } else if (event.key === "Tab") {
+        } else if (event.key === "Tab" && !isSheet) {
             setOpen(false);
         }
     };
 
     useEffect(() => {
-        if (!open) return;
-
-        menuRef.current?.querySelector<HTMLElement>("[role='menuitem']:not(:disabled)")?.focus();
+        // The sheet is a modal portal with its own backdrop, so only the popover closes on outside clicks.
+        if (!open || isSheet) return;
 
         const handlePointerDown = (event: MouseEvent) => {
             if (!menuRef.current?.contains(event.target as Node)) {
@@ -81,7 +86,7 @@ export function InviteMoreMenu({
 
         document.addEventListener("mousedown", handlePointerDown);
         return () => document.removeEventListener("mousedown", handlePointerDown);
-    }, [open, onOpenChange]);
+    }, [open, isSheet, onOpenChange]);
 
     return (
         <div ref={menuRef} className={`relative ${className}`}>
@@ -97,20 +102,21 @@ export function InviteMoreMenu({
             >
                 <MoreHorizontal size={16} className="shrink-0" />
             </button>
-            {open ? (
-                <div
-                    role="menu"
-                    aria-label={label}
-                    className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
-                    onKeyDown={handleKeyDown}
-                >
+            <DropdownSurface
+                open={open}
+                onClose={() => close(true)}
+                title={label}
+                popoverClassName="absolute right-0 top-full z-40 mt-2 w-56 rounded-xs border border-taupe/20 bg-white p-1 shadow-md"
+                initialFocusSelector="[role='menuitem']:not(:disabled)"
+            >
+                <div role="menu" aria-label={label} onKeyDown={handleKeyDown}>
                     {items.map(({ label: itemLabel, icon: Icon, onSelect, to, disabled }) =>
                         to ? (
                             <Link
                                 key={itemLabel}
                                 to={to}
                                 role="menuitem"
-                                className={itemClass}
+                                className={rowClass}
                                 onClick={() => close(false)}
                             >
                                 <Icon size={16} className="shrink-0" aria-hidden="true" />
@@ -119,7 +125,7 @@ export function InviteMoreMenu({
                         ) : (
                             <button
                                 key={itemLabel}
-                                className={itemClass}
+                                className={rowClass}
                                 type="button"
                                 role="menuitem"
                                 disabled={disabled}
@@ -134,7 +140,7 @@ export function InviteMoreMenu({
                         ),
                     )}
                 </div>
-            ) : null}
+            </DropdownSurface>
         </div>
     );
 }

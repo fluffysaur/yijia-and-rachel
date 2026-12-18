@@ -4,6 +4,8 @@ import { clsx } from "clsx";
 import type { EventDetails } from "../types/wedding";
 import { googleCalendarUrl, icsCalendarDataUrl } from "../lib/calendar";
 import { Button, LinkButton } from "./Button";
+import { DropdownSurface } from "./DropdownSurface";
+import { useIsSheet } from "../lib/useIsSheet";
 
 const menuRowClass =
     "flex min-h-11 items-center px-4 py-2 text-small text-ink transition-colors duration-300 hover:bg-cream/60 focus-visible:bg-cream/60";
@@ -13,9 +15,11 @@ function CalendarMenu({ event }: { event: EventDetails }) {
     const menuId = useId();
     const wrapperRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const isSheet = useIsSheet();
 
     useEffect(() => {
-        if (!open) return;
+        // The bottom sheet is a modal portal that handles its own Escape, focus and backdrop.
+        if (!open || isSheet) return;
 
         const handleKeyDown = (keyEvent: KeyboardEvent) => {
             if (keyEvent.key !== "Escape") return;
@@ -32,7 +36,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
             document.removeEventListener("keydown", handleKeyDown);
             document.removeEventListener("mousedown", handlePointerDown);
         };
-    }, [open]);
+    }, [open, isSheet]);
 
     const closeAndRefocus = () => {
         setOpen(false);
@@ -44,7 +48,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
             ref={wrapperRef}
             className="relative w-full sm:w-auto"
             onBlur={(blurEvent) => {
-                if (!wrapperRef.current?.contains(blurEvent.relatedTarget as Node | null)) setOpen(false);
+                if (!isSheet && !wrapperRef.current?.contains(blurEvent.relatedTarget as Node | null)) setOpen(false);
             }}
         >
             <Button
@@ -63,11 +67,14 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                     className={clsx("transition-transform duration-300", open && "rotate-180")}
                 />
             </Button>
-            {open && (
-                <ul
-                    id={menuId}
-                    className="absolute left-0 top-full z-20 mt-1 w-full border border-taupe/20 bg-white shadow-xs sm:w-80"
-                >
+            <DropdownSurface
+                open={open}
+                onClose={closeAndRefocus}
+                title="Add to calendar"
+                id={menuId}
+                popoverClassName="absolute left-0 top-full z-20 mt-1 w-full border border-taupe/20 bg-white shadow-xs sm:w-80"
+            >
+                <ul>
                     <li>
                         <a
                             href={googleCalendarUrl(event)}
@@ -90,7 +97,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                         </a>
                     </li>
                 </ul>
-            )}
+            </DropdownSurface>
         </div>
     );
 }

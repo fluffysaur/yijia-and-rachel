@@ -109,14 +109,17 @@ test.describe("Category picker below xl", () => {
             const visible = viewport.width >= 1024 ? section.getByRole("table", { name: "Invites table" }) : section.getByRole("list", { name: "Invites list" });
             const listTopBefore = (await visible.boundingBox())!.y;
 
+            // Below sm the list opens as a bottom sheet portalled to the body, so look it up on the page.
+            const options = viewport.width < 640 ? page.getByRole("dialog", { name: "Category" }) : section;
+
             await picker.click();
-            await expect(section.getByRole("radiogroup", { name: "Category" }).getByRole("radio").first()).toContainText("All invites");
+            await expect(options.getByRole("radiogroup", { name: "Category" }).getByRole("radio").first()).toContainText("All invites");
             // Opening the picker floats over the list and must not push content down.
             expect(Math.abs((await visible.boundingBox())!.y - listTopBefore)).toBeLessThan(2);
 
-            await section.getByRole("radio", { name: /^Friends/ }).click();
+            await options.getByRole("radio", { name: /^Friends/ }).click();
             await expect(section.getByRole("button", { name: "Category: Friends" })).toBeVisible();
-            await expect(section.getByRole("radiogroup")).toHaveCount(0);
+            await expect(page.getByRole("radiogroup")).toHaveCount(0);
 
             await expect(visible.getByRole("heading", { name: /Family/ })).toHaveCount(0);
             if (viewport.width >= 1024) {
