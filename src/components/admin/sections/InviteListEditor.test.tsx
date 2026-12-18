@@ -56,46 +56,86 @@ function setup(overrides: Partial<Parameters<typeof InviteListEditor>[0]> = {}) 
 }
 
 describe("InviteListEditor", () => {
-    it("shows category sections with two-line rows and no middle dots", () => {
-        setup();
+    it("shows category sections with one-line rows: status, name, church, dinner and a short table", () => {
+        setup({ pageRows: [row("Alpha", "Family", 0, { guests: [guest("a1", { tableName: "Table 2" }), guest("a2", { dinnerInvited: false })] }), rows[1], rows[2]], allRows: rows });
         const headings = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
         expect(headings[0]).toContain("Family");
         expect(headings[1]).toContain("No category");
-        const first = screen.getByRole("button", { name: "Edit Alpha & family" });
+        const first = screen.getByRole("button", { name: "Open Alpha" });
         expect(first).toHaveTextContent("Alpha");
-        expect(first).toHaveTextContent("3 guests, 2 children");
-        expect(first).toHaveTextContent("Mixed");
-        expect(document.body.textContent).not.toContain("·");
-    });
-
-    it("opens the edit sheet when a row is tapped", () => {
-        const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Edit Bravo" }));
-        expect(props.onEditRsvp).toHaveBeenCalledWith(rows[1]);
-    });
-
-    it("toggles Edit mode, swapping the message button for drag handles", () => {
-        setup();
-        expect(screen.queryByRole("button", { name: "Reorder Alpha & family" })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-        expect(screen.getByRole("button", { name: "Reorder Alpha & family" })).toBeInTheDocument();
+        expect(first).toHaveTextContent("T2");
+        expect(within(first).getByRole("img", { name: "Not invited" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Invite message for/ })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Done" }));
-        expect(screen.queryByRole("button", { name: "Reorder Alpha & family" })).toBeNull();
+        expect(screen.queryByText("Not invited", { selector: "button *" })).toBeNull();
+        expect(screen.getByLabelText("Family church total")).toHaveTextContent("3");
+        expect(screen.getByLabelText("Family dinner total")).toHaveTextContent("2");
     });
 
-    it("moves an invite with the arrow keys on its handle, across categories at the edge", () => {
+    it("shows All invites totals in a sticky footer", () => {
+        setup();
+        const footer = screen.getByText("All invites · 3").parentElement as HTMLElement;
+        expect(footer.className).toContain("sticky");
+        expect(within(footer).getByLabelText("Church total")).toHaveTextContent("5");
+        expect(within(footer).getByLabelText("Dinner total")).toHaveTextContent("4");
+    });
+
+    it("opens an action sheet when a row is tapped, and closes it with Escape", () => {
+        setup();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
+        const sheet = screen.getByRole("dialog", { name: "Bravo" });
+        expect(within(sheet).getByRole("button", { name: "Send invite message" })).toBeInTheDocument();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("runs the sheet actions: message, edit, move up and move down (disabled at the category edges)", () => {
         const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Alpha & family" }), { key: "ArrowDown" });
-        expect(props.onMoveInvite).toHaveBeenCalledWith("Alpha", "Family", 1);
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
+        const sheet = screen.getByRole("dialog", { name: "Bravo" });
+        fireEvent.click(within(sheet).getByRole("button", { name: "Move up" }));
+        expect(props.onMoveInvite).toHaveBeenCalledWith("Bravo", "Family", 0);
+        fireEvent.click(within(sheet).getByRole("button", { name: "Move down" }));
         expect(props.onMoveInvite).toHaveBeenLastCalledWith("Bravo", null, 0);
+        fireEvent.click(within(sheet).getByRole("button", { name: "Edit invite and guests" }));
+        expect(props.onEditRsvp).toHaveBeenCalledWith(rows[1]);
+        expect(screen.queryByRole("dialog")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Open Alpha & family" }));
+        fireEvent.click(screen.getByRole("button", { name: "Send invite message" }));
+        expect(props.onInviteMessage).toHaveBeenCalledWith(rows[0]);
+    });
+
+    it("disables Move up on the first invite and Move down on the last of a single category", () => {
+        setup({ showCategoryHeadings: false, pageRows: [rows[0], rows[1]], allRows: [rows[0], rows[1]] });
+        fireEvent.click(screen.getByRole("button", { name: "Open Alpha & family" }));
+        expect(screen.getByRole("button", { name: "Move up" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Move down" })).toBeEnabled();
+        fireEvent.keyDown(document, { key: "Escape" });
+        fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
+        expect(screen.getByRole("button", { name: "Move down" })).toBeDisabled();
+    });
+
+    it("hides the Move items when a filter hides invites", () => {
+        setup({ canEdit: false });
+        fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
+        expect(screen.getByRole("button", { name: "Move up" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Move down" })).toBeDisabled();
+    });
+
+    it("toggles Add invites mode, which only adds dividers", () => {
+        setup();
+        expect(screen.queryByRole("button", { name: /Add invite here/ })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
+        expect(screen.getAllByRole("button", { name: "Add invite here in Family" }).length).toBeGreaterThan(0);
+        expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+        expect(screen.queryByRole("button", { name: /Add invite here/ })).toBeNull();
     });
 
     it("adds an invite from a divider at that position", () => {
         const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
         fireEvent.click(screen.getAllByRole("button", { name: "Add invite here in Family" })[1]);
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Delta" } });
         fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -104,7 +144,7 @@ describe("InviteListEditor", () => {
 
     it("offers Add on a category with no invites and lets a new category be created", () => {
         const props = setup();
-        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+        fireEvent.click(screen.getByRole("button", { name: "Add invites" }));
         fireEvent.click(screen.getByRole("button", { name: "Add category" }));
         fireEvent.change(screen.getByLabelText("New category name"), { target: { value: "Colleagues" } });
         fireEvent.click(screen.getByRole("button", { name: "Add category" }));
@@ -115,19 +155,14 @@ describe("InviteListEditor", () => {
         expect(props.onAddInvite).toHaveBeenCalledWith("Echo", "Colleagues", 0);
     });
 
-    it("disables Edit mode while filters hide invites", () => {
+    it("disables Add invites mode while filters hide invites", () => {
         setup({ canEdit: false });
-        expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Add invites" })).toBeDisabled();
     });
 
-    it("flags an invite waiting for the next Notion update", () => {
-        setup({ pageRows: [row("Alpha", null, 0, { notionSyncPending: true })] });
-        expect(screen.getByText(/Not in Notion yet/)).toBeInTheDocument();
-    });
-
-    it("marks an invite Notion changed on the phone list", () => {
-        setup({ pageRows: [row("Alpha", null, 0, { notionChanged: true, notionSyncPending: true })] });
-        expect(screen.getByText("Notion changed")).toBeInTheDocument();
-        expect(screen.queryByText(/Not in Notion yet/)).not.toBeInTheDocument();
+    it("marks Notion state with a dot by the name", () => {
+        setup({ pageRows: [row("Alpha", null, 0, { notionSyncPending: true }), row("Bravo", null, 1, { notionChanged: true, notionSyncPending: true })] });
+        expect(screen.getAllByRole("img", { name: "Not in Notion yet" })).toHaveLength(1);
+        expect(screen.getAllByRole("img", { name: "Changed in Notion" })).toHaveLength(1);
     });
 });

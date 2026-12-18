@@ -1,4 +1,4 @@
-import { GripVertical, Plus, X } from "lucide-react";
+import { Check, Church, Circle, Clock, Plus, Utensils, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../../Button";
 import type { InviteGuest } from "../../../types/rsvp";
@@ -101,31 +101,6 @@ export function StatusLabel({
         <span className="inline-flex items-center gap-2 text-table text-ink/80" title={title}>
             <span aria-hidden="true" className={`${dotClass} ${statusDotClass[kind]}`} />
             {label}
-        </span>
-    );
-}
-
-/** The three-way table status drawn with the same dots as the five-way one. */
-const tableStatusDotKind: Record<TableStatusKind, InviteStatusKind> = {
-    replied: "rsvped",
-    waiting: "invited",
-    notInvited: "notInvited",
-};
-
-/** Bare drag grip (no button box) with a 44px target; arrow keys move the invite one place. */
-export function DragHandle({ label, active, ...props }: { label: string; active?: boolean } & ComponentProps<"span">) {
-    return (
-        <span
-            role="button"
-            tabIndex={0}
-            aria-label={label}
-            title="Drag, or use the up and down arrow keys"
-            className={`inline-flex size-11 shrink-0 touch-none select-none items-center justify-center rounded-xs transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
-                active ? "cursor-grabbing text-ink" : "cursor-grab text-ink/40"
-            }`}
-            {...props}
-        >
-            <GripVertical size={16} aria-hidden="true" />
         </span>
     );
 }
@@ -316,7 +291,24 @@ export function RemoveSlotConfirm({
     );
 }
 
-/** Status of an invite in the table: Replied, Waiting, or "Not invited" (which opens the invite message). */
+const statusIcons: Record<TableStatusKind, { icon: LucideIcon; className: string }> = {
+    replied: { icon: Check, className: "text-sage-text" },
+    waiting: { icon: Clock, className: "text-taupe" },
+    notInvited: { icon: Circle, className: "text-taupe" },
+};
+
+/** The invite's status as one icon (Replied, Waiting, Not invited), always with its word as a label and tooltip. */
+export function StatusIcon({ status }: { status: TableStatusKind }) {
+    const { icon: Icon, className } = statusIcons[status];
+    const label = tableStatusLabels[status];
+    return (
+        <span role="img" aria-label={label} title={label} className={`inline-flex size-4 items-center justify-center ${className}`}>
+            <Icon size={16} aria-hidden="true" />
+        </span>
+    );
+}
+
+/** Status of an invite in the table: an icon, and for "Not invited" a 44px button that opens the invite message. */
 export function InviteStatusCell({
     row,
     onInviteMessage,
@@ -325,8 +317,25 @@ export function InviteStatusCell({
     onInviteMessage?: () => void;
 }) {
     const status = getTableStatus(row);
-    if (status === "notInvited" && onInviteMessage) return <NotInvitedTag onClick={onInviteMessage} />;
-    return <StatusLabel kind={tableStatusDotKind[status]} label={tableStatusLabels[status]} />;
+    if (status === "notInvited" && onInviteMessage) {
+        const label = "Not invited: send the invite message";
+        return (
+            <button
+                type="button"
+                aria-label={label}
+                title={label}
+                onClick={onInviteMessage}
+                className="inline-flex size-11 cursor-pointer items-center justify-center text-taupe transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+            >
+                <Circle size={16} aria-hidden="true" />
+            </button>
+        );
+    }
+    return (
+        <span className="inline-flex size-11 items-center justify-center">
+            <StatusIcon status={status} />
+        </span>
+    );
 }
 
 /** A small dot by an invite's name: solid rose when Notion edited it, hollow when it is not in Notion yet. */
@@ -354,18 +363,25 @@ export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" |
     return null;
 }
 
-/** Explains the two Notion dots; sits under the table. */
-export function NotionLegend() {
+/** Explains the status icons and the Church and Dinner column icons; sits under the table and the phone list. */
+export function InviteLegend() {
+    const item = "inline-flex items-center gap-2";
     return (
-        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-table text-ink/70">
-            <span className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className={`${dotClass} bg-rose`} />
-                Changed in Notion
-            </span>
-            <span className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className={`${dotClass} border border-rose bg-transparent`} />
-                Not in Notion yet
-            </span>
-        </p>
+        <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-6 gap-y-1 text-table text-ink/70">
+            {(["replied", "waiting", "notInvited"] as const).map((status) => (
+                <li key={status} className={item}>
+                    <StatusIcon status={status} />
+                    {tableStatusLabels[status]}
+                </li>
+            ))}
+            <li className={item}>
+                <Church size={16} aria-hidden="true" />
+                Church
+            </li>
+            <li className={item}>
+                <Utensils size={16} aria-hidden="true" />
+                Dinner
+            </li>
+        </ul>
     );
 }

@@ -340,7 +340,7 @@ describe("AdminPage moving an invite", () => {
         const update = vi.spyOn(repository, "updateAdminInviteGroup").mockRejectedValue(new Error("offline"));
         renderAdmin();
 
-        const handle = await screen.findByRole("button", { name: "Reorder Bravo" });
+        const handle = await screen.findByRole("button", { name: "Expand Bravo" });
         fireEvent.keyDown(handle, { key: "ArrowDown" });
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo: offline. It is back where it was.");
@@ -372,7 +372,7 @@ describe("AdminPage moving an invite", () => {
         });
         renderAdmin();
 
-        fireEvent.keyDown(await screen.findByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        fireEvent.keyDown(await screen.findByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
         expect(await screen.findByRole("status")).toHaveTextContent("Moved Bravo to Friends");
 
         fireEvent.click(screen.getByRole("button", { name: "Actions for Bravo" }));

@@ -27,7 +27,7 @@ import {
     CardField,
     NotInvitedTag,
     NotionChangedTag,
-    NotionLegend,
+    InviteLegend,
     NotionWaitingTag,
     SlotTag,
     StatusLabel,
@@ -54,7 +54,7 @@ import {
 import { getInviteStatus } from "../../../lib/inviteStatus";
 import { inviteTemplatesPath } from "../adminPaths";
 import { countActiveFilters } from "../../../lib/activeFilterCount";
-import { currentPosition, noCategoryLabel, orderInvites, positionFor } from "../../../lib/inviteList";
+import { currentPosition, noCategoryLabel, orderInvites, positionFor, stepTarget } from "../../../lib/inviteList";
 import {
     categoryExists,
     categoryStats,
@@ -617,13 +617,28 @@ export function InviteGroupsSection({
         };
     }, [rowMenuOpenKey]);
 
+    /** Move up and Move down show on the master table while ordering is allowed (no search or filter). */
+    const moveItems =
+        view === "master" && canReorder && onMoveInvite
+            ? ([
+                  { label: "Move up", direction: -1 },
+                  { label: "Move down", direction: 1 },
+              ] as const)
+            : [];
+    const stepFor = (row: AdminInviteRow, direction: -1 | 1) =>
+        stepTarget(rows, row.id, direction, selectedCategory !== null);
+    const stepInvite = (row: AdminInviteRow, direction: -1 | 1) => {
+        const target = stepFor(row, direction);
+        if (target) void moveInvite(row.id, target.category, target.position);
+    };
+
     const renderActionButton = (rowKey: string, row: AdminInviteRow) => (
         <div className="flex justify-end">
             <button
                 ref={(node) => {
                     rowActionTriggerRefs.current[rowKey] = node;
                 }}
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink/50 transition hover:text-ink focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                 aria-label={`Actions for ${getInviteName(row)}`}
                 title="Actions"
                 type="button"
@@ -1378,8 +1393,8 @@ export function InviteGroupsSection({
             </div>
 
             {view === "master" && !compactFullscreen ? (
-                <div className="mt-3 hidden lg:block">
-                    <NotionLegend />
+                <div className="mt-3">
+                    <InviteLegend />
                 </div>
             ) : null}
 
@@ -1430,6 +1445,21 @@ export function InviteGroupsSection({
                           >
                               Edit
                           </button>
+                          {moveItems.map(({ label, direction }) => (
+                              <button
+                                  key={label}
+                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50"
+                                  type="button"
+                                  disabled={!stepFor(rowMenuRow, direction)}
+                                  onClick={() => {
+                                      stepInvite(rowMenuRow, direction);
+                                      setRowMenuOpenKey(null);
+                                      setRowMenuRow(null);
+                                  }}
+                              >
+                                  {label}
+                              </button>
+                          ))}
                       </div>,
                       document.body,
                   )

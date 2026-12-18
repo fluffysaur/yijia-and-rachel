@@ -59,10 +59,11 @@ describe("InviteEditorTable", () => {
     it("shows the slim columns with the table and a status, and no Guests, Kids or Notion status column", () => {
         setup();
         const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-        expect(headers).toEqual(["Reorder", "Invite", "Church", "Dinner", "Status", "Table", "Actions"]);
+        expect(headers).toEqual(["Invite", "Status", "Church", "Dinner", "Table", "Actions"]);
         const alpha = screen.getByRole("button", { name: "Expand Alpha & family" }).closest("tr") as HTMLElement;
         expect(within(alpha).getByText("Table 3")).toBeInTheDocument();
-        expect(within(alpha).getByText("Not invited")).toBeInTheDocument();
+        expect(within(alpha).getByRole("img", { name: "Not invited" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
         expect(alpha.className).toContain("h-12");
     });
 
@@ -71,7 +72,7 @@ describe("InviteEditorTable", () => {
         const alpha = screen.getByRole("button", { name: "Expand Alpha & family" }).closest("tr") as HTMLElement;
         expect(within(alpha).getByRole("img", { name: "Not in Notion yet" })).toBeInTheDocument();
         const bravo = screen.getByRole("button", { name: "Expand Bravo" }).closest("tr") as HTMLElement;
-        expect(within(bravo).queryByRole("img")).toBeNull();
+        expect(within(bravo).queryByRole("img", { name: /Notion/ })).toBeNull();
         const charlie = screen.getByRole("button", { name: "Expand Charlie" }).closest("tr") as HTMLElement;
         expect(within(charlie).getByRole("img", { name: "Changed in Notion" })).toBeInTheDocument();
         expect(within(charlie).queryByRole("img", { name: "Not in Notion yet" })).not.toBeInTheDocument();
@@ -92,9 +93,9 @@ describe("InviteEditorTable", () => {
         expect(screen.getByRole("rowheader", { name: /Family/ })).toBeInTheDocument();
         rerender(<InviteEditorTable {...props} showCategoryHeadings={false} stepWithinCategory />);
         expect(screen.queryByRole("rowheader", { name: /Family/ })).toBeNull();
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Charlie" }), { key: "ArrowDown" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Charlie" }), { key: "ArrowDown" });
         expect(props.onMoveInvite).not.toHaveBeenCalled();
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Charlie" }), { key: "ArrowUp" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Charlie" }), { key: "ArrowUp" });
         expect(props.onMoveInvite).toHaveBeenCalledWith("r3", "Family", 1);
     });
 
@@ -112,10 +113,60 @@ describe("InviteEditorTable", () => {
                 emptyState="Nothing"
             />,
         );
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
         expect(onMoveInvite).toHaveBeenCalledWith("r2", "Family", 2);
         const body = document.querySelector("tbody[data-drop-category='Family']") as HTMLElement;
         expect(body.dataset.dropBefore).toBe("r3");
+    });
+
+    it("shows the status as an icon: Replied, Waiting, or a button that sends the invite message when not invited", () => {
+        const onInviteMessage = vi.fn();
+        const replied: AdminInviteRow = { ...rows[1], id: "rep", groupName: "Replied one", rsvp: { id: "x" } as AdminInviteRow["rsvp"] };
+        const waiting: AdminInviteRow = { ...rows[1], id: "wait", groupName: "Waiting one", invitedAt: "2026-01-01T00:00:00Z" };
+        const all = [rows[0], replied, waiting];
+        render(
+            <InviteEditorTable
+                pageRows={all}
+                allRows={all}
+                canEdit
+                loading={false}
+                renderActions={() => null}
+                onInviteMessage={onInviteMessage}
+                emptyState="Nothing"
+            />,
+        );
+        const rowOf = (name: string) => screen.getByRole("button", { name: `Expand ${name}` }).closest("tr") as HTMLElement;
+        expect(within(rowOf("Replied one")).getByRole("img", { name: "Replied" })).toBeInTheDocument();
+        expect(within(rowOf("Waiting one")).getByRole("img", { name: "Waiting" })).toBeInTheDocument();
+        fireEvent.click(within(rowOf("Alpha & family")).getByRole("button", { name: "Not invited: send the invite message" }));
+        expect(onInviteMessage).toHaveBeenCalledWith(rows[0]);
+    });
+
+    it("totals church and dinner invites for the rows shown in a sticky footer", () => {
+        setup();
+        const footer = document.querySelector("tfoot") as HTMLElement;
+        expect(footer.className).toContain("sticky");
+        expect(within(footer).getByText("All invites · 3")).toBeInTheDocument();
+        // Alpha: 2 church, 1 dinner (the child is not on the dinner list); Bravo and Charlie: 1 each.
+        expect(within(footer).getByLabelText("Church total")).toHaveTextContent("4");
+        expect(within(footer).getByLabelText("Dinner total")).toHaveTextContent("3");
+    });
+
+    it("lets a plain press and click on a row's name expand it, and moves the whole row by drag", () => {
+        setup();
+        const name = screen.getByRole("button", { name: "Expand Bravo" });
+        const tr = name.closest("tr") as HTMLElement;
+        expect(tr.className).toContain("cursor-grab");
+        fireEvent.pointerDown(name, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+        fireEvent.pointerMove(name, { clientX: 11, clientY: 10, pointerId: 1 });
+        fireEvent.pointerUp(name, { pointerId: 1 });
+        fireEvent.click(name);
+        expect(screen.getByRole("button", { name: "Collapse Bravo" })).toBeInTheDocument();
+        // Moving past the threshold starts a drag: the row dims.
+        document.elementFromPoint = () => null;
+        fireEvent.pointerDown(tr, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+        fireEvent.pointerMove(tr, { clientX: 40, clientY: 40, pointerId: 1 });
+        expect(tr.className).toContain("cursor-grabbing");
     });
 
     it("expands a row into people with their own invited checkboxes", () => {
@@ -129,7 +180,7 @@ describe("InviteEditorTable", () => {
 
     it("reorders with the handle's arrow keys and adds an invite at a divider", () => {
         const props = setup();
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Alpha & family" }), { key: "ArrowDown" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Alpha & family" }), { key: "ArrowDown" });
         expect(props.onMoveInvite).toHaveBeenCalledWith("r1", "Family", 1);
         fireEvent.click(screen.getAllByRole("button", { name: "+ Add invite here" })[1]);
         fireEvent.change(screen.getByLabelText("New invite name"), { target: { value: "Delta" } });
