@@ -11,6 +11,7 @@ import {
     InlineAddInvite,
     InvitedCheckbox,
     InviteStatusCell,
+    NameFixBadge,
     NotionDot,
     RemoveSlotButton,
     RemoveSlotConfirm,
@@ -24,6 +25,7 @@ import {
     tableNumCellClass,
 } from "./tableStyles";
 import { controlHeightClass } from "../controlStyles";
+import { NameFixReview, type NameFixDecision } from "./NameFixReview";
 
 type AddSpot = { category: string | null } | null;
 
@@ -47,6 +49,7 @@ export function InviteEditorTable({
     onAddInvite,
     onToggleGuestInvited,
     onRemoveGuest,
+    onResolveNameFix,
     emptyState,
     showCategoryHeadings = true,
     stepWithinCategory = false,
@@ -63,6 +66,8 @@ export function InviteEditorTable({
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
     /** Removes a +1 or child slot right away (the expanded rows save as you go). */
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
+    /** Accepts (renames the guest) or dismisses a guest's suggested name fix. */
+    onResolveNameFix?: (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => Promise<void>;
     emptyState: ReactNode;
     /** False while a single category is chosen, because the rail already names it. */
     showCategoryHeadings?: boolean;
@@ -245,6 +250,7 @@ export function InviteEditorTable({
                                                         <span className={`truncate ${tableNameClass}`}>{name}</span>
                                                     </button>
                                                     <NotionDot row={row} />
+                                                    <NameFixBadge row={row} />
                                                 </div>
                                             </td>
                                             <td className="whitespace-nowrap py-0 text-center">
@@ -299,6 +305,19 @@ export function InviteEditorTable({
                                                           </td>
                                                           <td />
                                                       </tr>
+                                                      {guest.suggestedName && onResolveNameFix ? (
+                                                          <tr className="bg-cream/20">
+                                                              <td colSpan={columns} className="py-2 pl-8 pr-4 sm:pl-10">
+                                                                  <div className="max-w-md">
+                                                                      <NameFixReview
+                                                                          guestName={getGuestDisplayName(guest)}
+                                                                          suggestedName={guest.suggestedName}
+                                                                          onDecide={(decision) => onResolveNameFix(row, guest, decision)}
+                                                                      />
+                                                                  </div>
+                                                              </td>
+                                                          </tr>
+                                                      ) : null}
                                                       {confirmingSlotId === guest.id ? (
                                                           <tr className="bg-cream/20">
                                                               <td colSpan={columns} className="py-2 pl-8 pr-4 sm:pl-10">

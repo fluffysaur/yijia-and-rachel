@@ -31,6 +31,8 @@ export type InviteGuest = {
   tableName?: string | null;
   /** The Notion RSVP reply last pulled for this guest (e.g. a reply by text); null when not from Notion. */
   notionRsvpStatus?: string | null;
+  /** A name fix the guest suggested, waiting for an admin to accept or dismiss it. The official `name` stays until then. */
+  suggestedName?: string | null;
 };
 
 export function getGuestDisplayName(
@@ -144,6 +146,8 @@ export type AdminSummary = {
   church: AdminEventSummary;
   dinner: AdminEventSummary;
   mealCounts: Record<DinnerMealOption, number>;
+  /** Guests with a name fix waiting for review. */
+  nameFixes: number;
 };
 
 export type CheckInEventType = "ceremony" | "dinner";

@@ -12,6 +12,7 @@ import {
   listAdminInvites,
   regenerateInvitePasswords,
   submitGuestRsvp,
+  suggestGuestNameFix,
   updateAdminInviteStatus,
   updateAdminInviteGroup,
   updateInviteMessageTemplates,
@@ -408,5 +409,61 @@ describe("demo RSVP repository", () => {
     });
     expect(saved.guests.some((guest) => guest.id === slot!.id)).toBe(false);
     expect(saved.guests.some((guest) => guest.id === main!.id)).toBe(true);
+  });
+
+  describe("name fix suggestions", () => {
+    const fixed = async () => {
+      const invites = await listAdminInvites();
+      const invite = invites.find((item) => item.guests.some((guest) => guest.suggestedName));
+      return { invites, invite: invite!, guest: invite!.guests.find((guest) => guest.suggestedName)! };
+    };
+
+    it("seeds one pending fix and counts it in the summary", async () => {
+      const { invites } = await fixed();
+      expect(invites.flatMap((invite) => invite.guests).filter((guest) => guest.suggestedName)).toHaveLength(1);
+      expect((await getAdminSummary()).nameFixes).toBe(1);
+    });
+
+    it("saves a suggestion beside the name, replacing the old one, with the same messages as the server", async () => {
+      const { invite, guest } = await fixed();
+      await expect(suggestGuestNameFix(invite.id, guest.id, "  ")).rejects.toThrow("Type the name as it should read.");
+      await expect(suggestGuestNameFix(invite.id, guest.id, guest.name.toUpperCase())).rejects.toThrow(
+        "That's how we have it already.",
+      );
+      await suggestGuestNameFix(invite.id, guest.id, "A Newer Spelling");
+      const after = (await listAdminInvites()).find((item) => item.id === invite.id)!;
+      expect(after.guests.find((item) => item.id === guest.id)).toMatchObject({
+        name: guest.name,
+        suggestedName: "A Newer Spelling",
+      });
+    });
+
+    it("never suggests for +1 slots or another invite's guest", async () => {
+      const { invite, invites } = await fixed();
+      const slot = invites.flatMap((item) => item.guests).find((item) => item.isPlusOne)!;
+      await expect(suggestGuestNameFix(invite.id, slot.id, "Someone")).rejects.toThrow();
+    });
+
+    it("accept renames the guest, clears the tag and flags Notion; dismiss only clears the tag", async () => {
+      const { invite, guest } = await fixed();
+      const base = { id: invite.id, invitePassword: invite.invitePassword ?? "", notes: "", guests: [] };
+
+      const dismissed = await updateAdminInviteGroup({ ...base, dismissNameFixGuestIds: [guest.id] });
+      expect(dismissed.guests.find((item) => item.id === guest.id)).toMatchObject({ name: guest.name, suggestedName: null });
+      expect((await listAdminInvites()).find((item) => item.id === invite.id)?.notionSyncPending).toBeFalsy();
+
+      await suggestGuestNameFix(invite.id, guest.id, "Marcus Lee Jun Hao");
+      const accepted = await updateAdminInviteGroup({
+        ...base,
+        acceptNameFixes: [{ guestId: guest.id, name: " Marcus  Lee Jun Hao " }],
+      });
+      expect(accepted.guests.find((item) => item.id === guest.id)).toMatchObject({
+        name: "Marcus Lee Jun Hao",
+        suggestedName: null,
+      });
+      expect(accepted.groupName).toBe("Marcus Lee Jun Hao");
+      expect(accepted.notionSyncPending).toBe(true);
+      expect((await getAdminSummary()).nameFixes).toBe(0);
+    });
   });
 });

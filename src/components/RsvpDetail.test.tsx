@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { InviteGroup, InviteGuest, RsvpResponse } from "../types/rsvp";
 import { RsvpDetail } from "./RsvpDetail";
 
@@ -77,5 +77,25 @@ describe("RsvpDetail", () => {
             "This RSVP is locked for guest editing. Please contact us for changes.",
         );
         expect(lockedNote.className).toContain("text-rose-text");
+    });
+
+    it("lets a guest suggest a name fix after replying, for main guests only", async () => {
+        const group: InviteGroup = {
+            id: "invite-1",
+            groupName: "Daniel Tan",
+            guests: [
+                makeGuest("g-1", "Daniel Tan", { churchAttending: true }),
+                makeGuest("g-2", "Plus One", { isPlusOne: true, customName: "Sam Lee" }),
+            ],
+        };
+        const onSuggestNameFix = vi.fn().mockImplementation(async (_id: string, name: string) => name);
+        render(<RsvpDetail inviteGroup={group} rsvp={baseRsvp} onSuggestNameFix={onSuggestNameFix} />);
+
+        expect(screen.getAllByRole("button", { name: /^Fix how/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Fix how Daniel Tan is written" }));
+        fireEvent.change(screen.getByLabelText("How should it read?"), { target: { value: "Daniel Wei Tan" } });
+        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+        expect(await screen.findByText("Fix sent: Daniel Wei Tan")).toBeInTheDocument();
+        expect(onSuggestNameFix).toHaveBeenCalledWith("g-1", "Daniel Wei Tan");
     });
 });

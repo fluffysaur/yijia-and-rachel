@@ -5,7 +5,7 @@ import { normalizeDinnerMealOption } from "./rsvpValidation";
 
 type SummaryGuest = Pick<
     InviteGuest,
-    "isPlusOne" | "churchInvited" | "dinnerInvited" | "churchAttending" | "dinnerAttending" | "dinnerMeal" | "notionRsvpStatus"
+    "isPlusOne" | "suggestedName" | "churchInvited" | "dinnerInvited" | "churchAttending" | "dinnerAttending" | "dinnerMeal" | "notionRsvpStatus"
 >;
 
 export type SummaryRow = {
@@ -37,6 +37,7 @@ export function buildAdminSummary(rows: SummaryRow[]): AdminSummary {
     >;
     let repliedGroups = 0;
     let declinedGroups = 0;
+    let nameFixes = 0;
 
     rows.forEach((row) => {
         if (row.rsvp) {
@@ -45,6 +46,7 @@ export function buildAdminSummary(rows: SummaryRow[]): AdminSummary {
         }
 
         row.guests.forEach((guest) => {
+            if (guest.suggestedName) nameFixes += 1;
             const answered = Boolean(row.rsvp || guest.notionRsvpStatus);
             countEvent(church, guest.churchInvited, answered, guest.churchAttending, guest.isPlusOne);
             countEvent(dinner, guest.dinnerInvited, answered, guest.dinnerAttending, guest.isPlusOne);
@@ -54,7 +56,7 @@ export function buildAdminSummary(rows: SummaryRow[]): AdminSummary {
         });
     });
 
-    return { totalInviteGroups: rows.length, repliedGroups, declinedGroups, church, dinner, mealCounts };
+    return { totalInviteGroups: rows.length, repliedGroups, declinedGroups, church, dinner, mealCounts, nameFixes };
 }
 
 /** Share of an event's expected answers that are in, from 0 to 1. */

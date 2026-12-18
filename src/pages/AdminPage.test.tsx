@@ -15,6 +15,7 @@ const mockSummary: AdminSummary = {
     totalInviteGroups: 1,
     repliedGroups: 1,
     declinedGroups: 0,
+    nameFixes: 0,
     church: { invited: 1, attending: 1, declined: 0, awaiting: 0 },
     dinner: { invited: 1, attending: 1, declined: 0, awaiting: 0 },
     mealCounts: {

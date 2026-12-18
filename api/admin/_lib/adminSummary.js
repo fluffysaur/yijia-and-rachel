@@ -24,6 +24,7 @@ export function buildAdminSummary(rows) {
   const mealCounts = Object.fromEntries(dinnerMealOptions.map((option) => [option, 0]));
   let repliedGroups = 0;
   let declinedGroups = 0;
+  let nameFixes = 0;
 
   rows.forEach((row) => {
     if (row.rsvp) {
@@ -32,6 +33,7 @@ export function buildAdminSummary(rows) {
     }
 
     row.guests.forEach((guest) => {
+      if (guest.suggestedName) nameFixes += 1;
       const answered = Boolean(row.rsvp || guest.notionRsvpStatus);
       countEvent(church, guest.churchInvited, answered, guest.churchAttending, guest.isPlusOne);
       countEvent(dinner, guest.dinnerInvited, answered, guest.dinnerAttending, guest.isPlusOne);
@@ -41,5 +43,5 @@ export function buildAdminSummary(rows) {
     });
   });
 
-  return { totalInviteGroups: rows.length, repliedGroups, declinedGroups, church, dinner, mealCounts };
+  return { totalInviteGroups: rows.length, repliedGroups, declinedGroups, church, dinner, mealCounts, nameFixes };
 }

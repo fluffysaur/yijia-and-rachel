@@ -68,8 +68,9 @@ describe("summaryLine", () => {
             church: { invited: 4, attending: 3, declined: 0, awaiting: 1 },
             dinner: { invited: 4, attending: 2, declined: 0, awaiting: 2 },
             mealCounts: {},
+            nameFixes: 2,
         } as unknown as AdminSummary;
-        expect(summaryLine(summary, rows)).toEqual({ replied: 2, total: 4, church: 3, dinner: 2, notInvited: 1 });
+        expect(summaryLine(summary, rows)).toEqual({ replied: 2, total: 4, church: 3, dinner: 2, notInvited: 1, nameFixes: 2 });
     });
 });
 

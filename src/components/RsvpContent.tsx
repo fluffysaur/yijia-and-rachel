@@ -8,6 +8,7 @@ import {
     getRsvpSettings,
     SessionExpiredError,
     submitGuestRsvp,
+    suggestGuestNameFix,
 } from "../lib/rsvpRepository";
 import { filterInviteWithRsvpForRole } from "../lib/access";
 import { validateRsvpDraft } from "../lib/rsvpValidation";
@@ -245,6 +246,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             submitting={submitting}
                             submitLabel="Save RSVP"
                             dinnerNote={dinnerNote}
+                            onSuggestNameFix={(guestId, name) =>
+                                suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
+                            }
                         />
                     ) : (
                         <RsvpDetail
@@ -252,6 +256,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             rsvp={selected.rsvp}
                             canEdit={canEditSelectedRsvp}
                             lockedMessage={lockedMessage}
+                            onSuggestNameFix={(guestId, name) =>
+                                suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
+                            }
                             onEdit={() => {
                                 setFeedback(null);
                                 setEditingRsvp(true);
@@ -266,6 +273,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             onSubmit={handleSubmit}
                             submitting={submitting}
                             dinnerNote={dinnerNote}
+                            onSuggestNameFix={(guestId, name) =>
+                                suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
+                            }
                         />
                     ) : (
                         <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose-text">

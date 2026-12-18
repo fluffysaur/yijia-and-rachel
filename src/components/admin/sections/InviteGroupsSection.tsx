@@ -64,6 +64,7 @@ import {
 } from "../../../lib/inviteCategories";
 import type { DropMark } from "../useInviteDrag";
 import { InviteListEditor } from "./InviteListEditor";
+import type { NameFixDecision } from "./NameFixReview";
 import { InviteEditorTable } from "./InviteEditorTable";
 import { SendInvitesMode } from "./SendInvitesMode";
 import { buildSendQueue } from "../../../lib/sendQueue";
@@ -246,6 +247,7 @@ export function InviteGroupsSection({
     onToggleGuestInvited,
     onRemoveGuest,
     onRemoveInvite,
+    onResolveNameFix,
     onMarkInvited,
     onClearInvited,
 }: {
@@ -276,6 +278,8 @@ export function InviteGroupsSection({
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
     /** Removes a whole invite (the page shows an Undo bar before the delete is sent). */
     onRemoveInvite?: (row: AdminInviteRow) => void;
+    /** Accepts (renames the guest) or dismisses a guest's suggested name fix; rejects if it could not be saved. */
+    onResolveNameFix?: (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => Promise<void>;
     /** Saves the invited date; with `onClearInvited` this turns on the Send invites mode. */
     onMarkInvited?: (row: AdminInviteRow) => Promise<void>;
     onClearInvited?: (row: AdminInviteRow) => Promise<void>;
@@ -1315,6 +1319,7 @@ export function InviteGroupsSection({
                         onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
                         onRemoveInvite={onRemoveInvite}
+                        onResolveNameFix={onResolveNameFix}
                     />
                 ) : view === "church" ? (
                     renderAttendeeCards("ceremony")
@@ -1344,6 +1349,7 @@ export function InviteGroupsSection({
                         onAddInvite={onAddInvite}
                         onToggleGuestInvited={onToggleGuestInvited}
                         onRemoveGuest={onRemoveGuest}
+                        onResolveNameFix={onResolveNameFix}
                         emptyState={
                             <>
                                 {emptyMessage}

@@ -1,7 +1,7 @@
 import { Church, Utensils } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../../Button";
-import { getInviteName } from "../../../types/rsvp";
+import { getInviteName, type InviteGuest } from "../../../types/rsvp";
 import { groupByCategory, positionFor, stepTarget } from "../../../lib/inviteList";
 import type { AdminInviteRow } from "../types";
 import { getTableStatus } from "../../../lib/inviteStatus";
@@ -9,10 +9,12 @@ import {
     AddInviteLink,
     CategoryCountBadge,
     InlineAddInvite,
+    NameFixBadge,
     NotionDot,
     StatusIcon,
 } from "./inviteEditorParts";
 import { InviteActionSheet } from "./InviteActionSheet";
+import type { NameFixDecision } from "./NameFixReview";
 import { controlHeightClass } from "../controlStyles";
 
 type AddSpot = { category: string | null } | null;
@@ -35,6 +37,7 @@ export function InviteListEditor({
     onMoveInvite,
     onAddInvite,
     onRemoveInvite,
+    onResolveNameFix,
 }: {
     /** The rows on this page (already filtered). */
     pageRows: AdminInviteRow[];
@@ -49,6 +52,8 @@ export function InviteListEditor({
     onMoveInvite?: (id: string, category: string | null, position: number) => void | Promise<void>;
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onRemoveInvite?: (row: AdminInviteRow) => void;
+    /** Accepts (renames the guest) or dismisses a guest's suggested name fix. */
+    onResolveNameFix?: (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => Promise<void>;
 }) {
     const [addSpot, setAddSpot] = useState<AddSpot>(null);
     const [emptyCategories, setEmptyCategories] = useState<string[]>([]);
@@ -151,6 +156,7 @@ export function InviteListEditor({
                                                     <span className="flex min-w-0 flex-1 items-center gap-2">
                                                         <span className="truncate text-base font-semibold text-ink">{name}</span>
                                                         <NotionDot row={row} />
+                                                        <NameFixBadge row={row} />
                                                     </span>
                                                     <span className={`${colChurch} text-base text-ink`}>{churchCount(row)}</span>
                                                     <span className={`${colDinner} text-base text-ink`}>{dinnerCount(row)}</span>
@@ -205,6 +211,7 @@ export function InviteListEditor({
                     onMoveUp={onMoveInvite ? moveHandler(sheetRow.id, -1) : undefined}
                     onMoveDown={onMoveInvite ? moveHandler(sheetRow.id, 1) : undefined}
                     onDelete={onRemoveInvite}
+                    onResolveNameFix={onResolveNameFix}
                 />
             ) : null}
         </div>

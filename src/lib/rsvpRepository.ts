@@ -18,6 +18,7 @@ import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { readAccessSession, sessionDurationForRole, type AccessRole, type AccessSession } from "./access";
 import { getSupabaseBrowserClient } from "./supabase";
 import { buildAdminSummary } from "./adminSummary";
+import { cleanNameFix, nameFixProblem } from "./nameFix";
 import { applyMove, cleanCategoryInput } from "./inviteList";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import {
@@ -71,6 +72,7 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     notionPageId: guest.notionPageId ?? null,
     tableName: guest.tableName ?? null,
     notionRsvpStatus: guest.notionRsvpStatus ?? null,
+    suggestedName: guest.suggestedName?.trim() || null,
   };
 }
 
@@ -197,6 +199,7 @@ const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGues
   tableName: row.table_name ?? row.tableName ? String(row.table_name ?? row.tableName) : null,
   notionRsvpStatus:
     row.notion_rsvp_status ?? row.notionRsvpStatus ? String(row.notion_rsvp_status ?? row.notionRsvpStatus) : null,
+  suggestedName: row.suggested_name ?? row.suggestedName ? String(row.suggested_name ?? row.suggestedName) : null,
 });
 
 const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
@@ -288,18 +291,23 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
 export class SessionExpiredError extends Error {}
 
 // The server picks the invite from the signed session, so a guest can only reach their own RSVP.
-async function guestRsvpApi(draft?: RsvpDraft): Promise<InviteWithRsvp> {
+async function guestRsvpApi(
+  draft?: RsvpDraft,
+  nameFix?: { guestId: string; suggestedName: string },
+): Promise<InviteWithRsvp> {
   const session = readAccessSession();
   if (!session?.token) {
     throw new SessionExpiredError("Your session has expired. Please sign in again.");
   }
 
   const response = await fetch("/api/rsvp", {
-    method: draft ? "POST" : "GET",
+    method: nameFix ? "PATCH" : draft ? "POST" : "GET",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
-    body: draft
-      ? JSON.stringify({ responderName: draft.responderName, generalNotes: draft.generalNotes, guests: draft.guests })
-      : undefined,
+    body: nameFix
+      ? JSON.stringify(nameFix)
+      : draft
+        ? JSON.stringify({ responderName: draft.responderName, generalNotes: draft.generalNotes, guests: draft.guests })
+        : undefined,
   });
   const payload = (await response.json().catch(() => null)) as
     | { inviteGroup?: Record<string, unknown>; rsvp?: Record<string, unknown> | null; error?: string }
@@ -316,6 +324,34 @@ async function guestRsvpApi(draft?: RsvpDraft): Promise<InviteWithRsvp> {
     inviteGroup: mapInviteGroup(payload.inviteGroup),
     rsvp: payload.rsvp ? mapRsvpResponse(payload.rsvp) : null,
   };
+}
+
+/**
+ * Save a guest's suggested fix for how their name is written. It is stored beside the official name
+ * (one pending fix per guest) and never changes it; an admin accepts or dismisses it later.
+ * Independent of the RSVP itself, so it works before or after replying.
+ */
+export async function suggestGuestNameFix(inviteGroupId: string, guestId: string, suggestedName: string): Promise<string> {
+  const next = cleanNameFix(suggestedName);
+  if (!getSupabaseBrowserClient()) {
+    const invites = readDemoInviteGroups();
+    const invite = invites.find((item) => item.id === inviteGroupId);
+    const guest = invite?.guests.find((item) => item.id === guestId && !item.isPlusOne);
+    if (!invite || !guest) throw new Error("We couldn't find that guest on your invite.");
+    const problem = nameFixProblem(guest.name, next);
+    if (problem) throw new Error(problem);
+    writeDemoInviteGroups(
+      invites.map((item) =>
+        item.id === inviteGroupId
+          ? { ...item, guests: item.guests.map((row) => (row.id === guestId ? { ...row, suggestedName: next } : row)) }
+          : item,
+      ),
+    );
+    return next;
+  }
+
+  const result = await guestRsvpApi(undefined, { guestId, suggestedName: next });
+  return result.inviteGroup.guests.find((guest) => guest.id === guestId)?.suggestedName ?? next;
 }
 
 export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp> {
@@ -452,12 +488,26 @@ export async function updateAdminInviteGroup(input: {
   addGuests?: AdminNewSlot[];
   /** +1 or child slots to remove; main guests are never removed. */
   removeGuestIds?: string[];
+  /** Guests' suggested names to accept (the admin may have edited them); renames the guest and clears the tag. */
+  acceptNameFixes?: { guestId: string; name: string }[];
+  /** Guests whose suggested name is dismissed: clears the tag, nothing else changes. */
+  dismissNameFixGuestIds?: string[];
 }) {
   if (!getSupabaseBrowserClient()) {
     const invites = readDemoInviteGroups();
     const existing = invites.find((invite) => invite.id === input.id);
     if (!existing) {
       throw new Error("Invite not found.");
+    }
+
+    if (input.dismissNameFixGuestIds) {
+      const dismissed = new Set(input.dismissNameFixGuestIds);
+      const cleared: InviteGroup = {
+        ...existing,
+        guests: existing.guests.map((guest) => (dismissed.has(guest.id) ? { ...guest, suggestedName: null } : guest)),
+      };
+      writeDemoInviteGroups(invites.map((invite) => (invite.id === input.id ? cleared : invite)));
+      return withDemoInviteDefaults(cleared);
     }
 
     const trimmedPassword = input.invitePassword.trim();
@@ -476,13 +526,20 @@ export async function updateAdminInviteGroup(input: {
     }
 
     const editById = new Map(input.guests.map((guest) => [guest.id, guest]));
+    const acceptedNames = new Map(
+      (input.acceptNameFixes ?? [])
+        .map((fix) => [fix.guestId, cleanNameFix(fix.name)] as const)
+        .filter(([, name]) => name),
+    );
     const removeIds = new Set(input.removeGuestIds ?? []);
     const guests = existing.guests
       .filter((guest) => !(removeIds.has(guest.id) && guest.isPlusOne))
       .map((guest) => {
         const merged = { ...guest, ...editById.get(guest.id) };
+        const acceptedName = guest.isPlusOne ? undefined : acceptedNames.get(guest.id);
         return {
           ...merged,
+          ...(acceptedName ? { name: acceptedName, suggestedName: null } : {}),
           churchAttending: Boolean(merged.churchInvited && merged.churchAttending),
           dinnerAttending: Boolean(merged.dinnerInvited && merged.dinnerAttending),
         };
@@ -491,7 +548,10 @@ export async function updateAdminInviteGroup(input: {
     let updated = withDemoInviteDefaults({
       ...existing,
       invitePassword: trimmedPassword,
-      groupName: input.groupName?.trim() || existing.groupName,
+      groupName:
+        input.groupName?.trim() ||
+        acceptedNames.get(existing.guests.find((guest) => guest.name === existing.groupName && !guest.isPlusOne)?.id ?? "") ||
+        existing.groupName,
       category: input.category === undefined ? (existing.category ?? null) : cleanCategoryInput(input.category),
       guests,
       notes: input.notes.trim() || null,

@@ -204,4 +204,62 @@ describe("RsvpForm", () => {
             "true",
         );
     });
+
+    describe("name fix", () => {
+        const sendFix = () => vi.fn().mockImplementation(async (_guestId: string, name: string) => name);
+
+        it("puts a pencil beside main guests only, and only when sending is wired up", () => {
+            const { rerender } = render(<RsvpForm inviteGroup={inviteGroup} onSubmit={vi.fn()} submitting={false} />);
+            expect(screen.queryByRole("button", { name: /^Fix how/ })).toBeNull();
+
+            rerender(
+                <RsvpForm inviteGroup={inviteGroup} onSubmit={vi.fn()} submitting={false} onSuggestNameFix={sendFix()} />,
+            );
+            expect(
+                screen.getByRole("button", { name: "Fix how Alexandrina Montgomery-Featherstone is written" }),
+            ).toBeInTheDocument();
+            expect(screen.getAllByRole("button", { name: /^Fix how/ })).toHaveLength(1);
+        });
+
+        it("saves the fix straight away, leaves the name alone and shows a sage tag", async () => {
+            const onSuggestNameFix = sendFix();
+            const onSubmit = vi.fn();
+            render(
+                <RsvpForm
+                    inviteGroup={inviteGroup}
+                    onSubmit={onSubmit}
+                    submitting={false}
+                    onSuggestNameFix={onSuggestNameFix}
+                />,
+            );
+            fireEvent.click(screen.getByRole("button", { name: /^Fix how/ }));
+            fireEvent.change(screen.getByLabelText("How should it read?"), { target: { value: "Alexandrina M. Featherstone" } });
+            fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+            expect(await screen.findByText("Fix sent: Alexandrina M. Featherstone")).toBeInTheDocument();
+            expect(onSuggestNameFix).toHaveBeenCalledWith("g-1", "Alexandrina M. Featherstone");
+            expect(onSubmit).not.toHaveBeenCalled();
+            expect(screen.queryByText("Alexandrina M. Featherstone")).toBeNull();
+            expect(screen.getAllByText("Alexandrina Montgomery-Featherstone").length).toBeGreaterThan(0);
+        });
+
+        it("shows a fix already pending on the invite and lets a new one replace it", async () => {
+            const withPending: InviteGroup = {
+                ...inviteGroup,
+                guests: [{ ...inviteGroup.guests[0], suggestedName: "Alex Featherstone" }, inviteGroup.guests[1]],
+            };
+            render(
+                <RsvpForm inviteGroup={withPending} onSubmit={vi.fn()} submitting={false} onSuggestNameFix={sendFix()} />,
+            );
+            expect(screen.getByText("Fix sent: Alex Featherstone")).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole("button", { name: /^Fix how/ }));
+            expect(screen.getByLabelText("How should it read?")).toHaveValue("Alex Featherstone");
+            fireEvent.change(screen.getByLabelText("How should it read?"), { target: { value: "Alexandrina Featherstone" } });
+            fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+            expect(await screen.findByText("Fix sent: Alexandrina Featherstone")).toBeInTheDocument();
+            expect(screen.queryByText("Fix sent: Alex Featherstone")).toBeNull();
+        });
+    });
 });

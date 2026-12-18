@@ -49,6 +49,8 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     notionPageId: row.notion_page_id ?? row.notionPageId ?? null,
     tableName: row.table_name ?? row.tableName ?? null,
     notionRsvpStatus: row.notion_rsvp_status ?? row.notionRsvpStatus ?? null,
+    // A name fix the guest suggested; the official name stays until an admin accepts it.
+    suggestedName: row.suggested_name ?? row.suggestedName ?? null,
   };
 }
 

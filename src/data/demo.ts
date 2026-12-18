@@ -86,7 +86,7 @@ export const demoInviteGroups: InviteGroup[] = [
     invitePassword: demoInviteCode("marcus-lee", "river"),
     notes: "Church ceremony and lunch only, includes +1 slot",
     guests: [
-      makeGuest("demo-guest-lee-1", 0, "Marcus Lee"),
+      makeGuest("demo-guest-lee-1", 0, "Marcus Lee", { suggestedName: "Marcus Lee Jun Hao" }),
       makeGuest("demo-guest-lee-2", 1, "Plus One", plusOne),
     ],
   },

@@ -1,5 +1,7 @@
 import { getGuestDisplayName, getInviteName, type InviteGroup, type RsvpResponse } from "../types/rsvp";
+import { useState } from "react";
 import { Button } from "./Button";
+import { NameFixButton, NameFixTag } from "./NameFixSheet";
 
 export function RsvpDetail({
     inviteGroup,
@@ -7,13 +9,18 @@ export function RsvpDetail({
     canEdit = false,
     lockedMessage = "This RSVP is locked for guest editing. Please contact us for changes.",
     onEdit,
+    onSuggestNameFix,
 }: {
     inviteGroup: InviteGroup;
     rsvp: RsvpResponse;
     canEdit?: boolean;
     lockedMessage?: string;
     onEdit?: () => void;
+    /** Sends a guest's suggested name fix; rejects when it could not be saved. Hides the names block when left out. */
+    onSuggestNameFix?: (guestId: string, suggestedName: string) => Promise<string>;
 }) {
+    const [sentFixes, setSentFixes] = useState<Record<string, string>>({});
+    const mainGuests = inviteGroup.guests.filter((guest) => !guest.isPlusOne);
     const churchAttendees = inviteGroup.guests.filter((guest) => guest.churchAttending);
     const dinnerAttendees = inviteGroup.guests.filter((guest) => guest.dinnerAttending);
     const hasDinnerInvite = inviteGroup.guests.some((guest) => guest.dinnerInvited);
@@ -96,6 +103,37 @@ export function RsvpDetail({
                     ) : null}
                 </div>
             )}
+
+            {onSuggestNameFix ? (
+                <div className="mt-5 rounded-xs border border-taupe/15 bg-ivory p-4">
+                    <h3 className="font-medium text-ink">Names on our list</h3>
+                    <ul className="mt-2 divide-y divide-taupe/10">
+                        {mainGuests.map((guest) => {
+                            const pendingFix = sentFixes[guest.id] ?? guest.suggestedName ?? null;
+                            return (
+                                <li key={guest.id} className="flex items-center gap-2">
+                                    <div className="min-w-0 flex-1 py-2">
+                                        <span className="font-medium text-ink">{guest.name}</span>
+                                        {pendingFix ? (
+                                            <p className="mt-1">
+                                                <NameFixTag name={pendingFix} />
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <NameFixButton
+                                        guestName={guest.name}
+                                        pendingName={pendingFix}
+                                        onSend={async (name) => {
+                                            const saved = await onSuggestNameFix(guest.id, name);
+                                            setSentFixes((current) => ({ ...current, [guest.id]: saved }));
+                                        }}
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            ) : null}
 
             {rsvp.generalNotes ? (
                 <div className="mt-5 rounded-xs border border-taupe/15 bg-ivory p-4 text-small text-ink/80">
