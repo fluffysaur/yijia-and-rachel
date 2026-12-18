@@ -32,12 +32,13 @@ import {
     setAdminGuestTable,
     updateAdminInviteGroup,
     createAdminInvite,
-    deleteAdminInvite,
     updateAdminInviteStatus,
     updateAdminRsvp,
     type AdminGuestEdit,
 } from "../lib/rsvpRepository";
-import type { AdminSummary, CheckInEventType, InviteGuest, InviteMessageTemplates } from "../types/rsvp";
+import { getInviteName, type AdminSummary, type CheckInEventType, type InviteGuest, type InviteMessageTemplates } from "../types/rsvp";
+import { useDelayedInviteRemoval } from "../components/admin/useDelayedInviteRemoval";
+import { InviteRemovedBar } from "../components/admin/sections/InviteRemovedBar";
 import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "../lib/inviteList";
 import { summaryLine } from "../lib/inviteCategories";
 
@@ -104,7 +105,6 @@ export function AdminPage() {
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
     const [savingRsvpEdit, setSavingRsvpEdit] = useState(false);
-    const [removingInvite, setRemovingInvite] = useState(false);
     const [activeCheckInEvent, setActiveCheckInEventState] = useState<CheckInEventType>("ceremony");
     const [savingActiveEvent, setSavingActiveEvent] = useState(false);
     const hasPartialEditSaveRef = useRef(false);
@@ -388,18 +388,20 @@ export function AdminPage() {
         }
     };
 
-    const removeInvite = async () => {
-        if (!editingRow || removingInvite) return;
-        setRemovingInvite(true);
-        try {
-            await deleteAdminInvite(editingRow.id);
-            closeEditModal();
-            await loadAdminData();
-        } catch (error) {
-            setEditModalError(error instanceof Error ? error.message : "Unable to remove the invite.");
-        } finally {
-            setRemovingInvite(false);
-        }
+    /** Hides the invite now and deletes it when the Undo bar runs out (see useDelayedInviteRemoval). */
+    const removal = useDelayedInviteRemoval({
+        onRemoved: loadAdminData,
+        onFailed: (error) => setMessage(error),
+    });
+
+    const visibleRows = useMemo(
+        () => rows.filter((row) => !removal.hiddenIds.has(row.id)),
+        [rows, removal.hiddenIds],
+    );
+
+    const removeInvite = (row: AdminInviteRow) => {
+        setMessage(null);
+        removal.schedule({ id: row.id, name: getInviteName(row) });
     };
 
     /** Send every waiting change to Notion; the list reloads so each row shows where it stands. */
@@ -604,6 +606,7 @@ export function AdminPage() {
                     />
 
                     <div>
+                        {removal.pending ? <InviteRemovedBar removal={removal.pending} onUndo={removal.undo} /> : null}
                         {notice && !message ? (
                             <p
                                 role="status"
@@ -634,8 +637,12 @@ export function AdminPage() {
                             saving={savingRsvpEdit}
                             saveError={editModalError}
                             categories={listCategories(rows)}
-                            removing={removingInvite}
-                            onRemove={() => void removeInvite()}
+                            removing={false}
+                            onRemove={() => {
+                                const row = rows.find((item) => item.id === editingRow?.id);
+                                closeEditModal();
+                                if (row) removeInvite(row);
+                            }}
                             onSave={() => void saveRsvpEdit()}
                             onClose={() => {
                                 if (savingRsvpEdit) return;
@@ -677,7 +684,7 @@ export function AdminPage() {
                                     <AdminSummaryLineSkeleton />
                                 )}
                                 <InviteGroupsSection
-                                    rows={rows}
+                                    rows={visibleRows}
                                     filter={filter}
                                     onFilterChange={setFilter}
                                     onSyncNotion={() => setNotionSyncOpen(true)}
@@ -694,6 +701,7 @@ export function AdminPage() {
                                     onMoveInvite={moveInvite}
                                     onAddInvite={addInvite}
                                     onRemoveGuest={(row, guest) => void removeGuest(row, guest)}
+                                    onRemoveInvite={removeInvite}
                                     onToggleGuestInvited={(row, guest, event, value) =>
                                         void toggleGuestInvited(row, guest, event, value)
                                     }
@@ -714,7 +722,7 @@ export function AdminPage() {
                         {activeTab === "check-in" ? (
                             <div className="mt-8 space-y-8">
                                 <AdminCheckInRoster
-                                    rows={rows}
+                                    rows={visibleRows}
                                     activeEvent={activeCheckInEvent}
                                     onEventChange={handleActiveEventChange}
                                     savingEvent={savingActiveEvent}

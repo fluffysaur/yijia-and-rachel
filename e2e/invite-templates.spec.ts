@@ -35,17 +35,32 @@ test.describe("Invite templates and send flow", () => {
         await expect(page.getByRole("heading", { name: "Invite Message Templates" })).toBeInViewport();
     });
 
-    test("sends an invite: copy never marks, only confirming does", async ({ page }) => {
+    test("sends an invite: copy never marks, only confirming does", async ({ page, isMobile }) => {
         await prepare(page);
         await seedAdminSession(page);
         await page.goto("/admin");
 
-        // Exact: the summary line above the list also says "not invited yet" and is a button too.
-        const notInvited = page.getByRole("button", { name: "Not invited", exact: true });
+        // Desktop: the Not invited status icon is a button. Phone: tap a Not invited row, then Send invite message.
+        const phoneList = page.getByRole("list", { name: "Invites list" });
+        const notInvited = isMobile
+            ? phoneList.getByRole("img", { name: "Not invited" })
+            : page.getByRole("button", { name: "Not invited: send the invite message" });
+        const openFirst = async () => {
+            if (isMobile) {
+                await phoneList
+                    .getByRole("button", { name: /^Open/ })
+                    .filter({ has: page.getByRole("img", { name: "Not invited" }) })
+                    .first()
+                    .click();
+                await page.getByRole("button", { name: "Send invite message" }).click();
+            } else {
+                await notInvited.first().click();
+            }
+        };
         // Wait for the list to render first: counting an empty page would make `before` 0.
         await expect(notInvited.first()).toBeVisible();
         const before = await notInvited.count();
-        await notInvited.first().click();
+        await openFirst();
 
         const dialog = page.getByRole("dialog", { name: "Invite Message" });
         await dialog.getByRole("button", { name: "Send", exact: true }).click();
@@ -64,7 +79,7 @@ test.describe("Invite templates and send flow", () => {
         await expect(notInvited).toHaveCount(before);
 
         // Confirming marks the guest invited.
-        await notInvited.first().click();
+        await openFirst();
         await dialog.getByRole("button", { name: "Send", exact: true }).click();
         await dialog.getByRole("button", { name: "Send Telegram" }).click();
         await dialog.getByRole("button", { name: "Yes, mark invited" }).click();

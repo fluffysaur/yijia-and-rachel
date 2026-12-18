@@ -156,3 +156,10 @@ export function slotHasReply(guest: {
             guest.dinnerMeal !== dinnerMealOptions[0],
     );
 }
+
+/** Short table label for a narrow column: "Table 2" becomes "T2", other names keep their first three characters. */
+export function shortTableName(name: string | null | undefined) {
+    if (!name) return null;
+    const match = /^table\s*(\S+)$/i.exec(name.trim());
+    return match ? `T${match[1]}` : name.trim().slice(0, 3);
+}

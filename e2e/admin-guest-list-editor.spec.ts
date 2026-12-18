@@ -19,21 +19,28 @@ test.describe("Guest list editor on a phone", () => {
         await expect(list.getByRole("heading", { name: /Family/ })).toBeVisible();
         await expect(list.getByRole("heading", { name: /Friends/ })).toBeVisible();
 
-        // Edit mode: add an invite from a divider, then move it with the keyboard.
-        await section.getByRole("button", { name: "Edit", exact: true }).click();
-        await list.getByRole("button", { name: "Add invite here in Family" }).first().click();
+        // Each category ends with an add link: add an invite there, then move it from its action sheet.
+        await expect(section.getByRole("button", { name: "Add invites", exact: true })).toHaveCount(0);
+        await list.getByRole("button", { name: "Add invite to Family" }).click();
         await page.getByLabel("New invite name").fill("Casey Demo");
         await page.getByRole("button", { name: "Add", exact: true }).click();
-        const first = list.locator("[data-invite-row]").first();
-        await expect(first).toContainText("Casey Demo");
+        const casey = list.getByRole("button", { name: "Open Casey Demo", exact: true });
+        await expect(casey).toBeVisible();
 
-        await first.getByRole("button", { name: /^Reorder/ }).focus();
-        await page.keyboard.press("ArrowDown");
-        await expect(list.locator("[data-invite-row]").first()).not.toContainText("Casey Demo");
-        await section.getByRole("button", { name: "Done", exact: true }).click();
+        await casey.click();
+        const actions = page.getByRole("dialog", { name: "Casey Demo" });
+        await expect(actions.getByRole("button", { name: "Move up" })).toBeEnabled();
+        await actions.getByRole("button", { name: "Move up" }).click();
+        await page.keyboard.press("Escape");
+        await expect(actions).toBeHidden();
+
+        const openEditor = async (name: string) => {
+            await list.getByRole("button", { name: `Open ${name}`, exact: true }).click();
+            await page.getByRole("button", { name: "Edit invite and guests" }).click();
+        };
 
         // The Edit Invite sheet: set a category, add a child, save.
-        await list.getByRole("button", { name: "Edit Casey Demo" }).click();
+        await openEditor("Casey Demo");
         const sheet = page.getByRole("dialog", { name: "Edit Invite & RSVP" });
         await sheet.getByLabel("Category").fill("Colleagues");
         await sheet.getByRole("button", { name: "Add child" }).click();
@@ -41,10 +48,10 @@ test.describe("Guest list editor on a phone", () => {
         await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();
         await expect(list.getByRole("heading", { name: /Colleagues/ })).toBeVisible();
-        await expect(list.getByRole("button", { name: "Edit Casey Demo & family" })).toContainText("2 guests, 1 child");
+        await expect(list.getByRole("button", { name: "Open Casey Demo & family" })).toBeVisible();
 
         // New invites are church only; a +1 is removed on Save, and the main guest has no x.
-        await list.getByRole("button", { name: "Edit Casey Demo & family" }).click();
+        await openEditor("Casey Demo & family");
         await expect(sheet.getByRole("checkbox", { name: "Dinner for Casey Demo" })).not.toBeChecked();
         await expect(sheet.getByRole("checkbox", { name: "Church for Casey Demo" })).toBeChecked();
         await sheet.getByRole("button", { name: "Add +1" }).click();
@@ -54,10 +61,10 @@ test.describe("Guest list editor on a phone", () => {
         await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(0);
         await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();
-        await expect(list.getByRole("button", { name: "Edit Casey Demo", exact: true })).toContainText("1 guest");
+        await expect(list.getByRole("button", { name: "Open Casey Demo", exact: true })).toBeVisible();
 
         // Remove asks first.
-        await list.getByRole("button", { name: "Edit Casey Demo", exact: true }).click();
+        await openEditor("Casey Demo");
         await sheet.getByRole("button", { name: "Remove", exact: true }).click();
         await expect(sheet.getByText("Remove this invite?")).toBeVisible();
         await sheet.getByRole("button", { name: "Keep" }).click();
@@ -65,6 +72,22 @@ test.describe("Guest list editor on a phone", () => {
         await sheet.getByRole("button", { name: "Remove", exact: true }).click();
         await sheet.getByRole("button", { name: "Remove invite" }).click();
         await expect(sheet).toBeHidden();
+        // The invite waits behind an Undo bar before it is really deleted.
+        const removed = page.getByRole("status").filter({ hasText: "Removed Casey Demo" });
+        await expect(removed).toBeVisible();
+        await expect(list.getByRole("button", { name: /Casey Demo/ })).toHaveCount(0);
+        await removed.getByRole("button", { name: "Undo" }).click();
+        await expect(list.getByRole("button", { name: "Open Casey Demo", exact: true })).toBeVisible();
+
+        // The phone sheet has Delete with a confirm and the same Undo bar; letting it run out deletes for good.
+        await list.getByRole("button", { name: "Open Casey Demo", exact: true }).click();
+        const phoneSheet = page.getByRole("dialog", { name: "Casey Demo" });
+        await phoneSheet.getByRole("button", { name: "Delete invite" }).click();
+        await expect(phoneSheet.getByText("Remove this invite and its replies?")).toBeVisible();
+        await phoneSheet.getByRole("button", { name: "Remove", exact: true }).click();
+        await expect(phoneSheet).toBeHidden();
+        await expect(removed).toBeVisible();
+        await expect(removed).toBeHidden({ timeout: 15_000 });
         await expect(list.getByRole("button", { name: /Casey Demo/ })).toHaveCount(0);
     });
 });
@@ -76,6 +99,9 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         const section = await openInvites(page);
         const table = section.getByRole("table", { name: "Invites table" });
         await expect(table.getByRole("columnheader", { name: "Status" })).toBeVisible();
+        await expect(table.getByRole("columnheader", { name: "Church" })).toBeVisible();
+        await expect(table.getByRole("button", { name: /^Reorder/ })).toHaveCount(0);
+        await expect(table.locator("tfoot")).toContainText("All invites");
         await expect(table.getByRole("columnheader", { name: "Notion status" })).toHaveCount(0);
 
         await table.getByRole("button", { name: /^Expand Daniel Tan/ }).click();
@@ -84,7 +110,8 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         await dinner.click();
         await expect(dinner).toBeChecked({ checked: !before });
 
-        await table.getByRole("button", { name: "+ Add invite here" }).first().click({ force: true });
+        await expect(table.getByRole("button", { name: "+ Add invite here" })).toHaveCount(0);
+        await table.getByRole("button", { name: /^Add invite to / }).first().click();
         await page.getByLabel("New invite name").fill("Casey Demo");
         await page.getByRole("button", { name: "Add", exact: true }).click();
         await expect(table.getByRole("button", { name: "Expand Casey Demo" })).toBeVisible();
@@ -107,7 +134,7 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         const table = section.getByRole("table", { name: "Invites table" });
         const wrapper = table.locator("..");
         await expect(wrapper).toHaveCSS("overflow-y", "hidden");
-        // Nothing is clipped either, such as the last "+ Add invite here" button.
+        // Nothing is clipped either, such as the last "Add invite to" link.
         expect(await wrapper.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
         // Mobile WebKit has no mouse wheel.
         if (isMobile) return;
@@ -123,7 +150,7 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         const table = section.getByRole("table", { name: "Invites table" });
         const row = table.locator("[data-invite-row]").first();
         const rowName = (await row.getByRole("button", { name: /^Expand/ }).innerText()).trim();
-        const handle = row.getByRole("button", { name: /^Reorder/ });
+        const handle = row.getByRole("button", { name: /^Expand/ });
         const target = table.locator("[data-invite-row][data-category-key='Friends']").first();
         await target.scrollIntoViewIfNeeded();
         const from = (await handle.boundingBox())!;

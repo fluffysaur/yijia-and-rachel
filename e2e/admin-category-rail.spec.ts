@@ -38,7 +38,7 @@ test.describe("Category rail on a wide desktop", () => {
         }
 
         // Reordering stays on for a category alone; a search turns it off with a note.
-        await expect(friendsRows.first().getByRole("button", { name: /^Reorder/ })).toBeVisible();
+        await expect(friendsRows.first()).toHaveClass(/cursor-grab/);
         await section.getByLabel("Filter invites").fill("zzz-no-such-guest");
         await expect(section.getByText("No invites match").filter({ visible: true })).toBeVisible();
         await expect(section.getByText("Clear the search and filters to reorder or add invites.")).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("Category rail on a wide desktop", () => {
         const rowIds = () => table.locator("[data-invite-row]").evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.inviteRow));
         const before = await rowIds();
 
-        const handle = row.getByRole("button", { name: /^Reorder/ });
+        const handle = row.getByRole("button", { name: /^Expand/ });
         const from = (await handle.boundingBox())!;
         const to = (await rail.getByRole("radio", { name: new RegExp(`^${target}`) }).boundingBox())!;
         await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -160,6 +160,6 @@ test.describe("Slim invites layout", () => {
         expect(Math.abs(masterBox.y - filtersBox.y)).toBeLessThan(4);
         const row = section.getByRole("table", { name: "Invites table" }).locator("[data-invite-row]").first();
         expect((await row.boundingBox())!.height).toBeCloseTo(48, 0);
-        await expect(section.getByText("Changed in Notion")).toBeVisible();
+        await expect(section.getByRole("list", { name: "Legend" })).toBeVisible();
     });
 });

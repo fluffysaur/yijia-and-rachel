@@ -23,7 +23,21 @@ import { createPortal } from "react-dom";
 import { Button } from "../../Button";
 import type { AdminInviteRow } from "../types";
 import { Pagination } from "../Pagination";
-import { NotionChangedTag, NotionLegend, NotionWaitingTag } from "./inviteEditorParts";
+import {
+    CardField,
+    NotInvitedTag,
+    NotionChangedTag,
+    InviteLegend,
+    NotionWaitingTag,
+    SlotTag,
+    StatusLabel,
+} from "./inviteEditorParts";
+import {
+    cardSubClass,
+    tableHeadClass,
+    tableHeadGroupClass,
+    tableNameClass,
+} from "./tableStyles";
 import { usePagination } from "../../../lib/usePagination";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { useFullscreenApi } from "../../../lib/useFullscreenApi";
@@ -37,10 +51,10 @@ import {
     type DinnerMealOption,
     type InviteGuest,
 } from "../../../types/rsvp";
-import { getInviteStatus, inviteStatusLabels } from "../../../lib/inviteStatus";
+import { getInviteStatus } from "../../../lib/inviteStatus";
 import { inviteTemplatesPath } from "../adminPaths";
 import { countActiveFilters } from "../../../lib/activeFilterCount";
-import { currentPosition, noCategoryLabel, orderInvites, positionFor } from "../../../lib/inviteList";
+import { currentPosition, noCategoryLabel, orderInvites, positionFor, stepTarget } from "../../../lib/inviteList";
 import {
     categoryExists,
     categoryStats,
@@ -76,14 +90,6 @@ function includesSearch(values: Array<string | number | null | undefined>, searc
         .includes(search);
 }
 
-function PlusOneBadge() {
-    return (
-        <span className="ml-1 inline-block rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
-            +1
-        </span>
-    );
-}
-
 function InviteStatus({
     row,
     onInviteMessage,
@@ -113,31 +119,9 @@ function InviteStatusLabel({
     const fromNotion = row.rsvp?.source === "notion" || status === "partial";
     const title = fromNotion ? "Recorded from replies marked in Notion" : undefined;
 
-    if (status === "rsvped" || status === "declined") {
-        return <span title={title}>{inviteStatusLabels[status]}</span>;
-    }
+    if (status !== "notInvited") return <StatusLabel kind={status} title={title} />;
 
-    if (status === "partial") {
-        return (
-            <span className="font-medium text-ink/80" title={title}>
-                {inviteStatusLabels.partial}
-            </span>
-        );
-    }
-
-    if (status === "invited") {
-        return <span className="font-medium text-ink/80">{inviteStatusLabels.invited}</span>;
-    }
-
-    return (
-        <button
-            className="inline-flex min-h-11 cursor-pointer items-center text-left text-ink/70 underline decoration-taupe/40 underline-offset-4 transition hover:text-ink lg:min-h-0"
-            type="button"
-            onClick={() => onInviteMessage(row)}
-        >
-            Not invited
-        </button>
-    );
+    return <NotInvitedTag className="lg:min-h-0" onClick={() => onInviteMessage(row)} />;
 }
 
 function EmptyValue() {
@@ -257,6 +241,7 @@ export function InviteGroupsSection({
     onAddInvite,
     onToggleGuestInvited,
     onRemoveGuest,
+    onRemoveInvite,
 }: {
     rows: AdminInviteRow[];
     filter: string;
@@ -281,6 +266,8 @@ export function InviteGroupsSection({
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
+    /** Removes a whole invite (the page shows an Undo bar before the delete is sent). */
+    onRemoveInvite?: (row: AdminInviteRow) => void;
 }) {
     const rowMenuRef = useRef<HTMLDivElement | null>(null);
     const rowActionTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -633,13 +620,28 @@ export function InviteGroupsSection({
         };
     }, [rowMenuOpenKey]);
 
+    /** Move up and Move down show on the master table while ordering is allowed (no search or filter). */
+    const moveItems =
+        view === "master" && canReorder && onMoveInvite
+            ? ([
+                  { label: "Move up", direction: -1 },
+                  { label: "Move down", direction: 1 },
+              ] as const)
+            : [];
+    const stepFor = (row: AdminInviteRow, direction: -1 | 1) =>
+        stepTarget(rows, row.id, direction, selectedCategory !== null);
+    const stepInvite = (row: AdminInviteRow, direction: -1 | 1) => {
+        const target = stepFor(row, direction);
+        if (target) void moveInvite(row.id, target.category, target.position);
+    };
+
     const renderActionButton = (rowKey: string, row: AdminInviteRow) => (
         <div className="flex justify-end">
             <button
                 ref={(node) => {
                     rowActionTriggerRefs.current[rowKey] = node;
                 }}
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink/50 transition hover:text-ink focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                 aria-label={`Actions for ${getInviteName(row)}`}
                 title="Actions"
                 type="button"
@@ -670,43 +672,22 @@ export function InviteGroupsSection({
                                     sizeClassName="size-11"
                                 />
                                 <div className="min-w-0">
-                                    <p className="font-medium text-ink">
-                                        {displayName}
-                                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                                    <p className={`inline-flex flex-wrap items-center gap-2 ${tableNameClass}`}>
+                                        <span>{displayName}</span>
+                                        <SlotTag guest={guest} className="" />
                                     </p>
-                                    <p className="text-sm text-ink/75">{getInviteName(row)}</p>
+                                    <p className={cardSubClass}>{getInviteName(row)}</p>
                                 </div>
                             </div>
-                            <div className="shrink-0 text-sm text-ink/80">
+                            <div className="shrink-0">
                                 <InviteStatus row={row} onInviteMessage={onInviteMessage} />
                             </div>
                         </div>
 
-                        <dl className="mt-3 space-y-2 text-sm text-ink/80">
-                            {eventType === "dinner" ? (
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                        Meal
-                                    </dt>
-                                    <dd className="text-right text-ink">{guest.dinnerMeal}</dd>
-                                </div>
-                            ) : null}
-                            <div className="flex items-start justify-between gap-3">
-                                <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                    Dietary
-                                </dt>
-                                <dd className="text-right text-ink">
-                                    {guest.dietaryPreference || <EmptyValue />}
-                                </dd>
-                            </div>
-                            {remarks ? (
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                        Remarks
-                                    </dt>
-                                    <dd className="text-right text-ink">{remarks}</dd>
-                                </div>
-                            ) : null}
+                        <dl className="mt-3 space-y-2">
+                            {eventType === "dinner" ? <CardField label="Meal">{guest.dinnerMeal}</CardField> : null}
+                            <CardField label="Dietary">{guest.dietaryPreference || <EmptyValue />}</CardField>
+                            {remarks ? <CardField label="Remarks">{remarks}</CardField> : null}
                         </dl>
 
                         <MobileCardActions
@@ -734,9 +715,9 @@ export function InviteGroupsSection({
                     />
                 </td>
                 <td className="py-3 pr-4">
-                    <span className="font-medium text-ink">
+                    <span className={tableNameClass}>
                         {displayName}
-                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                        <SlotTag guest={guest} />
                     </span>
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
@@ -763,9 +744,9 @@ export function InviteGroupsSection({
                     />
                 </td>
                 <td className="py-3 pr-4">
-                    <span className="font-medium text-ink">
+                    <span className={tableNameClass}>
                         {displayName}
-                        {guest.isPlusOne ? <PlusOneBadge /> : null}
+                        <SlotTag guest={guest} />
                     </span>
                 </td>
                 <td className="py-3 pr-4 text-ink/80">{getInviteName(row)}</td>
@@ -1067,7 +1048,7 @@ export function InviteGroupsSection({
                     ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white pb-[env(safe-area-inset-bottom)]"
                     : isFullscreen
                       ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-white p-6 sm:px-10 sm:py-8 md:px-12 lg:px-16 lg:py-10"
-                      : "rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs"
+                      : "lg:rounded-xs lg:border lg:border-taupe/15 lg:bg-white/95 lg:p-6 lg:shadow-xs"
             }`}
             aria-busy={loading || refreshing}
         >
@@ -1284,6 +1265,7 @@ export function InviteGroupsSection({
                         onInviteMessage={onInviteMessage}
                         onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
+                        onRemoveInvite={onRemoveInvite}
                     />
                 ) : view === "church" ? (
                     renderAttendeeCards("ceremony")
@@ -1327,40 +1309,40 @@ export function InviteGroupsSection({
                         }
                     />
                 ) : (
-                <table className="w-full min-w-180 text-left text-sm">
-                    <thead className="sticky top-0 z-10 border-b border-taupe/15 bg-white text-taupe shadow-xs">
+                <table className="w-full min-w-180 text-left text-table">
+                    <thead className={tableHeadGroupClass}>
                         {view === "church" ? (
                             <tr>
                                 <th
-                                    className="w-20 whitespace-nowrap bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-24 sm:pl-6"
+                                    className={`${tableHeadClass} w-20 whitespace-nowrap pl-4 sm:w-24 sm:pl-6`}
                                     aria-label="Check-in"
                                 >
                                     Check
                                 </th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Attendee</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Invite</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Dietary</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
-                                <th className="w-16 bg-white py-3 pr-4 text-right text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-20 sm:pr-6">
+                                <th className={tableHeadClass}>Attendee</th>
+                                <th className={tableHeadClass}>Invite</th>
+                                <th className={tableHeadClass}>Status</th>
+                                <th className={tableHeadClass}>Dietary</th>
+                                <th className={tableHeadClass}>Remarks</th>
+                                <th className={`${tableHeadClass} w-16 text-right sm:w-20 sm:pr-6`}>
                                     <span className="sr-only">Actions</span>
                                 </th>
                             </tr>
                         ) : (
                             <tr>
                                 <th
-                                    className="w-20 whitespace-nowrap bg-white py-3 pl-4 pr-4 text-left text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-24 sm:pl-6"
+                                    className={`${tableHeadClass} w-20 whitespace-nowrap pl-4 sm:w-24 sm:pl-6`}
                                     aria-label="Check-in"
                                 >
                                     Check
                                 </th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Attendee</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Invite</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Status</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Meal</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Dietary</th>
-                                <th className="bg-white py-3 pr-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Remarks</th>
-                                <th className="w-16 bg-white py-3 pr-4 text-right text-xs font-semibold uppercase tracking-[0.16em] text-taupe sm:w-20 sm:pr-6">
+                                <th className={tableHeadClass}>Attendee</th>
+                                <th className={tableHeadClass}>Invite</th>
+                                <th className={tableHeadClass}>Status</th>
+                                <th className={tableHeadClass}>Meal</th>
+                                <th className={tableHeadClass}>Dietary</th>
+                                <th className={tableHeadClass}>Remarks</th>
+                                <th className={`${tableHeadClass} w-16 text-right sm:w-20 sm:pr-6`}>
                                     <span className="sr-only">Actions</span>
                                 </th>
                             </tr>
@@ -1415,8 +1397,8 @@ export function InviteGroupsSection({
             </div>
 
             {view === "master" && !compactFullscreen ? (
-                <div className="mt-3 hidden lg:block">
-                    <NotionLegend />
+                <div className="mt-3">
+                    <InviteLegend />
                 </div>
             ) : null}
 
@@ -1467,6 +1449,21 @@ export function InviteGroupsSection({
                           >
                               Edit
                           </button>
+                          {moveItems.map(({ label, direction }) => (
+                              <button
+                                  key={label}
+                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50"
+                                  type="button"
+                                  disabled={!stepFor(rowMenuRow, direction)}
+                                  onClick={() => {
+                                      stepInvite(rowMenuRow, direction);
+                                      setRowMenuOpenKey(null);
+                                      setRowMenuRow(null);
+                                  }}
+                              >
+                                  {label}
+                              </button>
+                          ))}
                       </div>,
                       document.body,
                   )

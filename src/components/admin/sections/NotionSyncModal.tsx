@@ -10,14 +10,16 @@ import type {
     NotionSyncPreview,
     NotionSyncRemoval,
 } from "../../../types/notionSync";
+import { TableTag } from "./inviteEditorParts";
+import { tableHeadTextClass } from "./tableStyles";
 
 type ChangeItem = { key: string; title: string; detail: string; flagged: boolean };
 
 function RsvpBadge() {
     return (
-        <span className="ml-2 inline-flex rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
+        <TableTag tone="rose" className="ml-2">
             Has RSVP
-        </span>
+        </TableTag>
     );
 }
 
@@ -85,16 +87,16 @@ function ConflictList({
                             <span className="font-medium">{conflict.name}</span>
                             <span className="text-ink/70"> · {conflict.groupName}</span>
                         </p>
-                        <table className="w-full text-left text-sm">
-                            <thead className="text-xs font-semibold uppercase tracking-[0.12em] text-taupe">
+                        <table className="w-full text-left text-table">
+                            <thead className={tableHeadTextClass}>
                                 <tr>
-                                    <th scope="col" className="py-1 pr-4 font-semibold">
+                                    <th scope="col" className="py-1 pr-4 font-medium">
                                         <span className="sr-only">Field</span>
                                     </th>
-                                    <th scope="col" className="py-1 pr-4 font-semibold">
+                                    <th scope="col" className="py-1 pr-4 font-medium">
                                         Notion
                                     </th>
-                                    <th scope="col" className="py-1 font-semibold">
+                                    <th scope="col" className="py-1 font-medium">
                                         Website
                                     </th>
                                 </tr>
@@ -102,7 +104,7 @@ function ConflictList({
                             <tbody>
                                 {conflict.fields.map((entry) => (
                                     <tr key={entry.field}>
-                                        <th scope="row" className="py-1 pr-4 font-normal text-ink/70">
+                                        <th scope="row" className="py-1 pr-4 font-normal text-ink/80">
                                             {entry.label}
                                         </th>
                                         <td className="py-1 pr-4">{entry.notion}</td>

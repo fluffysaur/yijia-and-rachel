@@ -138,11 +138,17 @@ describe("category rail from xl", () => {
         stubMatchMedia((query) => query.includes("min-width"));
         render(<Harness onMoveInvite={vi.fn()} onAddInvite={vi.fn()} />);
         fireEvent.click(screen.getByRole("radio", { name: /^Family/ }));
-        expect(screen.getByRole("button", { name: "Reorder Alpha" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Expand Alpha" }).closest("tr")?.className).toContain("cursor-grab");
+        fireEvent.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+        expect(screen.getByRole("button", { name: "Move up" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Move down" })).toBeEnabled();
+        fireEvent.keyDown(document, { key: "Escape" });
         expect(screen.queryByText(/Clear the search and filters/)).toBeNull();
 
         fireEvent.change(screen.getByLabelText("Filter RSVP status"), { target: { value: "rsvped" } });
-        expect(screen.queryByRole("button", { name: "Reorder Alpha" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Expand Alpha" }).closest("tr")?.className).not.toContain("cursor-grab");
+        fireEvent.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+        expect(screen.queryByRole("button", { name: "Move up" })).toBeNull();
         expect(screen.getByText("Clear the search and filters to reorder or add invites.")).toBeInTheDocument();
     });
 
@@ -170,7 +176,7 @@ describe("category rail from xl", () => {
         stubMatchMedia((query) => query.includes("min-width"));
         const onMoveInvite = vi.fn().mockResolvedValue(true);
         render(<Harness onMoveInvite={onMoveInvite} onAddInvite={vi.fn()} />);
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
         expect(onMoveInvite).toHaveBeenCalledWith("b", "Friends", 0);
         expect(await screen.findByRole("status")).toHaveTextContent("Moved Bravo to Friends");
 
@@ -179,11 +185,31 @@ describe("category rail from xl", () => {
         await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     });
 
+    it("moves an invite from the Actions menu with Move up and Move down, and shows the legend without the Notion one", () => {
+        stubMatchMedia((query) => query.includes("min-width"));
+        const onMoveInvite = vi.fn().mockResolvedValue(true);
+        render(<Harness onMoveInvite={onMoveInvite} onAddInvite={vi.fn()} />);
+        const trigger = screen.getByRole("button", { name: "Actions for Bravo" });
+        expect(trigger.className).not.toContain("border");
+        fireEvent.click(trigger);
+        fireEvent.click(screen.getByRole("button", { name: "Move up" }));
+        expect(onMoveInvite).toHaveBeenCalledWith("b", "Family", 0);
+        const legend = screen.getByRole("list", { name: "Legend" });
+        expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+            "Replied",
+            "Waiting",
+            "Not invited",
+            "Church",
+            "Dinner",
+        ]);
+        expect(screen.queryByText("Changed in Notion")).toBeNull();
+    });
+
     it("says so when a move failed, and Try again repeats it", async () => {
         stubMatchMedia((query) => query.includes("min-width"));
         const onMoveInvite = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
         render(<Harness onMoveInvite={onMoveInvite} onAddInvite={vi.fn()} />);
-        fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        fireEvent.keyDown(screen.getByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
         expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo. It is back where it was.");
 
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));

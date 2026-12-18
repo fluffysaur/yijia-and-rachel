@@ -305,18 +305,20 @@ describe("InviteGroupsSection", () => {
 
     const firstCard = cards[0];
     expect(within(firstCard).getByText("Alice Tan & Bob Tan")).toBeInTheDocument();
-    expect(within(firstCard).getByText("2 guests")).toBeInTheDocument();
+    expect(within(firstCard).getByRole("img", { name: "Replied" })).toBeInTheDocument();
 
-    const inviteMsgBtn = within(firstCard).getByRole("button", { name: "Invite message for Alice Tan & Bob Tan" });
-    const editBtn = within(firstCard).getByRole("button", { name: "Edit Alice Tan & Bob Tan" });
-    expect(inviteMsgBtn.className).toContain("size-11");
-    expect(editBtn.className).toContain("min-h-14");
+    const rowBtn = within(firstCard).getByRole("button", { name: "Open Alice Tan & Bob Tan" });
+    expect(rowBtn.className).toContain("min-h-11");
+    expect(within(firstCard).queryByRole("button", { name: /Invite message for/ })).toBeNull();
 
-    fireEvent.click(inviteMsgBtn);
-    expect(handleInviteMessage).toHaveBeenCalledWith(mockRows[0]);
-
-    fireEvent.click(editBtn);
+    fireEvent.click(rowBtn);
+    const sheet = screen.getByRole("dialog", { name: "Alice Tan & Bob Tan" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Edit invite and guests" }));
     expect(handleEditRsvp).toHaveBeenCalledWith(mockRows[0]);
+
+    fireEvent.click(within(mobileMasterList).getByRole("button", { name: "Open Claire Lim" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send invite message" }));
+    expect(handleInviteMessage).toHaveBeenCalledWith(pendingRow);
 
     // Switch to Dinner view and verify check-in toggle and meal/dietary details on mobile cards
     fireEvent.click(screen.getByRole("button", { name: /dinner/i }));

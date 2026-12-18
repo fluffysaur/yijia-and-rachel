@@ -21,7 +21,7 @@ Workflow skills (`pickup-issue`, `raise-issue`, `explore-ui`, `app-audit`) come 
 
 Full design invariants are in [GEMINI.md](GEMINI.md). Read it before touching UI, styles, or copy.
 
-- **4px design grid:** all Tailwind spacing, sizing, and typography tokens must align to multiples of 4px (0, 1, 2px permitted for fine borders). Verify via `pnpm exec vitest run src/lib/designGrid.test.ts`.
+- **4px design grid:** all Tailwind spacing, sizing, and typography tokens must align to multiples of 4px (0, 1, 2px permitted for fine borders). One exception: the `text-table` token (14px) for admin tables and cards only; build those from the shared pieces in `src/components/admin/sections/tableStyles.ts`. Verify via `pnpm exec vitest run src/lib/designGrid.test.ts`.
 - **Stationery geometry:** micro-radii (`rounded-xs` / `rounded-none`), fine hairlines (`border-taupe/15` to `border-taupe/20`), subtle double-hairline matting frames. Avoid `rounded-lg`/`rounded-xl`/`rounded-2xl`.
 - **Shared `<Button>`:** always use `src/components/Button.tsx` with tracked uppercase styling (`text-control font-medium uppercase tracking-[0.14em]`). Match companion control heights (`size-11` / `min-h-11`).
 - **Typography & contrast:** Cormorant Garamond (`font-display`) headings, Pinyon Script (`font-script`) hero headline, `text-base leading-relaxed` body text, charcoal (`text-ink` / `text-ink/80`) over ivory/cream.
