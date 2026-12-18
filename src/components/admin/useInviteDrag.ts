@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 /** Where a dragged invite would land: in `category`, before invite `beforeId` (null = at the end). */
 export type DropMark = { category: string | null; beforeId: string | null };
@@ -26,7 +26,6 @@ export function useInviteDrag({
     const [mark, setMark] = useState<DropMark | null>(null);
     const markRef = useRef<DropMark | null>(null);
     const draggingRef = useRef<string | null>(null);
-    const pressRef = useRef<{ id: string; x: number; y: number } | null>(null);
 
     const updateMark = (next: DropMark | null) => {
         markRef.current = next;
@@ -50,39 +49,51 @@ export function useInviteDrag({
         return null;
     };
 
+    const onDropRef = useRef(onDrop);
+    useEffect(() => {
+        onDropRef.current = onDrop;
+    });
+
+    /** Follows the pointer on the window once pressed, so a fast drag that leaves the row is still tracked. */
+    const startTracking = (id: string, startX: number, startY: number) => {
+        const move = (event: globalThis.PointerEvent) => {
+            if (draggingRef.current !== id) {
+                if (Math.hypot(event.clientX - startX, event.clientY - startY) < DRAG_THRESHOLD) return;
+                draggingRef.current = id;
+                setDraggingId(id);
+            }
+            updateMark(findMark(id, event.clientX, event.clientY));
+        };
+        const stop = (drop: boolean) => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", cancel);
+            const dropMark = markRef.current;
+            const wasDragging = draggingRef.current === id;
+            draggingRef.current = null;
+            setDraggingId(null);
+            updateMark(null);
+            if (wasDragging) {
+                // The click that ends a drag must not also expand the row it started on.
+                const swallow = (event: MouseEvent) => event.stopPropagation();
+                window.addEventListener("click", swallow, true);
+                window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+            }
+            if (drop && wasDragging && dropMark) onDropRef.current(id, dropMark);
+        };
+        const up = () => stop(true);
+        const cancel = () => stop(false);
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", cancel);
+    };
+
     const handleProps = (id: string) => ({
         onPointerDown: (event: PointerEvent<HTMLElement>) => {
             if (!enabled || (event.pointerType === "mouse" && event.button !== 0)) return;
             // Typing and ticking inside a row must not start a drag.
             if ((event.target as HTMLElement).closest?.("input, select, textarea")) return;
-            pressRef.current = { id, x: event.clientX, y: event.clientY };
-        },
-        onPointerMove: (event: PointerEvent<HTMLElement>) => {
-            const press = pressRef.current;
-            if (draggingRef.current !== id) {
-                if (!press || press.id !== id) return;
-                if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD) return;
-                // Capture only once it is a drag, so a plain click still reaches its button.
-                event.currentTarget.setPointerCapture?.(event.pointerId);
-                draggingRef.current = id;
-                setDraggingId(id);
-            }
-            updateMark(findMark(id, event.clientX, event.clientY));
-        },
-        onPointerUp: () => {
-            pressRef.current = null;
-            if (draggingRef.current !== id) return;
-            const drop = markRef.current;
-            draggingRef.current = null;
-            setDraggingId(null);
-            updateMark(null);
-            if (drop) onDrop(id, drop);
-        },
-        onPointerCancel: () => {
-            pressRef.current = null;
-            draggingRef.current = null;
-            setDraggingId(null);
-            updateMark(null);
+            startTracking(id, event.clientX, event.clientY);
         },
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
             if (!enabled) return;

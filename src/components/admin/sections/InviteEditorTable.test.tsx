@@ -152,21 +152,25 @@ describe("InviteEditorTable", () => {
         expect(within(footer).getByLabelText("Dinner total")).toHaveTextContent("3");
     });
 
-    it("lets a plain press and click on a row's name expand it, and moves the whole row by drag", () => {
+    it("lets a plain press and click on a row's name expand it, and moves the whole row by drag", async () => {
         setup();
         const name = screen.getByRole("button", { name: "Expand Bravo" });
         const tr = name.closest("tr") as HTMLElement;
         expect(tr.className).toContain("cursor-grab");
         fireEvent.pointerDown(name, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
-        fireEvent.pointerMove(name, { clientX: 11, clientY: 10, pointerId: 1 });
-        fireEvent.pointerUp(name, { pointerId: 1 });
+        fireEvent.pointerMove(window, { clientX: 11, clientY: 10, pointerId: 1 });
+        fireEvent.pointerUp(window, { pointerId: 1 });
         fireEvent.click(name);
         expect(screen.getByRole("button", { name: "Collapse Bravo" })).toBeInTheDocument();
         // Moving past the threshold starts a drag: the row dims.
         document.elementFromPoint = () => null;
         fireEvent.pointerDown(tr, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
-        fireEvent.pointerMove(tr, { clientX: 40, clientY: 40, pointerId: 1 });
+        fireEvent.pointerMove(window, { clientX: 40, clientY: 40, pointerId: 1 });
         expect(tr.className).toContain("cursor-grabbing");
+        fireEvent.pointerUp(window, { pointerId: 1 });
+        expect(tr.className).not.toContain("cursor-grabbing");
+        // The click that ends a drag is swallowed for one tick.
+        await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     it("expands a row into people with their own invited checkboxes", () => {
