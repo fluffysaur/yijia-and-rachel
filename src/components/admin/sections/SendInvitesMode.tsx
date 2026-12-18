@@ -252,7 +252,7 @@ export function SendInvitesMode({
                 </div>
             </header>
 
-            <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-y-auto px-4 py-4">
+            <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-4">
                 {loadError ? (
                     <div role="alert" className="rounded-xs border border-rose/30 bg-rose/10 p-4">
                         <p className="text-base font-medium text-rose-text">Couldn&apos;t load the invite message.</p>
