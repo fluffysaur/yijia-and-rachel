@@ -1,8 +1,9 @@
 import { useId } from "react";
+import { controlHeightClass, controlPadYClass } from "../controlStyles";
 
 export const labelClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe";
 export const inputClass =
-    "mt-2 block min-h-11 w-full rounded-xs border border-taupe/20 bg-cream/30 px-3 py-2 text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-invalid:border-rose";
+    `mt-2 block ${controlHeightClass} w-full rounded-xs border border-taupe/20 bg-cream/30 px-3 ${controlPadYClass} text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-invalid:border-rose`;
 
 export function Field({
     label,

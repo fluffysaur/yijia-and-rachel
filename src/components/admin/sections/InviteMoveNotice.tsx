@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { Button } from "../../Button";
+import { iconControlClass } from "../controlStyles";
 
 /** What happened to the last move: it worked (Undo), or it failed and the row is back where it was (Try again). */
 export type MoveNotice =
@@ -28,7 +29,7 @@ export function InviteMoveNotice({ notice, onDismiss }: { notice: MoveNotice; on
                 aria-label="Dismiss"
                 title="Dismiss"
                 onClick={onDismiss}
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs text-ink/60 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs text-ink/60 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
             >
                 <X size={16} aria-hidden="true" />
             </button>

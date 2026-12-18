@@ -68,8 +68,9 @@ import { InviteEditorTable } from "./InviteEditorTable";
 import { SendInvitesMode } from "./SendInvitesMode";
 import { buildSendQueue } from "../../../lib/sendQueue";
 import { InviteCategoryPicker, InviteCategoryRail } from "./InviteCategoryRail";
-import { InviteMoreMenu, type InviteMenuItem } from "./InviteMoreMenu";
+import { InviteMoreMenu, type InviteMenuBadge, type InviteMenuItem } from "./InviteMoreMenu";
 import { InviteMoveNotice, type MoveNotice } from "./InviteMoveNotice";
+import { controlHeightClass, controlMinWidthClass, controlPadYClass, iconControlClass } from "../controlStyles";
 
 type TableView = "master" | "church" | "dinner";
 type RsvpFilter = "all" | "rsvped" | "pending";
@@ -179,14 +180,14 @@ function MobileCardActions({
         <div className="mt-4 flex flex-wrap gap-2 border-t border-taupe/15 pt-3">
             <Button
                 variant="secondary"
-                className="min-h-11 flex-1 px-4"
+                className="flex-1 px-4"
                 onClick={() => onInviteMessage(row)}
             >
                 Invite message
             </Button>
             <Button
                 variant="secondary"
-                className="min-h-11 px-4"
+                className="px-4"
                 onClick={() => onEditRsvp(row)}
             >
                 Edit
@@ -209,7 +210,7 @@ function FilterSelect({
     return (
         <div className="relative">
             <select
-                className="min-h-11 w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-sm text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={`${controlHeightClass} w-full appearance-none rounded-xs border border-taupe/20 bg-white ${controlPadYClass} pl-3 pr-10 text-sm text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 aria-label={ariaLabel}
@@ -232,6 +233,7 @@ export function InviteGroupsSection({
     onSyncNotion,
     onUpdateNotion,
     updatingNotion = false,
+    notionUpdateFailed = false,
     onRefresh,
     loading,
     refreshing,
@@ -254,6 +256,8 @@ export function InviteGroupsSection({
     /** Sends every waiting change to Notion. */
     onUpdateNotion?: () => void;
     updatingNotion?: boolean;
+    /** The last Update Notion failed, so the menu offers to try again. */
+    notionUpdateFailed?: boolean;
     onRefresh: () => void;
     loading: boolean;
     refreshing: boolean;
@@ -650,7 +654,7 @@ export function InviteGroupsSection({
                 ref={(node) => {
                     rowActionTriggerRefs.current[rowKey] = node;
                 }}
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink/50 transition hover:text-ink focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                className={`inline-flex ${iconControlClass} cursor-pointer items-center justify-center rounded-xs text-ink/50 transition hover:text-ink focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink`}
                 aria-label={`Actions for ${getInviteName(row)}`}
                 title="Actions"
                 type="button"
@@ -678,7 +682,7 @@ export function InviteGroupsSection({
                                     checked={checked}
                                     attendeeName={displayName}
                                     onToggle={() => onToggleCheckIn(row, eventType, guest.id)}
-                                    sizeClassName="size-11"
+                                    sizeClassName={iconControlClass}
                                 />
                                 <div className="min-w-0">
                                     <p className={`inline-flex flex-wrap items-center gap-2 ${tableNameClass}`}>
@@ -829,21 +833,41 @@ export function InviteGroupsSection({
         addDisabledReason: canReorder ? null : "Clear search and filters first.",
     };
 
+    const plural = (count: number) => `${count} invite${count === 1 ? "" : "s"}`;
     const menuItems: Record<"update" | "sync" | "refresh" | "fullscreen" | "export" | "templates", InviteMenuItem> = {
         update: {
             label: updatingNotion
-                ? "Updating Notion"
-                : notionWaitingCount
-                  ? `Update Notion (${notionWaitingCount})`
+                ? "Updating Notion…"
+                : notionUpdateFailed
+                  ? "Update failed · Try again"
                   : "Update Notion",
             icon: CloudUpload,
             onSelect: onUpdateNotion,
             disabled: updatingNotion,
+            busy: updatingNotion,
+            alert: notionUpdateFailed && !updatingNotion,
+            chip:
+                notionWaitingCount && !updatingNotion
+                    ? {
+                          text: `${notionWaitingCount} to send`,
+                          tone: "cream",
+                          label: `${plural(notionWaitingCount)} not in Notion yet`,
+                      }
+                    : undefined,
+            group: "Notion",
         },
         sync: {
-            label: notionChangedCount ? `Notion Sync (${notionChangedCount})` : "Notion Sync",
+            label: "Review Notion edits",
             icon: CloudDownload,
             onSelect: onSyncNotion,
+            chip: notionChangedCount
+                ? {
+                      text: String(notionChangedCount),
+                      tone: "rose",
+                      label: `${plural(notionChangedCount)} changed in Notion`,
+                  }
+                : undefined,
+            group: "Notion",
         },
         refresh: { label: "Refresh", icon: RefreshCw, onSelect: onRefresh, disabled: refreshing },
         fullscreen: {
@@ -854,15 +878,23 @@ export function InviteGroupsSection({
         export: { label: "Export CSV", icon: Download, onSelect: () => onExport(visibleMasterRows) },
         templates: { label: "Edit templates", icon: FileText, to: inviteTemplatesPath },
     };
+    const notionItems = onUpdateNotion ? [menuItems.update, menuItems.sync] : [menuItems.sync];
+    const notionTotal = notionWaitingCount + notionChangedCount;
+    // The ⋯ badge: "!" after a failed update, otherwise everything still waiting in Notion.
+    const menuBadge: InviteMenuBadge | null = notionUpdateFailed
+        ? { text: "!", label: "Notion update failed" }
+        : notionTotal
+          ? { text: String(notionTotal), label: `${plural(notionTotal)} waiting in Notion` }
+          : null;
 
     /** The phone and compact-fullscreen menu: every action, since the buttons only show from lg up. */
     const renderMoreMenu = () => (
         <InviteMoreMenu
             className="lg:hidden"
             onOpenChange={setMoreMenuOpen}
+            badge={menuBadge}
             items={[
-                ...(onUpdateNotion ? [menuItems.update] : []),
-                menuItems.sync,
+                ...notionItems,
                 menuItems.refresh,
                 menuItems.fullscreen,
                 menuItems.export,
@@ -938,7 +970,7 @@ export function InviteGroupsSection({
         { value: "dinner", label: "Dinner", icon: Utensils },
     ] as const;
     const barButtonClass =
-        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs border text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+        `inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`;
 
     const renderFullscreenBar = () => (
         <div
@@ -952,7 +984,7 @@ export function InviteGroupsSection({
                 {searchOpen ? (
                     <input
                         ref={searchInputRef}
-                        className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        className={`${controlHeightClass} min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                         value={filter}
                         onChange={(event) => onFilterChange(event.target.value)}
                         placeholder="Filter by name, meal, dietary, remarks"
@@ -1026,7 +1058,7 @@ export function InviteGroupsSection({
                 {tabs.map(({ value, label, icon: Icon }) => (
                     <button
                         key={value}
-                        className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                             view === value
                                 ? "border-ink bg-ink text-white shadow-xs"
                                 : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
@@ -1065,60 +1097,56 @@ export function InviteGroupsSection({
 
             {compactFullscreen ? null : (
                 <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="min-w-0 flex-1 font-display text-3xl text-ink">Invites &amp; RSVP</h2>
+                    <h2 className="min-w-0 flex-1 font-display text-3xl text-ink lg:shrink-0 lg:whitespace-nowrap">
+                        Invites
+                    </h2>
                     <div className="hidden items-center gap-2 lg:flex">
-                        {onUpdateNotion ? (
-                            <Button onClick={onUpdateNotion} disabled={updatingNotion} aria-busy={updatingNotion}>
-                                {updatingNotion ? (
-                                    <LoaderCircle size={16} className="shrink-0 animate-spin" />
+                        {onMarkInvited && onClearInvited ? (
+                            <Button
+                                disabled={loading || sendLeft === 0}
+                                onClick={() => {
+                                    setIsFullscreen(false);
+                                    setSendOpen(true);
+                                }}
+                            >
+                                {sendLeft === 0 ? (
+                                    "All sent"
                                 ) : (
-                                    <CloudUpload size={16} className="shrink-0" />
+                                    <>
+                                        Send
+                                        <span
+                                            className="inline-flex min-w-6 items-center justify-center rounded-xs bg-ivory px-1 text-xs font-semibold tracking-normal text-ink"
+                                            aria-label={`${plural(sendLeft)} left to send`}
+                                        >
+                                            {sendLeft}
+                                        </span>
+                                    </>
                                 )}
-                                {updatingNotion ? "Updating" : "Update Notion"}
-                                {notionWaitingCount && !updatingNotion ? (
-                                    <span
-                                        className="inline-flex min-w-6 items-center justify-center rounded-xs bg-ivory px-1 text-xs font-semibold tracking-normal text-ink"
-                                        aria-label={`${notionWaitingCount} invite${notionWaitingCount === 1 ? "" : "s"} not in Notion yet`}
-                                    >
-                                        {notionWaitingCount}
-                                    </span>
-                                ) : null}
                             </Button>
                         ) : null}
-                        <Button variant="secondary" onClick={onSyncNotion}>
-                            <CloudDownload size={16} className="shrink-0" />
-                            Notion Sync
-                            {notionChangedCount ? (
-                                <span
-                                    className="inline-flex min-w-6 items-center justify-center rounded-xs bg-ivory px-1 text-xs font-semibold tracking-normal text-ink"
-                                    aria-label={`${notionChangedCount} invite${notionChangedCount === 1 ? "" : "s"} changed in Notion`}
-                                >
-                                    {notionChangedCount}
-                                </span>
-                            ) : null}
-                        </Button>
                         <button
-                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
+                            className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 isFullscreen
                                     ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
                                     : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
                             }`}
                             type="button"
                             onClick={() => setIsFullscreen((prev) => !prev)}
-                            aria-label={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
-                            title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen table"}
+                            aria-pressed={isFullscreen}
+                            aria-label="Fullscreen table (Esc to exit)"
+                            title="Fullscreen table (Esc to exit)"
                         >
                             {isFullscreen ? <Minimize2 size={16} className="shrink-0" /> : <Maximize2 size={16} className="shrink-0" />}
-                            <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
                         </button>
                         <InviteMoreMenu
                             label="More invite actions"
-                            items={[menuItems.refresh, menuItems.export, menuItems.templates]}
+                            badge={menuBadge}
+                            items={[...notionItems, menuItems.refresh, menuItems.export, menuItems.templates]}
                         />
                     </div>
                     {onMarkInvited && onClearInvited ? (
                         <Button
-                            className="w-full lg:w-auto"
+                            className="w-full lg:hidden"
                             disabled={loading || sendLeft === 0}
                             onClick={() => {
                                 setIsFullscreen(false);
@@ -1155,7 +1183,7 @@ export function InviteGroupsSection({
                             ].map(({ value, label, icon: Icon }) => (
                                 <button
                                     key={value}
-                                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                         view === value
                                             ? "border-ink bg-ink text-white shadow-xs"
                                             : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
@@ -1172,7 +1200,7 @@ export function InviteGroupsSection({
 
                         <div className="flex min-w-0 flex-1 gap-2">
                             <input
-                                className="min-h-11 min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                className={`${controlHeightClass} min-w-0 flex-1 rounded-xs border border-taupe/20 bg-white px-3 ${controlPadYClass} text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                                 value={filter}
                                 onChange={(event) => onFilterChange(event.target.value)}
                                 placeholder="Filter by name, meal, dietary, remarks"
@@ -1180,7 +1208,7 @@ export function InviteGroupsSection({
                             />
                             <button
                                 ref={filterButtonRef}
-                                className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                className={`inline-flex ${controlHeightClass} ${controlMinWidthClass} cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
                                 }`}
                                 type="button"
@@ -1270,7 +1298,7 @@ export function InviteGroupsSection({
                         {emptyMessage}
                         {hasActiveFilters ? (
                             <div className="mt-4 not-italic">
-                                <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                <Button variant="secondary" className="px-4" onClick={clearFilters}>
                                     Clear filters
                                 </Button>
                             </div>
@@ -1321,7 +1349,7 @@ export function InviteGroupsSection({
                                 {emptyMessage}
                                 {hasActiveFilters ? (
                                     <div className="mt-4 not-italic">
-                                        <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                        <Button variant="secondary" className="px-4" onClick={clearFilters}>
                                             Clear filters
                                         </Button>
                                     </div>
@@ -1402,7 +1430,7 @@ export function InviteGroupsSection({
                                     No matching records found.
                                     {hasActiveFilters ? (
                                         <div className="mt-4 not-italic">
-                                            <Button variant="secondary" className="min-h-11 px-4" onClick={clearFilters}>
+                                            <Button variant="secondary" className="px-4" onClick={clearFilters}>
                                                 Clear filters
                                             </Button>
                                         </div>

@@ -18,9 +18,10 @@ import { copyInviteText, getInviteAppLabel, inviteApps, type InviteApp } from ".
 import type { AdminInviteRow } from "../types";
 import { getInviteName, type InviteMessageTemplates } from "../../../types/rsvp";
 import { inviteTemplatesPath, rsvpDeadlinePath } from "../adminPaths";
+import { controlHeightClass } from "../controlStyles";
 
 const textLinkClass =
-    "inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink underline underline-offset-4 transition hover:text-taupe disabled:cursor-not-allowed disabled:opacity-50";
+    `inline-flex ${controlHeightClass} cursor-pointer items-center text-sm font-medium text-ink underline underline-offset-4 transition hover:text-taupe disabled:cursor-not-allowed disabled:opacity-50`;
 
 function formatInvitedAt(value: string | null | undefined) {
     if (!value) return null;
@@ -353,7 +354,7 @@ function InviteMessageContent({
                                                 <Link
                                                     to={rsvpDeadlinePath}
                                                     onClick={onClose}
-                                                    className="inline-flex min-h-11 items-center underline underline-offset-4"
+                                                    className={`inline-flex ${controlHeightClass} items-center underline underline-offset-4`}
                                                 >
                                                     Set deadline
                                                 </Link>

@@ -49,7 +49,7 @@ test.describe("Dropdowns on a phone", () => {
         await seedAdminSession(page);
         await page.goto("/admin");
         const section = page.locator("#invites");
-        await expect(section.getByRole("heading", { name: "Invites & RSVP" })).toBeVisible();
+        await expect(section.getByRole("heading", { name: "Invites", exact: true })).toBeVisible();
         await section.scrollIntoViewIfNeeded();
 
         await section.getByRole("button", { name: /^Category:/ }).click();

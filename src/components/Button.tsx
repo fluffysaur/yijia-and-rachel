@@ -29,7 +29,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
   return (
     <button
       className={clsx(
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 text-control font-medium uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 text-control font-medium uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         className
       )}
@@ -40,7 +40,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
 
 export function LinkButton({ className, variant = "primary", to, href, children, ...props }: LinkButtonProps) {
   const classes = clsx(
-    "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 text-control font-medium uppercase tracking-[0.14em] transition",
+    "inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 text-control font-medium uppercase tracking-[0.14em] transition",
     variants[variant],
     className
   );

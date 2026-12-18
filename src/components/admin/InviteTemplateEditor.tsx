@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import type { TemplatePlaceholder } from "../../lib/invitePlaceholders";
+import { controlHeightClass } from "./controlStyles";
 
 /** A text box for one template with tap-to-insert placeholders. */
 export function InviteTemplateEditor({
@@ -65,7 +66,7 @@ export function InviteTemplateEditor({
                     <button
                         key={placeholder.token}
                         type="button"
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-xs border border-taupe/30 bg-white/90 px-4 text-sm text-ink transition hover:border-ink hover:bg-cream/60 disabled:cursor-not-allowed disabled:opacity-50"
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center rounded-xs border border-taupe/30 bg-white/90 px-4 text-sm text-ink transition hover:border-ink hover:bg-cream/60 disabled:cursor-not-allowed disabled:opacity-50`}
                         onClick={() => insert(placeholder.token)}
                         disabled={disabled}
                     >

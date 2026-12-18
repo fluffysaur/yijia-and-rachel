@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { Button } from "../../Button";
 import { PrintReceptionSignModal } from "./PrintReceptionSignModal";
 import type { CheckInEventType } from "../../../types/rsvp";
+import { controlHeightClass } from "../controlStyles";
 
 export function AdminCheckInQrCard({
   activeEvent,
@@ -108,7 +109,7 @@ export function AdminCheckInQrCard({
 
           <div className="flex flex-wrap items-center gap-2 border-t border-taupe/15 pt-4 lg:border-t-0 lg:pt-0">
             <Button
-              className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"
+              className={`flex ${controlHeightClass} items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]`}
               variant="secondary"
               onClick={handleCopyLink}
             >
@@ -117,7 +118,7 @@ export function AdminCheckInQrCard({
             </Button>
 
             <Button
-              className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"
+              className={`flex ${controlHeightClass} items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]`}
               variant="secondary"
               onClick={handleDownloadQr}
             >
@@ -126,7 +127,7 @@ export function AdminCheckInQrCard({
             </Button>
 
             <Button
-              className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"
+              className={`flex ${controlHeightClass} items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]`}
               variant="secondary"
               onClick={() => setPrintModalOpen(true)}
             >
@@ -135,7 +136,7 @@ export function AdminCheckInQrCard({
             </Button>
 
             <Button
-              className="flex min-h-11 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]"
+              className={`flex ${controlHeightClass} items-center gap-2 px-4 text-xs font-semibold uppercase tracking-[0.16em]`}
               variant="secondary"
               onClick={() => window.open("/check-in", "_blank", "noopener,noreferrer")}
             >

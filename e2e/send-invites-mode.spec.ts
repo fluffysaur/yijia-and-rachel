@@ -26,15 +26,20 @@ async function open(page: Page, { deadline = true }: { deadline?: boolean } = {}
     );
     await seedAdminSession(page);
     await page.goto("/admin");
-    const entry = page.getByRole("button", { name: /^Send invites \(\d+ left\)$/ });
+    const entry = sendEntry(page);
     // The button shows 0 left until the invites have loaded.
-    await expect(entry).toHaveText("Send invites (4 left)");
+    await expect(entry).toHaveText(/^(Send invites \(4 left\)|Send4)$/);
     await expect(entry).toBeEnabled();
     return entry;
 }
 
+// Phones show "Send invites (4 left)"; from lg up the header shows "Send" with a count chip.
+function sendEntry(page: Page) {
+    return page.getByRole("button", { name: /^Send (invites \(\d+ left\)|\d+ invites? left to send)$/ });
+}
+
 function leftCount(label: string | null) {
-    return Number(/\((\d+) left\)/.exec(label ?? "")?.[1]);
+    return Number(/(\d+)/.exec(label ?? "")?.[1]);
 }
 
 test.describe("Send invites mode", () => {
@@ -91,7 +96,7 @@ test.describe("Send invites mode", () => {
         await expect(mode.getByRole("listitem")).toHaveCount(left - 1);
         await mode.getByRole("button", { name: "Back to invites" }).click();
         await expect(mode).toBeHidden();
-        await expect(page.getByRole("button", { name: `Send invites (${left - 1} left)` })).toBeVisible();
+        await expect(sendEntry(page)).toHaveText(new RegExp(`^(Send invites \\(${left - 1} left\\)|Send${left - 1})$`));
     });
 
     test("a swipe left skips and a swipe right marks sent", async ({ page }) => {

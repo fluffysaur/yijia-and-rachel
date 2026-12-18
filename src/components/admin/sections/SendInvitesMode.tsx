@@ -29,13 +29,14 @@ import {
 } from "../../../lib/sendQueue";
 import { getInviteName, type InviteMessageTemplates } from "../../../types/rsvp";
 import { REMOVE_UNDO_MS } from "../useDelayedInviteRemoval";
+import { controlHeightClass, iconControlClass } from "../controlStyles";
 
 /** How far a card must be dragged sideways before letting go counts as a swipe. */
 const SWIPE_THRESHOLD_PX = 96;
 const EXIT_MS = 200;
 
 const textLinkClass =
-    "inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink underline underline-offset-4 transition hover:text-taupe";
+    `inline-flex ${controlHeightClass} cursor-pointer items-center text-sm font-medium text-ink underline underline-offset-4 transition hover:text-taupe`;
 
 type SentNotice = { id: string; name: string };
 
@@ -232,7 +233,7 @@ export function SendInvitesMode({
                         type="button"
                         onClick={onClose}
                         aria-label="Close send invites"
-                        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                     >
                         <X size={20} />
                     </button>
@@ -278,7 +279,7 @@ export function SendInvitesMode({
                         {siteBlockers.some((blocker) => blocker.code === "deadline") ? (
                             <Link
                                 to={rsvpDeadlinePath}
-                                className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-rose-text underline underline-offset-4"
+                                className={`mt-1 inline-flex ${controlHeightClass} items-center text-sm font-medium text-rose-text underline underline-offset-4`}
                             >
                                 Set deadline
                             </Link>
@@ -461,7 +462,7 @@ export function SendInvitesMode({
                         <button
                             type="button"
                             onClick={() => void undo()}
-                            className="min-h-11 shrink-0 cursor-pointer px-4 text-control font-medium uppercase tracking-[0.14em] text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                            className={`${controlHeightClass} shrink-0 cursor-pointer px-4 text-control font-medium uppercase tracking-[0.14em] text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`}
                         >
                             Undo
                         </button>

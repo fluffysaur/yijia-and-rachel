@@ -12,6 +12,7 @@ import type {
 } from "../../../types/notionSync";
 import { TableTag } from "./inviteEditorParts";
 import { tableHeadTextClass } from "./tableStyles";
+import { controlHeightClass } from "../controlStyles";
 
 type ChangeItem = { key: string; title: string; detail: string; flagged: boolean };
 
@@ -129,7 +130,7 @@ function ConflictList({
                                         aria-pressed={selected}
                                         disabled={disabled || (side === "notion" && Boolean(conflict.blocked))}
                                         onClick={() => onChoose(conflict.guestId, side)}
-                                        className={`min-h-11 rounded-xs border px-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
+                                        className={`${controlHeightClass} rounded-xs border px-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
                                             selected
                                                 ? "border-ink bg-ink text-ivory"
                                                 : "border-taupe/20 bg-white text-ink hover:border-taupe/40"
@@ -196,7 +197,7 @@ function RemovalList({
                                         aria-pressed={selected}
                                         disabled={disabled}
                                         onClick={() => onChoose(removal.groupId, choice)}
-                                        className={`min-h-11 rounded-xs border px-3 text-left text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
+                                        className={`${controlHeightClass} rounded-xs border px-3 text-left text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${
                                             selected
                                                 ? "border-ink bg-ink text-ivory"
                                                 : "border-taupe/20 bg-white text-ink hover:border-taupe/40"
@@ -401,7 +402,7 @@ export function NotionSyncModal({
     const busy = loading || applying;
 
     return (
-        <FadeModal open={open} title="Notion Sync" onClose={onClose} closeDisabled={applying}>
+        <FadeModal open={open} title="Review Notion edits" onClose={onClose} closeDisabled={applying}>
             <div className="space-y-6">
                 {loading ? <p className="text-base text-ink/80">Reading the Notion Guest List...</p> : null}
 

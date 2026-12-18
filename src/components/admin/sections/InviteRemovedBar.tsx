@@ -1,4 +1,5 @@
 import { REMOVE_UNDO_MS, type PendingRemoval } from "../useDelayedInviteRemoval";
+import { controlHeightClass } from "../controlStyles";
 
 /** Dark bar shown while a removed invite can still be brought back; the line runs out when the delete is sent. */
 export function InviteRemovedBar({ removal, onUndo }: { removal: PendingRemoval; onUndo: () => void }) {
@@ -12,7 +13,7 @@ export function InviteRemovedBar({ removal, onUndo }: { removal: PendingRemoval;
                 <button
                     type="button"
                     onClick={onUndo}
-                    className="min-h-11 shrink-0 cursor-pointer px-4 text-control font-medium uppercase tracking-[0.14em] text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                    className={`${controlHeightClass} shrink-0 cursor-pointer px-4 text-control font-medium uppercase tracking-[0.14em] text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`}
                 >
                     Undo
                 </button>

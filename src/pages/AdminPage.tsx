@@ -41,6 +41,7 @@ import { useDelayedInviteRemoval } from "../components/admin/useDelayedInviteRem
 import { InviteRemovedBar } from "../components/admin/sections/InviteRemovedBar";
 import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "../lib/inviteList";
 import { summaryLine } from "../lib/inviteCategories";
+import { controlHeightClass } from "../components/admin/controlStyles";
 
 type AdminTab = "overview" | "check-in" | "content" | "settings";
 
@@ -94,6 +95,7 @@ export function AdminPage() {
     const [inviteMessageLoadError, setInviteMessageLoadError] = useState<string | null>(null);
     const [notionSyncOpen, setNotionSyncOpen] = useState(false);
     const [updatingNotion, setUpdatingNotion] = useState(false);
+    const [notionUpdateFailed, setNotionUpdateFailed] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [summaryOpen, setSummaryOpen] = useState(false);
     // The latest rows, for callbacks that outlive a render (Undo and Try again stay on screen).
@@ -101,6 +103,13 @@ export function AdminPage() {
     useEffect(() => {
         rowsRef.current = rows;
     }, [rows]);
+    // Turns on the compact desktop controls (the `admin-fine:` variant), including inside portals.
+    useEffect(() => {
+        document.documentElement.dataset.admin = "";
+        return () => {
+            delete document.documentElement.dataset.admin;
+        };
+    }, []);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
@@ -408,6 +417,7 @@ export function AdminPage() {
     const updateNotion = async () => {
         if (updatingNotion) return;
         setUpdatingNotion(true);
+        setNotionUpdateFailed(false);
         setMessage(null);
         setNotice(null);
         try {
@@ -415,11 +425,15 @@ export function AdminPage() {
             await loadAdminData();
             const left = `${result.waiting} invite${result.waiting === 1 ? "" : "s"}`;
             if (result.waiting === 0) setNotice("Notion is up to date.");
-            else if (result.failed) setMessage(`${left} couldn't be sent to Notion. Press Update Notion to try again.`);
-            else if (result.needsReview) setMessage(`${left} also changed in Notion. Open Notion Sync to choose what to keep.`);
-            else setMessage(`${left} still waiting. Press Update Notion to continue.`);
+            else if (result.failed) {
+                setNotionUpdateFailed(true);
+                setMessage(`${left} couldn't be sent to Notion. Open ⋯ and choose Try again.`);
+            } else if (result.needsReview)
+                setMessage(`${left} also changed in Notion. Open Review Notion edits in the ⋯ menu to choose what to keep.`);
+            else setMessage(`${left} still waiting. Open ⋯ and choose Update Notion to continue.`);
         } catch (error) {
             await loadAdminData();
+            setNotionUpdateFailed(true);
             setMessage(error instanceof Error ? error.message : "Unable to update Notion.");
         } finally {
             setUpdatingNotion(false);
@@ -578,7 +592,7 @@ export function AdminPage() {
                                             disabled={savingActiveEvent}
                                             aria-pressed={activeCheckInEvent === "ceremony"}
                                             onClick={() => void handleActiveEventChange("ceremony")}
-                                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                            className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                                 activeCheckInEvent === "ceremony"
                                                     ? "bg-white text-ink shadow-xs"
                                                     : "text-ink/75 hover:text-ink"
@@ -591,7 +605,7 @@ export function AdminPage() {
                                             disabled={savingActiveEvent}
                                             aria-pressed={activeCheckInEvent === "dinner"}
                                             onClick={() => void handleActiveEventChange("dinner")}
-                                            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                            className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs px-5 text-xs font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                                 activeCheckInEvent === "dinner"
                                                     ? "bg-white text-ink shadow-xs"
                                                     : "text-ink/75 hover:text-ink"
@@ -690,6 +704,7 @@ export function AdminPage() {
                                     onSyncNotion={() => setNotionSyncOpen(true)}
                                     onUpdateNotion={() => void updateNotion()}
                                     updatingNotion={updatingNotion}
+                                    notionUpdateFailed={notionUpdateFailed}
                                     onRefresh={() => void loadAdminData()}
                                     loading={adminDataLoading || adminDataRefreshing}
                                     refreshing={adminDataRefreshing}
