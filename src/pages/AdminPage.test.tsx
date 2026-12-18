@@ -343,7 +343,7 @@ describe("AdminPage moving an invite", () => {
         const handle = await screen.findByRole("button", { name: "Reorder Bravo" });
         fireEvent.keyDown(handle, { key: "ArrowDown" });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo. It is back where it was.");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo: offline. It is back where it was.");
         const table = screen.getByRole("table", { name: "Invites table" });
         const family = table.querySelector("tbody[data-drop-category='Family']") as HTMLElement;
         expect(within(family).getByRole("button", { name: "Expand Bravo" })).toBeInTheDocument();
@@ -351,5 +351,42 @@ describe("AdminPage moving an invite", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));
         await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    });
+
+    it("Undo sends the notes as they are now, not as they were when the invite was moved", async () => {
+        const rows = [rowIn("a", "Alpha", "Family", 0), rowIn("b", "Bravo", "Family", 1), rowIn("c", "Charlie", "Friends", 0)];
+        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+        // A small stand-in server: saves are kept, so a reload returns them.
+        let stored = rows;
+        vi.spyOn(repository, "listAdminInvites").mockImplementation(async () => stored);
+        vi.spyOn(repository, "updateAdminRsvp").mockResolvedValue(undefined);
+        const update = vi.spyOn(repository, "updateAdminInviteGroup").mockImplementation(async (input) => {
+            const saved = {
+                ...(stored.find((item) => item.id === input.id) as AdminInviteRow),
+                category: input.category ?? "Family",
+                notes: input.notes,
+            };
+            stored = stored.map((item) => (item.id === input.id ? saved : item));
+            return saved;
+        });
+        renderAdmin();
+
+        fireEvent.keyDown(await screen.findByRole("button", { name: "Reorder Bravo" }), { key: "ArrowDown" });
+        expect(await screen.findByRole("status")).toHaveTextContent("Moved Bravo to Friends");
+
+        fireEvent.click(screen.getByRole("button", { name: "Actions for Bravo" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1) as HTMLElement);
+        const dialog = screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+        fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Seat by the door" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(dialog).toHaveAttribute("aria-hidden", "true"));
+
+        const callsBefore = update.mock.calls.length;
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+        await waitFor(() => expect(update.mock.calls.length).toBe(callsBefore + 1));
+        expect(update).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: "b", category: "Family", notes: "Seat by the door" }),
+        );
     });
 });

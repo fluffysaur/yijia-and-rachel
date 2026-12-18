@@ -95,6 +95,11 @@ export function AdminPage() {
     const [updatingNotion, setUpdatingNotion] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [summaryOpen, setSummaryOpen] = useState(false);
+    // The latest rows, for callbacks that outlive a render (Undo and Try again stay on screen).
+    const rowsRef = useRef<AdminInviteRow[]>([]);
+    useEffect(() => {
+        rowsRef.current = rows;
+    }, [rows]);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
@@ -296,10 +301,12 @@ export function AdminPage() {
      * Move an invite (drag, arrow keys, the category rail). The list updates first; if the save fails the invite
      * goes back to its old category and place and this resolves false, so the list can offer Try again.
      */
-    const moveInvite = async (id: string, category: string | null, position: number): Promise<boolean> => {
-        const row = rows.find((item) => item.id === id);
-        if (!row) return false;
-        const back = { category: row.category ?? null, position: currentPosition(rows, id) };
+    const moveInvite = async (id: string, category: string | null, position: number): Promise<true | string> => {
+        // Always the current invite: the save also writes its notes and password, so a stale copy would revert edits.
+        const latest = rowsRef.current;
+        const row = latest.find((item) => item.id === id);
+        if (!row) return "That invite no longer exists.";
+        const back = { category: row.category ?? null, position: currentPosition(latest, id) };
         setMessage(null);
         setRows((current) => applyMove(current, id, category, position));
         try {
@@ -313,9 +320,9 @@ export function AdminPage() {
             });
             setRows((current) => current.map((item) => (item.id === id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
             return true;
-        } catch {
+        } catch (error) {
             setRows((current) => applyMove(current, id, back.category, back.position));
-            return false;
+            return error instanceof Error && error.message ? error.message : "The save did not go through.";
         }
     };
 

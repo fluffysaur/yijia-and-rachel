@@ -272,8 +272,12 @@ export function InviteGroupsSection({
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
-    /** Resolves false when the save failed and the invite is back where it was. */
-    onMoveInvite?: (id: string, category: string | null, position: number) => void | boolean | Promise<boolean | void>;
+    /** Resolves false, or the reason as text, when the save failed and the invite is back where it was. */
+    onMoveInvite?: (
+        id: string,
+        category: string | null,
+        position: number,
+    ) => void | boolean | string | Promise<boolean | string | void>;
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onToggleGuestInvited?: (row: AdminInviteRow, guest: InviteGuest, event: "church" | "dinner", value: boolean) => void;
     onRemoveGuest?: (row: AdminInviteRow, guest: InviteGuest) => void;
@@ -296,6 +300,10 @@ export function InviteGroupsSection({
     const listScrollerRef = useRef<HTMLDivElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const [searchOpen, setSearchOpen] = useState(false);
+    const rowsRef = useRef(rows);
+    useEffect(() => {
+        rowsRef.current = rows;
+    }, [rows]);
     const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(null);
     const [dragMark, setDragMark] = useState<DropMark | null>(null);
     const [moveNotice, setMoveNotice] = useState<MoveNotice | null>(null);
@@ -773,16 +781,18 @@ export function InviteGroupsSection({
 
     const moveInvite = async (id: string, category: string | null, position: number) => {
         if (!onMoveInvite) return;
-        const row = rows.find((item) => item.id === id);
+        // Undo and Try again outlive the render that made them, so read the current rows.
+        const latest = rowsRef.current;
+        const row = latest.find((item) => item.id === id);
         if (!row) return;
         const name = getInviteName(row);
-        const from = { category: row.category ?? null, position: currentPosition(rows, id) };
+        const from = { category: row.category ?? null, position: currentPosition(latest, id) };
         setMoveNotice(null);
         const result = await onMoveInvite(id, category, position);
-        if (result === false) {
+        if (result === false || typeof result === "string") {
             setMoveNotice({
                 kind: "failed",
-                message: `Could not move ${name}. It is back where it was.`,
+                message: `Could not move ${name}${typeof result === "string" ? `: ${result}` : ""}. It is back where it was.`,
                 onRetry: () => void moveInvite(id, category, position),
             });
             return;
@@ -801,10 +811,10 @@ export function InviteGroupsSection({
         if (!onMoveInvite) return;
         setMoveNotice(null);
         const result = await onMoveInvite(id, from.category, from.position);
-        if (result === false) {
+        if (result === false || typeof result === "string") {
             setMoveNotice({
                 kind: "failed",
-                message: `Could not undo moving ${name}. It is still where you moved it.`,
+                message: `Could not undo moving ${name}${typeof result === "string" ? `: ${result}` : ""}. It is still where you moved it.`,
                 onRetry: () => void undoMove(id, name, from),
             });
         }
