@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultInviteMessageTemplates } from "./inviteMessage";
 import { formatInviteNameSlug, normalizeInvitePassword } from "./invitePassword";

@@ -15,6 +15,14 @@ describe("ContentGate", () => {
         expect(screen.queryByText("Page")).toBeNull();
     });
 
+    it("shows a small winged letter beside the status line while loading", () => {
+        content.state = { status: "loading", retry: vi.fn() };
+        render(<ContentGate><p>Page</p></ContentGate>);
+        expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+        expect(document.querySelector(".winged-letter")).toHaveAttribute("aria-hidden", "true");
+        expect(screen.getByRole("main").closest("[aria-hidden='true']")).toBeNull();
+    });
+
     it("shows an alert and a Try again button on failure", () => {
         const retry = vi.fn();
         content.state = { status: "error", retry };

@@ -68,6 +68,9 @@ function renderAt(url: string) {
     );
 }
 
+// The seal wakes once the letter has landed, about a second after the invitation is ready.
+const findSeal = () => screen.findByRole("button", { name: "Open your invitation" }, { timeout: 3000 });
+
 const guestSession: AccessSession = { role: "lunch", expiresAt: Date.now() + 1000, token: "t", inviteGroupId: "g-1" };
 
 describe("InviteLinkPage", () => {
@@ -83,8 +86,8 @@ describe("InviteLinkPage", () => {
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#daniel-tan-maple");
 
-        expect(screen.getByRole("status")).toHaveTextContent("Opening your invitation");
-        expect(await screen.findByRole("button", { name: "Open your invitation" })).toBeVisible();
+        expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way");
+        expect(await findSeal()).toBeVisible();
         expect(screen.getByText("Daniel Tan")).toBeInTheDocument();
         expect(auth.signIn).toHaveBeenCalledWith("daniel-tan-maple", { via: "link" });
         expect(rsvp.getInviteWithRsvp).toHaveBeenCalledWith("g-1");
@@ -97,7 +100,7 @@ describe("InviteLinkPage", () => {
 
         await waitFor(() => expect(rsvp.getInviteWithRsvp).toHaveBeenCalled());
         await act(async () => undefined);
-        expect(screen.getByRole("status")).toHaveTextContent("Opening your invitation");
+        expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way");
         expect(screen.queryByRole("button", { name: "Open your invitation" })).toBeNull();
     });
 
@@ -125,7 +128,7 @@ describe("InviteLinkPage", () => {
         vi.stubGlobal("scrollTo", vi.fn());
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#daniel-tan-maple");
-        fireEvent.click(await screen.findByRole("button", { name: "Open your invitation" }));
+        fireEvent.click(await findSeal());
         fireEvent.click(screen.getByRole("button", { name: "RSVP" }));
 
         expect(await screen.findByTestId("landed")).toHaveTextContent(/^\/\|$/);
@@ -136,7 +139,7 @@ describe("InviteLinkPage", () => {
     it("decodes an encoded password", async () => {
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#Zo%C3%AB%20Lim");
-        await screen.findByRole("button", { name: "Open your invitation" });
+        await findSeal();
         expect(auth.signIn).toHaveBeenCalledWith("Zoë Lim", { via: "link" });
     });
 
@@ -160,7 +163,7 @@ describe("InviteLinkPage", () => {
         auth.signIn.mockResolvedValueOnce(guestSession);
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-        expect(await screen.findByRole("button", { name: "Open your invitation" })).toBeVisible();
+        expect(await findSeal()).toBeVisible();
         expect(auth.signIn).toHaveBeenCalledTimes(2);
     });
 
@@ -184,7 +187,7 @@ describe("InviteLinkPage", () => {
         auth.role = "full";
         auth.signIn.mockResolvedValue(guestSession);
         renderAt("/invite#daniel-tan-maple");
-        await screen.findByRole("button", { name: "Open your invitation" });
+        await findSeal();
         await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("daniel-tan-maple", { via: "link" }));
     });
 });

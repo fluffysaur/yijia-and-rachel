@@ -15,7 +15,7 @@ async function signInAsAdmin(page: Page) {
     await page.goto("/admin?tab=content");
 }
 
-test.describe("Admin Content tab", () => {
+test.describe("Admin Content tab", { tag: "@chromium-only" }, () => {
     test("edits the ceremony, reviews the change, saves, and the site shows it", async ({ page }) => {
         await signInAsAdmin(page);
 

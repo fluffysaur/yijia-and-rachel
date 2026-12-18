@@ -1,0 +1,133 @@
+/*
+ * The winged letter: paper wings that flap on an envelope. Shared by the invite stage (inviteEnvelope.css)
+ * and the small loaders on white. Keep it light: the main bundle loads this file.
+ * Every move is transform or opacity. Wings read three custom properties from the box they sit in:
+ * --wing-w (width), --wing-top (offset above the box) and --wing-in (how far they tuck behind its sides).
+ */
+
+.winged-wing {
+    position: absolute;
+    top: var(--wing-top);
+    width: var(--wing-w);
+    aspect-ratio: 4 / 3;
+    pointer-events: none;
+    color: var(--color-gold);
+    transition: opacity 400ms ease 250ms;
+}
+
+.winged-wing-right {
+    left: calc(100% - var(--wing-in));
+}
+
+.winged-wing-left {
+    right: calc(100% - var(--wing-in));
+    transform: scaleX(-1);
+}
+
+.winged-wing svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transform-origin: 2% 78%;
+    animation: winged-flap var(--flap, 900ms) ease-in-out infinite alternate;
+}
+
+@keyframes winged-flap {
+    from {
+        transform: rotate(-16deg) scaleY(1.06);
+    }
+    to {
+        transform: rotate(26deg) scaleY(0.72);
+    }
+}
+
+/* Small letters on a white page. --lw is the letter's width; the wings scale with it. */
+.winged-letter {
+    --lw: 2.75rem;
+    --wing-w: var(--lw);
+    --wing-top: calc(var(--lw) * -0.27);
+    --wing-in: calc(var(--lw) * 0.09);
+    position: relative;
+    display: block;
+    flex: none;
+    width: var(--lw);
+    height: calc(var(--lw) * 0.68);
+}
+
+/* Beside a line of text: leave room for the wings, which reach out past both sides. */
+.winged-letter-xs {
+    --lw: 1.5rem;
+    margin-inline: calc(var(--lw) * 0.9);
+}
+
+/* The loop needs room to fly. */
+.winged-letter-loop {
+    width: 12rem;
+    height: 4rem;
+}
+
+.winged-letter-sway {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--lw);
+    height: calc(var(--lw) * 0.68);
+    margin: calc(var(--lw) * -0.34) 0 0 calc(var(--lw) * -0.5);
+}
+
+.winged-letter-bob {
+    position: absolute;
+    inset: 0;
+}
+
+.winged-letter-box {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Sway across while bobbing at twice the pace: together, a slow figure of eight. */
+.winged-letter-loop .winged-letter-sway {
+    animation: winged-sway 1800ms ease-in-out infinite alternate;
+}
+
+.winged-letter-loop .winged-letter-bob {
+    --flap: 480ms;
+    animation: winged-bob 900ms ease-in-out infinite alternate;
+}
+
+.winged-letter-hover .winged-letter-bob {
+    animation: winged-bob 1800ms ease-in-out infinite alternate;
+}
+
+@keyframes winged-sway {
+    from {
+        transform: translateX(-3.5rem);
+    }
+    to {
+        transform: translateX(3.5rem);
+    }
+}
+
+@keyframes winged-bob {
+    from {
+        transform: translateY(-0.5rem) rotate(-3deg);
+    }
+    to {
+        transform: translateY(0.5rem) rotate(3deg);
+    }
+}
+
+/* Reduced motion: a still letter with its wings half open. */
+@media (prefers-reduced-motion: reduce) {
+    .winged-wing svg,
+    .winged-letter-sway,
+    .winged-letter-bob {
+        animation: none;
+    }
+
+    .winged-wing svg {
+        transform: rotate(4deg);
+    }
+}
