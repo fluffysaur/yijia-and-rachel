@@ -220,7 +220,7 @@ export function InviteEditorTable({
                                 return (
                                     <Fragment key={row.id}>
                                         {drag.mark && drag.mark.category === section.category && drag.mark.beforeId === row.id ? (
-                                            <tr aria-hidden="true">
+                                            <tr aria-hidden="true" data-drop-line="">
                                                 <td colSpan={columns} className="h-0.5 bg-ink p-0" />
                                             </tr>
                                         ) : null}
@@ -349,7 +349,7 @@ export function InviteEditorTable({
                             ) : null}
                             {renderAddRow(section.category, section.label)}
                             {drag.mark && drag.mark.category === section.category && drag.mark.beforeId === null ? (
-                                <tr aria-hidden="true">
+                                <tr aria-hidden="true" data-drop-line="">
                                     <td colSpan={columns} className="h-0.5 bg-ink p-0" />
                                 </tr>
                             ) : null}

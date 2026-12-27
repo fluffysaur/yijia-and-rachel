@@ -175,4 +175,33 @@ test.describe("Guest list editor on desktop", { tag: "@chromium-only" }, () => {
         const friends = table.locator("tbody[data-drop-category='Friends']");
         await expect(friends.getByRole("button", { name: `Expand ${rowName}` })).toBeVisible();
     });
+
+    test("drops a held invite by the pointer when the list changes under it", async ({ page }) => {
+        const section = await openInvites(page);
+        const table = section.getByRole("table", { name: "Invites table" });
+        const family = table.locator("[data-invite-row][data-category-key='Family']");
+        const familyIds = () =>
+            family.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.inviteRow));
+        const dragged = table.locator("[data-invite-row][data-category-key='Friends']").first();
+        const draggedId = await dragged.getAttribute("data-invite-row");
+        await expect.poll(async () => (await familyIds()).length).toBeGreaterThan(1);
+        const [first, second] = await familyIds();
+
+        await dragged.scrollIntoViewIfNeeded();
+        const from = (await dragged.boundingBox())!;
+        const to = (await family.first().boundingBox())!;
+        await page.mouse.move(from.x + 200, from.y + from.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(to.x + 200, to.y + 12, { steps: 8 });
+        const belowLine = () =>
+            table.locator("[data-drop-line] + tr").evaluate((row) => (row as HTMLElement).dataset.inviteRow);
+        expect(await belowLine()).toBe(first);
+
+        // The first two invites swap while the pointer stays still, so another one is under it now.
+        await family.first().getByRole("button", { name: /^Expand/ }).press("ArrowDown");
+        await expect.poll(async () => (await familyIds()).slice(0, 2)).toEqual([second, first]);
+        await expect.poll(belowLine).toBe(second);
+        await page.mouse.up();
+        await expect.poll(async () => (await familyIds()).slice(0, 3)).toEqual([draggedId, second, first]);
+    });
 });

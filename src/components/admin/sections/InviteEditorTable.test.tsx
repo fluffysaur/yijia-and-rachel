@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { InviteEditorTable } from "./InviteEditorTable";
 import type { AdminInviteRow } from "../types";
@@ -235,5 +235,130 @@ describe("InviteEditorTable replied slot", () => {
         fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
         fireEvent.click(screen.getByRole("button", { name: /^Remove$/ }));
         expect(onRemoveGuest).toHaveBeenCalledWith(replied, replied.guests[1]);
+    });
+});
+
+describe("InviteEditorTable dragging while the list changes", () => {
+    const invite = (id: string, sortOrder: number, category = "Family"): AdminInviteRow => ({
+        id,
+        groupName: id,
+        category,
+        sortOrder,
+        rsvp: null,
+        guests: [guest(`${id}-guest`)],
+    });
+    /** Family invites in the order given, then one Friends invite. */
+    const listOf = (ids: string) => [...[...ids].map((id, index) => invite(id, index)), invite("Z", 0, "Friends")];
+
+    // jsdom has no layout: stack the table's rows from the top, 48px each and 2px for the drop line.
+    const rowHeight = 48;
+    const rectOf = (element: Element) => {
+        let top = 0;
+        for (const tr of document.querySelectorAll("tr")) {
+            const height = tr.hasAttribute("data-drop-line") ? 2 : rowHeight;
+            if (tr === element) return new DOMRect(0, top, 500, height);
+            top += height;
+        }
+        return new DOMRect();
+    };
+    const rowEl = (id: string) => document.querySelector(`[data-invite-row='${id}']`) as HTMLElement;
+    /** The invite just below the drop line, "end of <category>", or null with no line. */
+    const lineBefore = () => {
+        const line = document.querySelector("[data-drop-line]");
+        if (!line) return null;
+        const next = line.nextElementSibling as HTMLElement | null;
+        return next?.dataset.inviteRow ?? `end of ${line.closest("tbody")?.dataset.dropCategory}`;
+    };
+
+    const originalElementFromPoint = document.elementFromPoint;
+    beforeEach(() => {
+        document.elementFromPoint = (_x, y) =>
+            [...document.querySelectorAll("tr")].find((tr) => {
+                const rect = rectOf(tr);
+                return y >= rect.top && y < rect.bottom;
+            }) ?? null;
+        vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            return rectOf(this);
+        });
+    });
+    afterEach(() => {
+        document.elementFromPoint = originalElementFromPoint;
+        vi.restoreAllMocks();
+    });
+
+    /** Presses invite `id` and holds the pointer over a point `offset` px down invite `over`. */
+    function holdOver(ids: string, id: string, over: string, offset: number) {
+        const onMoveInvite = vi.fn();
+        const table = (rows: AdminInviteRow[]) => (
+            <InviteEditorTable
+                pageRows={rows}
+                allRows={rows}
+                canEdit
+                loading={false}
+                renderActions={() => null}
+                onMoveInvite={onMoveInvite}
+                onAddInvite={vi.fn()}
+                emptyState="Nothing"
+            />
+        );
+        const { rerender } = render(table(listOf(ids)));
+        const y = rectOf(rowEl(over)).top + offset;
+        fireEvent.pointerDown(rowEl(id), { button: 0, clientX: 10, clientY: 1000 });
+        fireEvent.pointerMove(window, { clientX: 10, clientY: y });
+        return {
+            onMoveInvite,
+            change: (rows: AdminInviteRow[]) => rerender(table(rows)),
+            drop: () => fireEvent.pointerUp(window, { clientX: 10, clientY: y }),
+        };
+    }
+
+    it("lands by the pointer when the invite it pointed at moves away", () => {
+        const { onMoveInvite, change, drop } = holdOver("ABCDE", "E", "B", 10);
+        expect(lineBefore()).toBe("B");
+        change(listOf("ACDBE"));
+        expect(lineBefore()).toBe("C");
+        drop();
+        expect(onMoveInvite).toHaveBeenCalledExactlyOnceWith("E", "Family", 1);
+    });
+
+    it("stays after the invite under the pointer when another one follows it", () => {
+        const { onMoveInvite, change, drop } = holdOver("ABCDE", "E", "B", 40);
+        expect(lineBefore()).toBe("C");
+        change(listOf("ABDCE"));
+        expect(lineBefore()).toBe("D");
+        drop();
+        expect(onMoveInvite).toHaveBeenCalledExactlyOnceWith("E", "Family", 2);
+    });
+
+    it("lands by the pointer when the invite it pointed at is gone", () => {
+        const { onMoveInvite, change, drop } = holdOver("ABCDE", "E", "B", 10);
+        change(listOf("ACDE"));
+        expect(lineBefore()).toBe("C");
+        drop();
+        expect(onMoveInvite).toHaveBeenCalledExactlyOnceWith("E", "Family", 1);
+    });
+
+    it("keeps the line while the pointer is on the line itself", () => {
+        const { onMoveInvite, change, drop } = holdOver("ABCDE", "E", "B", 1);
+        expect(lineBefore()).toBe("B");
+        change(listOf("ABCDE"));
+        expect(lineBefore()).toBe("B");
+        drop();
+        expect(onMoveInvite).toHaveBeenCalledExactlyOnceWith("E", "Family", 1);
+    });
+
+    it("does not move an invite that ends up under the pointer itself", () => {
+        const { onMoveInvite, change, drop } = holdOver("ABCDE", "E", "B", 20);
+        change(listOf("AECDB"));
+        expect(lineBefore()).toBeNull();
+        drop();
+        expect(onMoveInvite).not.toHaveBeenCalled();
+    });
+
+    it("leaves an invite in place when dropped on the lower half of the one above it", () => {
+        const { onMoveInvite, drop } = holdOver("ABCDE", "C", "B", 40);
+        expect(lineBefore()).toBe("C");
+        drop();
+        expect(onMoveInvite).toHaveBeenCalledExactlyOnceWith("C", "Family", 2);
     });
 });

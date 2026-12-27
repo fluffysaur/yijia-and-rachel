@@ -63,11 +63,12 @@ export function listCategories(rows: InviteGroup[], extra: string[] = []): strin
 
 /**
  * Where `id` lands when dropped before `beforeId` (or last) in `category`: a 0-based position among
- * that category's other invites, the same meaning as the server's `position`.
+ * that category's other invites, the same meaning as the server's `position`. Before itself means where it is now.
  */
 export function positionFor(rows: InviteGroup[], id: string, category: string | null, beforeId: string | null): number {
     const others = orderInvites(rows).filter((row) => row.id !== id && (row.category ?? null) === category);
     if (beforeId === null) return others.length;
+    if (beforeId === id) return currentPosition(rows, id);
     const index = others.findIndex((row) => row.id === beforeId);
     return index === -1 ? others.length : index;
 }
