@@ -1,11 +1,14 @@
 import { LogOut, Menu, X } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { clsx } from "clsx";
 import { siteConfig } from "../content/siteConfig";
 import { Button } from "./Button";
 import { MonogramMark } from "./MonogramMark";
 import { useRsvpModal } from "./RsvpModalContext";
+import { useAdminSiteView } from "./admin/AdminSiteViewContext";
+import { iconControlClass } from "./admin/controlStyles";
+import { useRequestLeave } from "./admin/LeaveGuard";
 import { useAuth } from "./auth/AuthContext";
 import { useSiteContent } from "./content/ContentContext";
 
@@ -24,6 +27,9 @@ export function Header() {
     const { openRsvp } = useRsvpModal();
     const { session, signOut } = useAuth();
     const siteContent = useSiteContent();
+    const navigate = useNavigate();
+    const requestLeave = useRequestLeave();
+    const underAdminBar = useAdminSiteView() !== null;
     const isAdmin = location.pathname === "/admin";
     const [menuOpen, setMenuOpen] = useState(false);
     const [observedSection, setObservedSection] = useState("");
@@ -118,12 +124,25 @@ export function Header() {
 
     const handleAdminTabClick = (tab: (typeof adminTabs)[number]["tab"]) => {
         setMenuOpen(false);
-        if (tab === "overview") {
-            setSearchParams({});
-        } else {
-            setSearchParams({ tab });
-        }
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        const openTab = () => {
+            if (tab === "overview") {
+                setSearchParams({});
+            } else {
+                setSearchParams({ tab });
+            }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+        // Choosing the open tab again leaves nothing behind.
+        if (tab === activeAdminTab) openTab();
+        else requestLeave(openTab);
+    };
+
+    const handleViewSite = () => {
+        setMenuOpen(false);
+        requestLeave(() => {
+            window.scrollTo({ top: 0, behavior: "instant" });
+            navigate("/");
+        });
     };
 
     const handleBrandClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -145,7 +164,8 @@ export function Header() {
     return (
         <header
             className={clsx(
-                "fixed inset-x-0 top-0 z-40 border-b transition-colors",
+                "fixed inset-x-0 z-40 border-b transition-colors",
+                underAdminBar ? "top-11" : "top-0",
                 backgroundProgress > 0 && "backdrop-blur-md",
             )}
             style={{
@@ -171,7 +191,7 @@ export function Header() {
                     >
                         {brandLabel}
                     </span>
-                    {isAdmin ? <span className="sm:hidden">Admin</span> : null}
+                    {isAdmin ? <span className="hidden min-[360px]:inline sm:hidden">Admin</span> : null}
                 </Link>
                 <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
                     {isAdmin
@@ -211,10 +231,18 @@ export function Header() {
                         >
                             RSVP
                         </Button>
-                    ) : null}
+                    ) : (
+                        <Button
+                            variant="secondary"
+                            className="px-4! whitespace-nowrap"
+                            onClick={handleViewSite}
+                        >
+                            View site
+                        </Button>
+                    )}
                     {session ? (
                         <button
-                            className="hidden size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-taupe transition duration-300 hover:border-ink hover:bg-cream hover:text-ink lg:inline-flex"
+                            className={`hidden ${iconControlClass} cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-taupe transition duration-300 hover:border-ink hover:bg-cream hover:text-ink lg:inline-flex`}
                             aria-label="Sign out"
                             onClick={signOut}
                         >

@@ -78,7 +78,7 @@ Invite message templates, guest passwords, and the RSVP deadline can also be edi
 
 ## Routes
 
-- `/` guest home page
+- `/` guest home page (a signed-in admin sees it under a bar with the dinner/lunch version and a link back)
 - `/rsvp` RSVP flow
 - `/admin` admin dashboard
 - `/api/auth/login` password login endpoint

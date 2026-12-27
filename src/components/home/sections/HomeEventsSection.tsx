@@ -1,10 +1,10 @@
 import { EventCard } from "../../EventCard";
-import { useAuth } from "../../auth/AuthContext";
+import { useViewRole } from "../../admin/AdminSiteViewContext";
 import { useReadyContent } from "../../content/ContentContext";
 import { eventsForSession } from "../../../lib/access";
 
 export function HomeEventsSection() {
-    const { role } = useAuth();
+    const role = useViewRole();
     const { content } = useReadyContent();
     const events = eventsForSession(content, role);
 

@@ -96,6 +96,11 @@ html {
     scrollbar-gutter: stable;
 }
 
+/* An admin viewing the site has a 44px bar on top (AdminSiteView): anchor links stop below it. */
+html[data-admin-site] {
+    scroll-padding-top: 2.75rem;
+}
+
 body {
     margin: 0;
     min-width: 320px;

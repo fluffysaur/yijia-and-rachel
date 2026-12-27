@@ -5,6 +5,7 @@ import { demoDinnerEvent } from "../../../data/demo";
 import type { SiteContentResult } from "../../../lib/siteContent";
 import * as admin from "../../../lib/siteContentAdmin";
 import type { EventDetails } from "../../../types/wedding";
+import { LeaveGuardProvider, useRequestLeave } from "../LeaveGuard";
 import { AdminContentTab, adminNameStorageKey } from "./AdminContentTab";
 
 vi.mock("../../../lib/siteContentAdmin", async (importOriginal) => ({
@@ -308,5 +309,51 @@ describe("AdminContentTab", () => {
         const panel = await screen.findByRole("dialog", { name: "Hero versions" });
         fireEvent.click(await within(panel).findByRole("button", { name: "Try again" }));
         expect(await within(panel).findByText(/Nobody has edited Hero yet/)).toBeInTheDocument();
+    });
+});
+
+describe("AdminContentTab leaving with unsaved edits", () => {
+    const leave = vi.fn();
+
+    function LeaveButton() {
+        const requestLeave = useRequestLeave();
+        return (
+            <button type="button" onClick={() => requestLeave(leave)}>
+                View site
+            </button>
+        );
+    }
+
+    async function openEditor() {
+        render(
+            <LeaveGuardProvider>
+                <LeaveButton />
+                <AdminContentTab />
+            </LeaveGuardProvider>,
+        );
+        fireEvent.click(await screen.findByRole("button", { name: /Ceremony/ }));
+        await screen.findByRole("heading", { name: "Ceremony" });
+    }
+
+    it("leaves straight away when nothing changed", async () => {
+        await openEditor();
+        fireEvent.click(screen.getByRole("button", { name: "View site" }));
+        expect(leave).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks first, keeps the edits on Keep editing, and leaves on Discard changes", async () => {
+        await openEditor();
+        fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Garden Ceremony" } });
+
+        fireEvent.click(screen.getByRole("button", { name: "View site" }));
+        expect(leave).not.toHaveBeenCalled();
+        fireEvent.click(within(screen.getByRole("dialog", { name: "Unsaved changes" })).getByRole("button", { name: "Keep editing" }));
+        expect(screen.queryByRole("dialog", { name: "Unsaved changes" })).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Title")).toHaveValue("Garden Ceremony");
+        expect(leave).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("button", { name: "View site" }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: "Unsaved changes" })).getByRole("button", { name: "Discard changes" }));
+        expect(leave).toHaveBeenCalledTimes(1);
     });
 });
