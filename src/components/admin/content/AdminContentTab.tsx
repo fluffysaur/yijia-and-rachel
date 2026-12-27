@@ -25,6 +25,7 @@ import { loadAdminContent, saveSection, SaveConflictError, sectionNames } from "
 import type { SiteSectionMeta } from "../../../types/wedding";
 import type { SiteContentResult } from "../../../lib/siteContent";
 import { iconControlClass } from "../controlStyles";
+import { useLeaveGuard } from "../LeaveGuard";
 
 /** Remembered between visits so the name field in the review step is already filled in. */
 export const adminNameStorageKey = "wedding-admin-editor-name";
@@ -62,6 +63,8 @@ export function AdminContentTab() {
     const [savedNote, setSavedNote] = useState<string | null>(null);
     const [conflict, setConflict] = useState<Conflict | null>(null);
     const [pendingLeave, setPendingLeave] = useState<ContentSectionInfo["key"] | "list" | null>(null);
+    // Leaving the tab altogether (another dashboard tab, or the wedding site): what to do once confirmed.
+    const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
     const [liveResult, setLiveResult] = useState<SiteContentResult | null>(null);
     const editorHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -110,6 +113,9 @@ export function AdminContentTab() {
         window.addEventListener("beforeunload", warn);
         return () => window.removeEventListener("beforeunload", warn);
     }, [dirty]);
+
+    const askBeforeExit = useCallback((proceed: () => void) => setPendingExit(() => proceed), []);
+    useLeaveGuard(dirty, askBeforeExit);
 
     const openSection = useCallback((key: ContentSectionInfo["key"] | null) => {
         setOpenKey(key);
@@ -201,7 +207,17 @@ export function AdminContentTab() {
         setConflict({ ...conflict, loaded: true });
     };
 
+    const keepEditing = () => {
+        setPendingLeave(null);
+        setPendingExit(null);
+    };
+
     const discardAndLeave = () => {
+        if (pendingExit) {
+            setPendingExit(null);
+            pendingExit();
+            return;
+        }
         const target = pendingLeave;
         setPendingLeave(null);
         if (target) openSection(target === "list" ? null : target);
@@ -414,7 +430,7 @@ export function AdminContentTab() {
                 />
             ) : null}
 
-            <FadeModal open={pendingLeave !== null} title="Unsaved changes" onClose={() => setPendingLeave(null)}>
+            <FadeModal open={pendingLeave !== null || pendingExit !== null} title="Unsaved changes" onClose={keepEditing}>
                 <p className="text-base leading-relaxed text-ink/80">
                     You have unsaved changes to {activeInfo?.label}. Leaving now discards them.
                 </p>
@@ -422,7 +438,7 @@ export function AdminContentTab() {
                     <Button type="button" variant="secondary" onClick={discardAndLeave}>
                         Discard changes
                     </Button>
-                    <Button type="button" onClick={() => setPendingLeave(null)}>
+                    <Button type="button" onClick={keepEditing}>
                         Keep editing
                     </Button>
                 </div>

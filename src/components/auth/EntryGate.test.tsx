@@ -36,6 +36,14 @@ function renderAt(url: string, state?: unknown) {
                     }
                 />
                 <Route
+                    path="/rsvp"
+                    element={
+                        <EntryGate allowAdmin>
+                            <Where />
+                        </EntryGate>
+                    }
+                />
+                <Route
                     path="/"
                     element={
                         <EntryGate>
@@ -82,10 +90,36 @@ describe("EntryGate", () => {
         expect(screen.getByTestId("where").textContent).toBe("/");
     });
 
-    it("sends an admin on / to /admin", () => {
+    it("sends an admin to /admin from a page that does not allow admins", () => {
         auth.role = "admin";
         renderAt("/");
         expect(screen.getByTestId("where").textContent).toBe("/admin");
+    });
+
+    it("shows an admin the page under the admin bar where admins are allowed", () => {
+        auth.role = "admin";
+        renderAt("/rsvp");
+        expect(screen.getByTestId("where").textContent).toBe("/rsvp");
+        expect(screen.getByRole("region", { name: "Admin view" })).toBeInTheDocument();
+    });
+
+    it("never shows a guest the admin bar", () => {
+        auth.role = "full";
+        renderAt("/rsvp");
+        expect(screen.getByTestId("where").textContent).toBe("/rsvp");
+        expect(screen.queryByRole("region", { name: "Admin view" })).not.toBeInTheDocument();
+    });
+
+    it("still takes an admin who signs in on an allowed page to the dashboard", async () => {
+        auth.signIn.mockImplementation(async (): Promise<AccessSession> => {
+            auth.role = "admin";
+            return { role: "admin", expiresAt: Date.now() + 1000, token: "t", inviteGroupId: null };
+        });
+        renderAt("/rsvp");
+        fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "demo-pass" } });
+        fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+        await waitFor(() => expect(screen.getByTestId("live").textContent).toBe("/admin"));
+        expect(screen.queryByRole("region", { name: "Admin view" })).not.toBeInTheDocument();
     });
 
     it("announces sign-in errors to screen readers with accessible contrast", async () => {

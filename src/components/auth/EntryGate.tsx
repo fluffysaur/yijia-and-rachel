@@ -2,19 +2,23 @@ import { useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { Button } from "../Button";
 import { siteConfig } from "../../content/siteConfig";
+import { AdminSiteView } from "../admin/AdminSiteView";
 import { useAuth } from "./AuthContext";
 
 /**
  * Password page in front of the site. `intro` replaces the line above the form, for a page that
- * knows why the guest is here (a bare `/invite`).
+ * knows why the guest is here (a bare `/invite`). `allowAdmin` lets a signed-in admin view the page as a
+ * guest would; without it an admin goes to the dashboard.
  */
 export function EntryGate({
     children,
     requireAdmin = false,
+    allowAdmin = false,
     intro = "Enter your invite password to view wedding details and RSVP.",
 }: {
     children: ReactNode;
     requireAdmin?: boolean;
+    allowAdmin?: boolean;
     intro?: string;
 }) {
     const { role, signIn } = useAuth();
@@ -28,6 +32,10 @@ export function EntryGate({
             : null,
     );
     const [submitting, setSubmitting] = useState(false);
+    // An admin who has just signed in here is on the way to the dashboard, so the site must not flash first.
+    const [landing, setLanding] = useState(false);
+    // The router keeps this gate mounted between pages: the trip is over once the dashboard renders.
+    if (landing && requireAdmin) setLanding(false);
 
     if (requireAdmin && role && role !== "admin") {
         return (
@@ -40,6 +48,10 @@ export function EntryGate({
 
     if (!requireAdmin && role && role !== "admin") {
         return <>{children}</>;
+    }
+
+    if (allowAdmin && role === "admin" && !landing) {
+        return <AdminSiteView>{children}</AdminSiteView>;
     }
 
     if (!requireAdmin && role === "admin") {
@@ -63,7 +75,10 @@ export function EntryGate({
             setPassword("");
             if (session.role === "admin") {
                 // On a gated admin page, stay put so the query and hash (deep links) survive sign-in.
-                if (!requireAdmin) navigate("/admin", { replace: true });
+                if (!requireAdmin) {
+                    setLanding(true);
+                    navigate("/admin", { replace: true });
+                }
             } else if (location.pathname === "/admin") {
                 navigate("/", { replace: true });
             }

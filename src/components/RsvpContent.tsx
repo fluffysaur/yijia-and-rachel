@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { RsvpDetail } from "./RsvpDetail";
 import { WingedLetter } from "./WingedLetter";
 import { RsvpForm } from "./RsvpForm";
@@ -11,13 +11,16 @@ import {
     suggestGuestNameFix,
 } from "../lib/rsvpRepository";
 import { filterInviteWithRsvpForRole } from "../lib/access";
+import { readDashboardPath } from "../lib/adminView";
 import { validateRsvpDraft } from "../lib/rsvpValidation";
+import { RsvpModalContext } from "./RsvpModalContext";
 import { useAuth } from "./auth/AuthContext";
 import { useSiteContent } from "./content/ContentContext";
 import type { InviteWithRsvp, RsvpDraft } from "../types/rsvp";
 
 export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const { role, session, signOut } = useAuth();
+    const rsvpModal = useContext(RsvpModalContext);
     const dinnerNote = useSiteContent().content?.dinner?.rsvpNote;
     const directInviteGroupId = session?.inviteGroupId ?? null;
     const [selected, setSelected] = useState<InviteWithRsvp | null>(null);
@@ -204,7 +207,11 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     {role === "admin" ? (
                         <>
                             Admins manage RSVPs from the{" "}
-                            <Link className="underline underline-offset-4" to="/admin">
+                            <Link
+                                className="underline underline-offset-4"
+                                to={readDashboardPath()}
+                                onClick={() => rsvpModal?.closeRsvp()}
+                            >
                                 dashboard
                             </Link>
                             .

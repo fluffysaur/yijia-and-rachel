@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { Layout } from "../components/Layout";
 import {
@@ -43,6 +43,8 @@ import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "
 import { summaryLine } from "../lib/inviteCategories";
 import type { NameFixDecision } from "../components/admin/sections/NameFixReview";
 import { controlHeightClass } from "../components/admin/controlStyles";
+import { useSiteContent } from "../components/content/ContentContext";
+import { saveDashboardPath, saveGuestView } from "../lib/adminView";
 
 type AdminTab = "overview" | "check-in" | "content" | "settings";
 
@@ -76,7 +78,8 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
 
 export function AdminPage() {
     const [searchParams] = useSearchParams();
-    const { hash } = useLocation();
+    const { hash, search } = useLocation();
+    const { retry: reloadSiteContent } = useSiteContent();
     const activeTab: AdminTab = useMemo(() => {
         const param = searchParams.get("tab");
         if (param === "check-in" || param === "content" || param === "settings") return param;
@@ -111,6 +114,12 @@ export function AdminPage() {
             delete document.documentElement.dataset.admin;
         };
     }, []);
+    // The way back from the wedding site returns to this tab.
+    useEffect(() => saveDashboardPath(search), [search]);
+    // Every visit to the wedding site starts on the dinner guest's version.
+    useEffect(() => saveGuestView("full"), []);
+    // Leaving the dashboard reloads the site copy, so saved edits show. Before paint, so the old copy never flashes.
+    useLayoutEffect(() => reloadSiteContent, [reloadSiteContent]);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
