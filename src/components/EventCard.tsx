@@ -55,16 +55,16 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                 ref={triggerRef}
                 type="button"
                 variant="primary"
-                className="w-full whitespace-nowrap sm:w-auto"
+                className="w-full max-sm:px-4 sm:w-auto"
                 aria-expanded={open}
                 aria-controls={menuId}
                 onClick={() => setOpen((value) => !value)}
             >
-                <CalendarPlus size={16} />
+                <CalendarPlus size={16} className="shrink-0" />
                 Add to calendar
                 <ChevronDown
                     size={16}
-                    className={clsx("transition-transform duration-300", open && "rotate-180")}
+                    className={clsx("shrink-0 transition-transform duration-300", open && "rotate-180")}
                 />
             </Button>
             <DropdownSurface
