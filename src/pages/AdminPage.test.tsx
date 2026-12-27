@@ -433,4 +433,56 @@ describe("AdminPage moving an invite", () => {
             expect.objectContaining({ id: "b", category: "Family", notes: "Seat by the door" }),
         );
     });
+
+    it("places a drop made as soon as the list changes by the order now on screen", async () => {
+        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+        vi.spyOn(repository, "listAdminInvites").mockResolvedValue(
+            ["Alpha", "Bravo", "Charlie", "Delta"].map((name, index) => rowIn(name[0], name, "Family", index)),
+        );
+        let failFirstSave = () => {};
+        const update = vi
+            .spyOn(repository, "updateAdminInviteGroup")
+            .mockImplementationOnce(
+                () =>
+                    new Promise((_, reject) => {
+                        failFirstSave = () => reject(new Error("offline"));
+                    }),
+            )
+            .mockReturnValue(new Promise(() => {}));
+        renderAdmin();
+
+        // The desktop table only: the phone list is in the DOM too and has its own drag.
+        const table = () => document.querySelector<HTMLElement>("[aria-label='Invites table']");
+        const rowEl = (id: string) => table()?.querySelector<HTMLElement>(`[data-invite-row='${id}']`) as HTMLElement;
+        const order = () =>
+            [...(table()?.querySelectorAll<HTMLElement>("[data-invite-row]") ?? [])]
+                .map((row) => row.dataset.inviteRow)
+                .join("");
+        await waitFor(() => expect(order()).toBe("ABCD"));
+        fireEvent.keyDown(within(rowEl("C")).getByLabelText("Expand Charlie"), { key: "ArrowUp" });
+        expect(order()).toBe("ACBD");
+
+        // jsdom has no layout: say which row is under the pointer and where it sits. Delta is held over Bravo's top half.
+        const originalElementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = () => rowEl("B");
+        vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 500, 48));
+        try {
+            fireEvent.pointerDown(rowEl("D"), { button: 0, clientX: 10, clientY: 200 });
+            fireEvent.pointerMove(window, { clientX: 10, clientY: 110 });
+
+            // The first move fails and the list goes back while Delta is still held, then Delta is dropped.
+            failFirstSave();
+            await actAsSoonAs(
+                () => order() === "ABCD",
+                () => window.dispatchEvent(new PointerEvent("pointerup")),
+            );
+        } finally {
+            document.elementFromPoint = originalElementFromPoint;
+        }
+
+        await waitFor(() => expect(update).toHaveBeenCalledTimes(2), { timeout: 2000 });
+        await waitFor(() => expect(order()).toBe("ADBC"), { timeout: 2000 });
+        expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ id: "D", position: 1 }));
+    });
 });

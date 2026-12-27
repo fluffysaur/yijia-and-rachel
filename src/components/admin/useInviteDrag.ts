@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 /** Where a dragged invite would land: in `category`, before invite `beforeId` (null = at the end). */
 export type DropMark = { category: string | null; beforeId: string | null };
@@ -49,8 +49,9 @@ export function useInviteDrag({
         return null;
     };
 
+    // A layout effect: with useEffect, a drop made as soon as a changed list shows would be placed by the old rows.
     const onDropRef = useRef(onDrop);
-    useEffect(() => {
+    useLayoutEffect(() => {
         onDropRef.current = onDrop;
     });
 
