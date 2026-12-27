@@ -4,9 +4,10 @@ import { clsx } from "clsx";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { Button } from "../../Button";
 import { FadeModal } from "../../FadeModal";
-import { dinnerMealOptions, getInviteName, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
+import { dinnerMealOptions, getInviteName, getKids, type DinnerMealOption, type RsvpResponse } from "../../../types/rsvp";
 import type { AdminRsvpEditState, EditableGuestRow } from "../types";
 import { slotHasReply } from "../../../lib/inviteList";
+import { assignKidsNames, formatKidsNames, parseKidsNames } from "../../../lib/kidsNames";
 import { InvitedCheckbox, RemoveSlotButton, RemoveSlotConfirm, SlotTag } from "./inviteEditorParts";
 import { controlHeightClass, controlPadYClass } from "../controlStyles";
 
@@ -95,6 +96,65 @@ function AttendToggle({
     );
 }
 
+/** The invite with the comma-separated kids' names put on its child slots. */
+function withKidsNames(row: AdminRsvpEditState, text: string): AdminRsvpEditState {
+    const kids = getKids(row.editGuests).filter((guest) => !guest.removed);
+    const names = assignKidsNames(
+        kids.map((guest) => guest.customName),
+        parseKidsNames(text),
+    );
+    const nameById = new Map(kids.map((guest, index) => [guest.id, names[index] ?? ""]));
+    return {
+        ...row,
+        kidsNamesDraft: text,
+        editGuests: row.editGuests.map((guest) => ({ ...guest, customName: nameById.get(guest.id) ?? guest.customName })),
+    };
+}
+
+/** All the kids' names in one box ("Millie, Lexi"); each name goes to one child on the invite. */
+function KidsNamesField({
+    editingRow,
+    setEditingRow,
+}: {
+    editingRow: AdminRsvpEditState;
+    setEditingRow: Dispatch<SetStateAction<AdminRsvpEditState | null>>;
+}) {
+    const kids = getKids(editingRow.editGuests).filter((guest) => !guest.removed);
+    const tooMany = parseKidsNames(editingRow.kidsNamesDraft).length > kids.length;
+    // Names with no child left stay on show, so they can be cleared.
+    if (kids.length === 0 && !tooMany) return null;
+
+    const hintId = `kids-names-hint-${editingRow.id}`;
+    const count = kids.length === 1 ? "1 child" : `${kids.length} children`;
+
+    return (
+        <div>
+            <label className="block">
+                <span className={labelClass}>Kids&apos; names</span>
+                <input
+                    className={`mt-2 ${inputClass}`}
+                    value={editingRow.kidsNamesDraft ?? formatKidsNames(kids.map((guest) => guest.customName))}
+                    placeholder="Millie, Lexi"
+                    aria-describedby={hintId}
+                    aria-invalid={tooMany}
+                    onChange={(event) => {
+                        const text = event.target.value;
+                        setEditingRow((value) => (value ? withKidsNames(value, text) : value));
+                    }}
+                    onBlur={() => {
+                        if (!tooMany) setEditingRow((value) => (value ? { ...value, kidsNamesDraft: undefined } : value));
+                    }}
+                />
+            </label>
+            <p id={hintId} className={`mt-2 text-sm ${tooMany ? "text-rose-text" : "text-ink/70"}`}>
+                {tooMany
+                    ? `There are more names than children on this invite (${count}). Add a child or remove a name.`
+                    : `${count} on this invite. Separate names with commas.`}
+            </p>
+        </div>
+    );
+}
+
 function InviteStructure({
     editingRow,
     setEditingRow,
@@ -134,7 +194,7 @@ function InviteStructure({
         setEditingRow((value) => {
             if (!value) return value;
             const main = value.editGuests.find((guest) => !guest.isPlusOne);
-            return {
+            const next: AdminRsvpEditState = {
                 ...value,
                 editGuests: [
                     ...value.editGuests,
@@ -157,6 +217,8 @@ function InviteStructure({
                     },
                 ],
             };
+            // A name typed before its child was added goes to the new child.
+            return slotType === "child" && next.kidsNamesDraft !== undefined ? withKidsNames(next, next.kidsNamesDraft) : next;
         });
 
     return (
@@ -273,6 +335,8 @@ function InviteStructure({
                     </button>
                 </div>
             </div>
+
+            <KidsNamesField editingRow={editingRow} setEditingRow={setEditingRow} />
         </section>
     );
 }
@@ -447,14 +511,14 @@ function GuestCard({
                         <div className="grid gap-3 md:grid-cols-3">
                             {guest.isPlusOne ? (
                                 <label className="block">
-                                    <span className={labelClass}>+1 Custom name</span>
+                                    <span className={labelClass}>{guest.slotType === "child" ? "Child's name" : "+1 Custom name"}</span>
                                     <input
                                         className={`mt-2 ${inputClass}`}
                                         value={guest.customName}
                                         onChange={(event) =>
                                             updateGuest(guest.id, { customName: event.target.value })
                                         }
-                                        placeholder="Guest's +1 name"
+                                        placeholder={guest.slotType === "child" ? "Child's name" : "Guest's +1 name"}
                                     />
                                 </label>
                             ) : null}

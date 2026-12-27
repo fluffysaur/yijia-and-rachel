@@ -141,8 +141,8 @@ describe("Notion query order", () => {
       [null, 1],
     ]);
     expect(diffNotionSync(planned, []).uncategorisedCount).toBe(2);
-    // After the cutover, new Notion rows arrive without a category; matched groups do not count.
-    expect(diffNotionSync(planned, [], { cutover: true }).uncategorisedCount).toBe(4);
+    // After the cutover only new rows count, and only those with an empty Notion Category.
+    expect(diffNotionSync(planned, [], { cutover: true }).uncategorisedCount).toBe(2);
   });
 });
 
@@ -212,6 +212,33 @@ describe("after the cutover", () => {
       ["Friends", 0],
     ]);
     expect(supabase.tables.site_settings).toHaveLength(1);
+  });
+
+  it("gives a new Notion row its category, placed last, without touching existing invites", async () => {
+    const supabase = await cutOverDb();
+    // The website moved B out of Notion's category, so Family's last place is the website's, not Notion's.
+    Object.assign(supabase.tables.invite_groups[1], { category: "Friends", sort_order: 1 });
+    const { diff } = await sync(supabase, [
+      ...notionRows,
+      row("pd", "Guest D", { category: "Family" }),
+      row("pe", "Guest E", { category: "Friends" }),
+      row("pf", "Guest F", { category: "Colleagues" }),
+      row("pg", "Guest G", { category: "Colleagues" }),
+      row("ph", "Guest H"),
+    ]);
+
+    expect(diff.uncategorisedCount).toBe(1);
+    expect(diff.groupUpdates).toEqual([]);
+    expect(supabase.tables.invite_groups.map((group) => [group.group_name, group.category, group.sort_order])).toEqual([
+      ["Guest A", "Family", 0],
+      ["Guest B", "Friends", 1],
+      ["Guest C", "Friends", 0],
+      ["Guest D", "Family", 1],
+      ["Guest E", "Friends", 2],
+      ["Guest F", "Colleagues", 0],
+      ["Guest G", "Colleagues", 1],
+      ["Guest H", null, 0],
+    ]);
   });
 
   it("does not overwrite site-owned fields from Notion", async () => {
@@ -298,8 +325,7 @@ describe("after the cutover", () => {
   it("still creates an invite for a new Notion row", async () => {
     const supabase = await cutOverDb();
     const { diff } = await sync(supabase, [...notionRows, row("pd", "Guest D", { category: "Family" })]);
-    expect(diff.groupCreates).toEqual([expect.objectContaining({ groupName: "Guest D" })]);
-    expect(diff.groupCreates[0]).not.toHaveProperty("category");
+    expect(diff.groupCreates).toEqual([expect.objectContaining({ groupName: "Guest D", category: "Family" })]);
   });
 
   it("lets an explicit Notion choice in the conflict review through", () => {

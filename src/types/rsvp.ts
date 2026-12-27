@@ -78,6 +78,11 @@ export function getInviteName(invite: Pick<InviteGroup, "groupName" | "guests">)
   return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
+/** The invite's child slots. */
+export function getKids<T extends { slotType?: GuestSlotType }>(guests: T[]): T[] {
+  return guests.filter((guest) => guest.slotType === "child");
+}
+
 export type RsvpResponse = {
   id: string;
   inviteGroupId: string;

@@ -22,6 +22,7 @@ import {
     updateNotionPage,
 } from "./notionClient.js";
 import {
+    buildKidsNamesUpdate,
     buildNotionUpdate,
     buildPlusOneNameUpdate,
     buildStructureUpdate,
@@ -60,6 +61,31 @@ async function loadPlusOneNames(supabase, guests) {
     const slotKeys = guests.map((guest) => `${guest.notion_page_id}:plus_one:1`);
     const slots = await selectIn(supabase, "invite_guests", "notion_page_id,custom_name", "notion_page_id", slotKeys);
     return new Map(slots.map((slot) => [String(slot.notion_page_id).split(":")[0], slot.custom_name ?? null]));
+}
+
+/**
+ * Host guest id -> the website names of its child slots, for hosts with at least one named child. With
+ * `includeUnlinked`, children added on the website that have no Notion key yet count too.
+ */
+async function loadKidsNames(supabase, guests, includeUnlinked) {
+    const groupIds = [...new Set(guests.map((guest) => guest.invite_group_id))];
+    const columns = "invite_group_id,notion_page_id,custom_name,sort_order";
+    const kids = await selectIn(supabase, "invite_guests", columns, "invite_group_id", groupIds, (query) =>
+        query.eq("slot_type", "child"),
+    );
+    kids.sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+    const names = new Map();
+    for (const guest of guests) {
+        const own = kids.filter(
+            (kid) =>
+                kid.invite_group_id === guest.invite_group_id &&
+                (kid.notion_page_id
+                    ? String(kid.notion_page_id).split(":")[0] === guest.notion_page_id
+                    : includeUnlinked),
+        );
+        if (own.some((kid) => kid.custom_name?.trim())) names.set(guest.id, own.map((kid) => kid.custom_name));
+    }
+    return names;
 }
 
 const structureGuestColumns = "id,invite_group_id,name,is_plus_one,slot_type,sort_order,church_invited,dinner_invited,custom_name,notion_page_id";
@@ -118,11 +144,14 @@ async function readCutover(supabase) {
     return Boolean(data?.[0]?.value);
 }
 
-/** Make sure the Notion data source has the numeric Sort column the website writes. */
-async function ensureSortColumn(config, fetchImpl) {
+const websiteColumns = { Sort: { number: { format: "number" } }, "Kids Names": { rich_text: {} } };
+
+/** Make sure the Notion data source has the columns the website writes (`names`, from websiteColumns). */
+async function ensureColumns(config, names, fetchImpl) {
     const source = await fetchNotionDataSource(config, fetchImpl);
-    if (source?.properties?.Sort) return;
-    await updateNotionDataSource(config, { Sort: { number: { format: "number" } } }, fetchImpl);
+    const missing = names.filter((name) => !source?.properties?.[name]);
+    if (!missing.length) return;
+    await updateNotionDataSource(config, Object.fromEntries(missing.map((name) => [name, websiteColumns[name]])), fetchImpl);
 }
 
 /**
@@ -194,7 +223,7 @@ export async function markNotionPending(supabase, { groupIds = null, guestIds = 
     return guests.length > 0;
 }
 
-function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, includeTable, includePlusOneName }) {
+function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, kidsNames, includeTable, includePlusOneName }) {
     const rsvpUpdate = buildNotionUpdate({
         guest: {
             churchAttending: Boolean(guest.church_attending),
@@ -207,13 +236,16 @@ function buildGuestUpdate(guest, page, { answered, groups, plusOneNames, include
     });
     const tableUpdate = includeTable ? buildTableUpdate(guest.table_name, page) : null;
     const nameUpdate = includePlusOneName ? buildPlusOneNameUpdate(plusOneNames.get(guest.notion_page_id), page) : null;
-    const update = rsvpUpdate || tableUpdate || nameUpdate ? { ...rsvpUpdate, ...tableUpdate, ...nameUpdate } : null;
+    const kidsUpdate = buildKidsNamesUpdate(kidsNames.get(guest.id), page);
+    const merged = { ...rsvpUpdate, ...tableUpdate, ...nameUpdate, ...kidsUpdate };
+    const update = Object.keys(merged).length ? merged : null;
     return { rsvpUpdate, update };
 }
 
 /**
  * Write the current website state of synced guests to Notion.
- * includePlusOneName also writes each host's +1 name (custom_name) to "Plus One Name": for RSVP
+ * includePlusOneName also writes each host's +1 name (custom_name) to "Plus One Name" and its kids'
+ * names to "Kids Names" (adding that column to Notion if it is missing): for RSVP
  * and admin edits, and from the sync after it has pulled Notion's names in.
  * Pass groupIds to push specific invites, guestIds for specific guests, or pendingOnly to retry
  * earlier failures. includeTable also writes table_name: only for explicit table edits and their
@@ -253,6 +285,8 @@ export async function pushToNotion(
     const result = { updated: 0, unchanged: 0, deferred: 0, failed: 0, errors: [] };
     if (!guests.length) return result;
     const plusOneNames = includePlusOneName ? await loadPlusOneNames(supabase, guests) : new Map();
+    const kidsNames = includePlusOneName ? await loadKidsNames(supabase, guests, structure) : new Map();
+    const neededColumns = [...(structure ? ["Sort"] : []), ...(kidsNames.size ? ["Kids Names"] : [])];
 
     await setPending(
         supabase,
@@ -263,10 +297,10 @@ export async function pushToNotion(
     const doneGroups = new Set();
     const heldGroups = new Set();
     const seen = [];
-    const updateContext = { answered, groups, plusOneNames, includeTable, includePlusOneName };
+    const updateContext = { answered, groups, plusOneNames, kidsNames, includeTable, includePlusOneName };
     const started = Date.now();
     const throttled = structure && gapMs > 0;
-    let sortColumn = null;
+    let columnsReady = null;
     for (const [index, guest] of guests.entries()) {
         if (structure && Date.now() - started > budgetMs) {
             result.remaining = guests.length - index;
@@ -277,9 +311,11 @@ export async function pushToNotion(
             let pageId = guest.notion_page_id;
             let created = null;
             let desired = null;
+            if (neededColumns.length) {
+                columnsReady ??= ensureColumns(config, neededColumns, fetchImpl);
+                await columnsReady;
+            }
             if (structure) {
-                sortColumn ??= ensureSortColumn(config, fetchImpl);
-                await sortColumn;
                 desired = desiredStructure(groups.get(guest.invite_group_id) ?? {}, groupGuests.get(guest.invite_group_id) ?? []);
                 if (!pageId) {
                     created = await createNotionPage(config, buildStructureUpdate(desired, null), fetchImpl);

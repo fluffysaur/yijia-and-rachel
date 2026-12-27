@@ -16,6 +16,8 @@ export const SITE_OWNED_FIELDS = Object.freeze({
   sortOrder: site("group", "Sort", ["sortOrder"]),
   guestName: site("guest", "Guest Name", ["name"]),
   plusOneName: site("guest", "Plus One Name", ["customName"]),
+  // Stored as each child slot's customName, which plusOneName already covers.
+  kidsNames: site("guest", "Kids Names", []),
   churchInvited: site("guest", "Church", ["churchInvited"]),
   dinnerInvited: site("guest", "Dinner", ["dinnerInvited"]),
   plusOneSlots: site("guest", "Church +1", ["isPlusOne", "slotType", "sortOrder"]),

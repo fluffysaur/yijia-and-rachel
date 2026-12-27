@@ -65,7 +65,7 @@ export function RsvpDetail({
                                     </span>
                                     {guest.isPlusOne ? (
                                         <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
-                                            +1
+                                            {guest.slotType === "child" ? "Child" : "+1"}
                                         </span>
                                     ) : null}
                                     <span>
@@ -87,7 +87,7 @@ export function RsvpDetail({
                                         </span>
                                         {guest.isPlusOne ? (
                                             <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
-                                                +1
+                                                {guest.slotType === "child" ? "Child" : "+1"}
                                             </span>
                                         ) : null}
                                         <span>

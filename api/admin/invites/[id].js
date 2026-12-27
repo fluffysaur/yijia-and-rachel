@@ -190,7 +190,7 @@ export default async function handler(req, res) {
         sort_order: Math.max(-1, ...cleanedGuests.map((guest) => Number(guest.sortOrder ?? 0))) + 1 + index,
         is_plus_one: true,
         slot_type: slot.slotType,
-        custom_name: null,
+        custom_name: slot.customName ? String(slot.customName).trim() || null : null,
         church_invited: Boolean(slot.churchInvited),
         dinner_invited: Boolean(slot.dinnerInvited),
         church_attending: false,

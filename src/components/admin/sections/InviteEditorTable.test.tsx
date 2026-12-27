@@ -229,9 +229,9 @@ describe("InviteEditorTable replied slot", () => {
         fireEvent.click(screen.getByRole("button", { name: "Expand Alpha & family" }));
         fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
         expect(onRemoveGuest).not.toHaveBeenCalled();
-        expect(screen.getByText("This child has replied. Removing them deletes their reply.")).toBeInTheDocument();
+        expect(screen.getByText("This child has a name or a reply. Removing them deletes it.")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Keep" }));
-        expect(screen.queryByText(/has replied/)).toBeNull();
+        expect(screen.queryByText(/has a name or a reply/)).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
         fireEvent.click(screen.getByRole("button", { name: /^Remove$/ }));
         expect(onRemoveGuest).toHaveBeenCalledWith(replied, replied.guests[1]);

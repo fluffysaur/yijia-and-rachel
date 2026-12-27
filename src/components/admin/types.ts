@@ -27,4 +27,6 @@ export type AdminRsvpEditState = AdminInviteRow & {
     rsvpStatus: "submitted" | "pending";
     hasExistingRsvp?: boolean;
     editGuests: EditableGuestRow[];
+    /** What is typed in the Kids' names box, kept only while typing or while it has more names than children. */
+    kidsNamesDraft?: string;
 };

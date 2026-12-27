@@ -459,7 +459,12 @@ export type AdminGuestEdit = Pick<
   Partial<Pick<InviteGuest, "churchInvited" | "dinnerInvited">>;
 
 /** A +1 or child slot to add to an invite. */
-export type AdminNewSlot = { slotType: "plus_one" | "child"; churchInvited: boolean; dinnerInvited: boolean };
+export type AdminNewSlot = {
+  slotType: "plus_one" | "child";
+  churchInvited: boolean;
+  dinnerInvited: boolean;
+  customName?: string | null;
+};
 
 function makeDemoSlot(slot: AdminNewSlot, sortOrder: number): InviteGuest {
   return normalizeGuest(
@@ -467,6 +472,7 @@ function makeDemoSlot(slot: AdminNewSlot, sortOrder: number): InviteGuest {
       name: slot.slotType === "child" ? "Child" : "Plus One",
       isPlusOne: true,
       slotType: slot.slotType,
+      customName: slot.customName ?? null,
       churchInvited: slot.churchInvited,
       dinnerInvited: slot.dinnerInvited,
       notionRsvpStatus: null,

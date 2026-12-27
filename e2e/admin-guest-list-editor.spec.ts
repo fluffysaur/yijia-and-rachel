@@ -45,10 +45,20 @@ test.describe("Guest list editor on a phone", () => {
         await sheet.getByLabel("Category").fill("Colleagues");
         await sheet.getByRole("button", { name: "Add child" }).click();
         await expect(sheet.getByRole("list", { name: "People on this invite" }).getByRole("listitem")).toHaveCount(2);
+        // More names than children is caught on Save.
+        await sheet.getByLabel("Kids' names").fill("Millie, Lexi");
+        await sheet.getByRole("button", { name: "Save" }).click();
+        await expect(sheet.getByRole("alert")).toContainText("more kids' names than children");
+        await sheet.getByLabel("Kids' names").fill("Millie");
         await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();
         await expect(list.getByRole("heading", { name: /Colleagues/ })).toBeVisible();
         await expect(list.getByRole("button", { name: "Open Casey Demo & family" })).toBeVisible();
+
+        // The kids' names show on the invite's sheet and stay editable.
+        await list.getByRole("button", { name: "Open Casey Demo & family" }).click();
+        await expect(page.getByRole("dialog", { name: "Casey Demo & family" }).getByText("Kids: Millie")).toBeVisible();
+        await page.keyboard.press("Escape");
 
         // New invites are church only; a +1 is removed on Save, and the main guest has no x.
         await openEditor("Casey Demo & family");
@@ -58,6 +68,8 @@ test.describe("Guest list editor on a phone", () => {
         await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(2);
         await sheet.getByRole("button", { name: "Remove +1" }).click();
         await sheet.getByRole("button", { name: "Remove child" }).click();
+        await expect(sheet.getByText("This child has a name or a reply.")).toBeVisible();
+        await sheet.getByRole("button", { name: "Remove", exact: true }).first().click();
         await expect(sheet.getByRole("button", { name: /^Remove (\+1|child)$/ })).toHaveCount(0);
         await sheet.getByRole("button", { name: "Save" }).click();
         await expect(sheet).toBeHidden();

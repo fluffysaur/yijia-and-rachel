@@ -36,10 +36,11 @@ import {
     updateAdminRsvp,
     type AdminGuestEdit,
 } from "../lib/rsvpRepository";
-import { getInviteName, type AdminSummary, type CheckInEventType, type InviteGuest, type InviteMessageTemplates } from "../types/rsvp";
+import { getInviteName, getKids, type AdminSummary, type CheckInEventType, type InviteGuest, type InviteMessageTemplates } from "../types/rsvp";
 import { useDelayedInviteRemoval } from "../components/admin/useDelayedInviteRemoval";
 import { InviteRemovedBar } from "../components/admin/sections/InviteRemovedBar";
 import { applyMove, cleanCategoryInput, currentPosition, listCategories } from "../lib/inviteList";
+import { parseKidsNames } from "../lib/kidsNames";
 import { summaryLine } from "../lib/inviteCategories";
 import type { NameFixDecision } from "../components/admin/sections/NameFixReview";
 import { controlHeightClass } from "../components/admin/controlStyles";
@@ -177,6 +178,12 @@ export function AdminPage() {
             return;
         }
 
+        const kids = getKids(editingRow.editGuests).filter((guest) => !guest.removed);
+        if (parseKidsNames(editingRow.kidsNamesDraft).length > kids.length) {
+            setEditModalError("There are more kids' names than children on this invite. Add a child or remove a name.");
+            return;
+        }
+
         const isSubmitted = editingRow.rsvpStatus === "submitted";
         const mappedGuests: AdminGuestEdit[] = editingRow.editGuests
             .filter((guest) => !guest.isNew && !guest.removed)
@@ -197,6 +204,7 @@ export function AdminPage() {
             .filter((guest) => guest.isNew)
             .map((guest) => ({
                 slotType: guest.slotType === "child" ? ("child" as const) : ("plus_one" as const),
+                customName: guest.customName.trim() || null,
                 churchInvited: guest.church,
                 dinnerInvited: guest.dinner,
             }));

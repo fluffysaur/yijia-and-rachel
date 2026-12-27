@@ -205,6 +205,23 @@ describe("RsvpForm", () => {
         );
     });
 
+    it("asks for each attending child's name and submits it on that child", () => {
+        const onSubmit = vi.fn();
+        const child = { isPlusOne: true, slotType: "child" as const, dinnerInvited: false };
+        const family = { ...inviteGroup, guests: [makeGuest("k-1", "Child", child)] };
+        render(<RsvpForm inviteGroup={family} onSubmit={onSubmit} submitting={false} />);
+
+        expect(screen.queryByText("+1")).toBeNull();
+        fireEvent.change(screen.getByLabelText("Responder name"), { target: { value: "Alex" } });
+        fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+        expect(screen.getByRole("alert")).toHaveTextContent("Please enter a name for each child who is coming.");
+
+        fireEvent.change(screen.getByLabelText(/Child's name/), { target: { value: "Millie" } });
+        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+        expect(onSubmit.mock.calls[0][0].guests[0]).toMatchObject({ guestId: "k-1", customName: "Millie" });
+    });
+
     describe("name fix", () => {
         const sendFix = () => vi.fn().mockImplementation(async (_guestId: string, name: string) => name);
 

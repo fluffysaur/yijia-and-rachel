@@ -157,8 +157,9 @@ function guestRow(fields, groupId, now, { isInsert = false } = {}) {
   // Set only when an admin kept Notion's side of a conflict.
   if (fields.dietaryPreference !== undefined) row.dietary_preference = fields.dietaryPreference;
   if (fields.notionSyncPending !== undefined) row.notion_sync_pending = fields.notionSyncPending;
-  // A Notion +1 name fills custom_name; a blank one leaves the website's name alone.
-  if (isInsert || fields.customName) row.custom_name = fields.customName ?? null;
+  // A Notion +1 or child name fills custom_name; a blank one leaves the website's name alone, unless the
+  // child was dropped from Notion's Kids Names.
+  if (isInsert || fields.customName || fields.clearCustomName) row.custom_name = fields.customName ?? null;
   // A reply pulled from Notion (or the clearing of one) sets attendance explicitly.
   if (fields.rsvp) {
     row.church_attending = fields.rsvp.churchAttending;
@@ -191,8 +192,8 @@ export async function applyDiff(supabase, { diff, planned }) {
         creates.map((create, index) => ({
           group_name: create.groupName,
           notion_group_key: create.notionGroupKey,
-          // Seed mode only: the diff leaves these off after the cutover.
-          ...(diff.cutover ? {} : { category: create.category ?? null, sort_order: create.sortOrder ?? 0 }),
+          category: create.category ?? null,
+          sort_order: create.sortOrder ?? 0,
           invite_password: passwords[offset + index],
           normalized_name: buildGroupNormalizedName(
             create.groupName,
@@ -428,7 +429,7 @@ export default async function handler(req, res) {
         if (error) throw error;
       }
     }
-    // Retry RSVP / sent / table / +1 name write-backs that failed earlier, reusing the pages just read.
+    // Retry RSVP / sent / table / +1 and kids' name write-backs that failed earlier, reusing the pages just read.
     // The pull above already copied non-blank Notion +1 names in, so a name push here only fills a blank.
     const pages = new Map(computed.pages.map((page) => [String(page.id), page]));
     const retry = await pushToNotionSafely(supabase, { pendingOnly: true, includeTable: true, includePlusOneName: true, includeStructure: true, pages });

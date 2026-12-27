@@ -1,7 +1,8 @@
 import { Check, Church, Circle, Clock, Plus, Utensils, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "../../Button";
-import type { InviteGuest } from "../../../types/rsvp";
+import { getKids, type InviteGroup, type InviteGuest } from "../../../types/rsvp";
+import { formatKidsNames } from "../../../lib/kidsNames";
 import {
     getTableStatus,
     inviteStatusLabels,
@@ -48,6 +49,17 @@ export function TableTag({ tone = "neutral", className = "", ...props }: { tone?
 export function NameFixBadge({ row }: { row: { guests: Pick<InviteGuest, "suggestedName">[] } }) {
     if (!row.guests.some((guest) => guest.suggestedName)) return null;
     return <TableTag tone="sage">Name fix</TableTag>;
+}
+
+/** The named kids of an invite ("Millie, Lexi") beside its name; nothing when none are named. */
+export function KidsNames({ row, className = "" }: { row: Pick<InviteGroup, "guests">; className?: string }) {
+    const names = formatKidsNames(getKids(row.guests).map((guest) => guest.customName));
+    if (!names) return null;
+    return (
+        <span className={`text-table text-ink/70 ${className}`} title={`Kids: ${names}`}>
+            Kids: {names}
+        </span>
+    );
 }
 
 /** Tag marking a +1 or child slot, the same wherever a name is shown. */
@@ -278,7 +290,7 @@ export function RemoveSlotConfirm({
     return (
         <div className="rounded-xs border border-rose/30 bg-rose/10 p-4" role="status">
             <p className="text-base leading-relaxed text-ink">
-                {`This ${slotType === "child" ? "child" : "+1"} has replied. Removing them deletes their reply.`}
+                {`This ${slotType === "child" ? "child" : "+1"} has a name or a reply. Removing them deletes it.`}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" onClick={onKeep}>

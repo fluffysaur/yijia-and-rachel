@@ -5,7 +5,7 @@ import { getGuestDisplayName, getInviteName, type InviteGuest } from "../../../t
 import { getTableStatus, tableStatusLabels } from "../../../lib/inviteStatus";
 import { useDialogFocus } from "../../../lib/useDialogFocus";
 import type { AdminInviteRow } from "../types";
-import { StatusIcon } from "./inviteEditorParts";
+import { KidsNames, StatusIcon } from "./inviteEditorParts";
 import { NameFixReview, type NameFixDecision } from "./NameFixReview";
 
 const actionClass =
@@ -90,6 +90,7 @@ export function InviteActionSheet({
                         {dinnerCount}
                     </span>
                 </p>
+                <KidsNames row={row} className="mt-1 block" />
                 {onResolveNameFix
                     ? row.guests
                           .filter((guest) => guest.suggestedName)
