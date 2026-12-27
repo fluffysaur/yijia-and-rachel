@@ -17,7 +17,7 @@ import {
     Utensils,
     X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../Button";
@@ -303,8 +303,9 @@ export function InviteGroupsSection({
     const listScrollerRef = useRef<HTMLDivElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const [searchOpen, setSearchOpen] = useState(false);
+    // A layout effect: with useEffect, a move made as soon as the list shows would find no invite and be dropped.
     const rowsRef = useRef(rows);
-    useEffect(() => {
+    useLayoutEffect(() => {
         rowsRef.current = rows;
     }, [rows]);
     const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(null);
