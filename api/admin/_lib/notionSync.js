@@ -426,7 +426,8 @@ function fieldsDiffer(current, fields) {
  * "website" }) picks the side to keep, defaulting to the newer edit. Keeping the website leaves the
  * guest pending so the write-back after the sync pushes it; keeping Notion copies Notion's values in.
  * `cutover` is true once the cutover sync has run. Before it (seed mode) group creates and updates
- * carry Notion's category and order. After it the website keeps every site-owned field: matched
+ * carry Notion's category and order. After it a new row still brings its category (placed last in it),
+ * but the website keeps every site-owned field of an existing invite: matched
  * groups and guests are never renamed, moved, re-slotted, re-invited or re-RSVPed from Notion, new
  * slots and Notion replies are not pulled. An admin who takes Notion's side of a +1 / kids conflict
  * adds or removes slots (never one with a name or an RSVP). An invite whose Notion page is gone is listed
@@ -470,7 +471,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     groupRefs: {},
     // false in seed mode (before the cutover): category and order come from Notion in this sync.
     cutover,
-    // Invites that will have no category after this sync (empty Notion Category in seed mode, new Notion rows after it).
+    // Invites that will have no category after this sync (empty Notion Category: every row in seed mode, only new rows after it).
     uncategorisedCount: 0,
   };
 
@@ -568,6 +569,18 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
     return best;
   };
 
+  // After the cutover a new Notion row joins the end of its category, so the website's order is untouched.
+  const nextOrder = new Map();
+  for (const group of existing) {
+    const category = group.category ?? null;
+    nextOrder.set(category, Math.max(nextOrder.get(category) ?? 0, Number(group.sortOrder ?? 0) + 1));
+  }
+  const takeNextOrder = (category) => {
+    const order = nextOrder.get(category) ?? 0;
+    nextOrder.set(category, order + 1);
+    return order;
+  };
+
   for (const plannedGroup of planned) {
     const match = findGroup(plannedGroup);
     let groupRef;
@@ -609,7 +622,8 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
         ref: groupRef,
         groupName: plannedGroup.groupName,
         notionGroupKey: plannedGroup.key,
-        ...(cutover ? {} : { category: plannedGroup.category, sortOrder: plannedGroup.sortOrder }),
+        category: plannedGroup.category,
+        sortOrder: cutover ? takeNextOrder(plannedGroup.category ?? null) : plannedGroup.sortOrder,
       });
     }
     diff.groupRefs[plannedGroup.key] = groupRef;
@@ -839,7 +853,7 @@ export function diffNotionSync(plannedResult, existing, { conflictChoices = {}, 
   }
 
   diff.uncategorisedCount = cutover
-    ? diff.groupCreates.length
+    ? diff.groupCreates.filter((create) => (create.category ?? null) === null).length
     : planned.filter((group) => group.category === null).length;
 
   return diff;

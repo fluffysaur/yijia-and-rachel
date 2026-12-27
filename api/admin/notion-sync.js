@@ -191,8 +191,8 @@ export async function applyDiff(supabase, { diff, planned }) {
         creates.map((create, index) => ({
           group_name: create.groupName,
           notion_group_key: create.notionGroupKey,
-          // Seed mode only: the diff leaves these off after the cutover.
-          ...(diff.cutover ? {} : { category: create.category ?? null, sort_order: create.sortOrder ?? 0 }),
+          category: create.category ?? null,
+          sort_order: create.sortOrder ?? 0,
           invite_password: passwords[offset + index],
           normalized_name: buildGroupNormalizedName(
             create.groupName,
