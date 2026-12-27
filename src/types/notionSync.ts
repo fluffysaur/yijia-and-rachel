@@ -1,9 +1,10 @@
 export type NotionConflictSide = "notion" | "website";
 
-/** Shared fields (table, +1 name, RSVP, dietary) and, after the cutover, the website-owned ones. */
+/** Shared fields (table, +1 name, kids' names, RSVP, dietary) and, after the cutover, the website-owned ones. */
 export type NotionConflictField =
     | "table"
     | "plusOneName"
+    | "kidsNames"
     | "rsvp"
     | "dietary"
     | "name"

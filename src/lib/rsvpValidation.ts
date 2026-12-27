@@ -34,7 +34,11 @@ export function validateRsvpDraft(inviteGroup: InviteGroup, draft: RsvpDraft): R
 
     if (invitedGuest.isPlusOne && (guestDraft.churchAttending || guestDraft.dinnerAttending)) {
       if (!guestDraft.customName.trim()) {
-        errors.push(`Please enter a name for ${invitedGuest.name.trim() || "your +1 guest"}.`);
+        errors.push(
+          invitedGuest.slotType === "child"
+            ? "Please enter a name for each child who is coming."
+            : `Please enter a name for ${invitedGuest.name.trim() || "your +1 guest"}.`,
+        );
       }
     }
 

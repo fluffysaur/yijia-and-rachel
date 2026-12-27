@@ -1,5 +1,6 @@
 // Pure helpers for pushing website state back to the Notion Guest List (issue #4).
 // The website owns RSVP answers and invite-sent status; these map them onto Notion properties.
+import { formatKidsNames, parseKidsNames, sameKidsNames } from "./kidsNames.js";
 
 // Keep in sync with src/lib/dietary.ts (a test asserts they match).
 export const notionDietaryOptions = [
@@ -149,6 +150,16 @@ export function buildPlusOneNameUpdate(customName, page) {
         .slice(0, notionTextLimit);
     if (!next || next === plainText(property).replace(/\s+/g, " ").trim()) return null;
     return { "Plus One Name": { rich_text: [{ type: "text", text: { content: next } }] } };
+}
+
+/**
+ * The Notion "Kids Names" to write for the website's child slots ("Millie, Lexi"), or null when no child
+ * is named or Notion already lists the same names. The push adds the column before it writes.
+ */
+export function buildKidsNamesUpdate(kidsNames, page) {
+    const next = formatKidsNames(kidsNames ?? []).slice(0, notionTextLimit);
+    if (!next || sameKidsNames(parseKidsNames(next), parseKidsNames(plainText(page?.properties?.["Kids Names"])))) return null;
+    return { "Kids Names": { rich_text: [{ type: "text", text: { content: next } }] } };
 }
 
 // Guest list structure (issue #91): the website owns each invite's name, category, order, invited

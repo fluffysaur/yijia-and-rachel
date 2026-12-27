@@ -21,7 +21,7 @@ export function exportCsv(rows: AdminInviteRow[]) {
         const ceremonyAttending = row.rsvp ? row.guests.filter((g) => g.churchAttending).length : 0;
         const dinnerAttending = row.rsvp ? row.guests.filter((g) => g.dinnerAttending).length : 0;
         const guestSummary = row.guests
-            .map((g) => `${getGuestDisplayName(g)}${g.isPlusOne ? " (+1)" : ""}`)
+            .map((g) => `${getGuestDisplayName(g)}${g.slotType === "child" ? " (child)" : g.isPlusOne ? " (+1)" : ""}`)
             .join("; ");
         const dinnerMeals = row.rsvp
             ? row.guests

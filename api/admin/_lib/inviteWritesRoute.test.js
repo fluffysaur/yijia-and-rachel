@@ -114,6 +114,13 @@ describe("invite writes wait for the next Notion update", () => {
     expect(host).toMatchObject({ church_invited: true, dinner_invited: false });
   });
 
+  it("saves the name typed for a new child", async () => {
+    const addGuests = [{ slotType: "child", churchInvited: true, dinnerInvited: false, customName: " Millie " }];
+    const res = await call(inviteById, "PUT", { id: "a" }, { invitePassword: ALPHA_CODE, guests: [], addGuests }, token);
+    expect(res.statusCode).toBe(200);
+    expect(state.db.tables.invite_guests.find((guest) => guest.slot_type === "child")).toMatchObject({ name: "Child", custom_name: "Millie" });
+  });
+
   it("removes only +1 and child slots of that invite, never a main guest, and flags the invite", async () => {
     state.db.tables.invite_guests.push(
       { id: "ga-plus", invite_group_id: "a", name: "Plus One", sort_order: 1, is_plus_one: true, slot_type: "plus_one", church_invited: true, dinner_invited: true },

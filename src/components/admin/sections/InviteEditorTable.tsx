@@ -11,6 +11,7 @@ import {
     InlineAddInvite,
     InvitedCheckbox,
     InviteStatusCell,
+    KidsNames,
     NameFixBadge,
     NotionDot,
     RemoveSlotButton,
@@ -251,6 +252,7 @@ export function InviteEditorTable({
                                                     </button>
                                                     <NotionDot row={row} />
                                                     <NameFixBadge row={row} />
+                                                    <KidsNames row={row} className="min-w-0 flex-1 basis-0 truncate" />
                                                 </div>
                                             </td>
                                             <td className="whitespace-nowrap py-0 text-center">

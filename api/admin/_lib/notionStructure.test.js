@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { archiveNotionPage, notionTiming } from "./notionClient.js";
 import { archiveGroupPages, markNotionPending, pushToNotion } from "./notionPush.js";
-import { buildStructureUpdate, desiredStructure } from "./notionWriteback.js";
+import { buildKidsNamesUpdate, buildStructureUpdate, desiredStructure } from "./notionWriteback.js";
 
 // In-memory stand-in for the Supabase calls the push makes (select, update, in, eq, is, not).
 function fakeSupabase(tables) {
@@ -99,6 +99,27 @@ describe("structure push (issue #91)", () => {
     vi.stubEnv("NOTION_GUEST_DATA_SOURCE_ID", "test-source");
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("adds the Kids Names column when missing and writes the kids' names, new children included", async () => {
+    const supabase = seed();
+    const kid = (id, order, name, key) => ({ id, invite_group_id: "g1", name: "Child", custom_name: name, is_plus_one: true, slot_type: "child", sort_order: order, church_invited: true, dinner_invited: false, notion_page_id: key, notion_sync_pending: false });
+    supabase.tables.invite_guests.push(kid("k2", 3, "Lexi", null), kid("k1", 2, "Millie", "p1:child:1"));
+    const { fetchImpl, calls } = notionApi();
+    const result = await pushToNotion(supabase, { groupIds: ["g1"], includePlusOneName: true, includeStructure: true, gapMs: 0, fetchImpl });
+    expect(result).toMatchObject({ updated: 1, failed: 0 });
+    const patches = calls.filter((call) => call.method === "PATCH");
+    expect(patches[0]).toMatchObject({ url: expect.stringContaining("data_sources"), body: { properties: { "Kids Names": { rich_text: {} } } } });
+    expect(patches[1].body.properties["Kids Names"].rich_text[0].text.content).toBe("Millie, Lexi");
+    expect(patches[1].body.properties["Church Kids"]).toEqual({ number: 2 });
+  });
+
+  it("leaves Notion's Kids Names alone when the website has none or the same names", () => {
+    const page = { properties: { "Kids Names": { rich_text: [{ plain_text: "Lexi, Millie" }] } } };
+    expect(buildKidsNamesUpdate([null, ""], page)).toBeNull();
+    expect(buildKidsNamesUpdate(undefined, page)).toBeNull();
+    expect(buildKidsNamesUpdate(["Millie", "Lexi"], page)).toBeNull();
+    expect(buildKidsNamesUpdate(["Millie"], page)).not.toBeNull();
+  });
 
   it("describes an invite from website rows and diffs it against a page", () => {
     const supabase = seed();

@@ -466,13 +466,38 @@ describe("EditRsvpModal people and removal", () => {
         render(<Harness initialState={{ ...base, editGuests: [base.editGuests[0], slot] }} />);
         const people = within(screen.getByRole("list", { name: "People on this invite" }));
         fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
-        expect(screen.getByText("This +1 has replied. Removing them deletes their reply.")).toBeInTheDocument();
+        expect(screen.getByText("This +1 has a name or a reply. Removing them deletes it.")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Keep" }));
         expect(people.getByRole("button", { name: "Remove +1" })).toBeInTheDocument();
         fireEvent.click(people.getByRole("button", { name: "Remove +1" }));
-        const confirm = screen.getByText(/has replied/).closest("div") as HTMLElement;
+        const confirm = screen.getByText(/has a name or a reply/).closest("div") as HTMLElement;
         fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
         expect(people.queryByRole("button", { name: "Remove +1" })).toBeNull();
         expect(people.getAllByRole("listitem")).toHaveLength(1);
+    });
+
+    it("fills the children from one comma-separated box, and holds extra names until a child is added", () => {
+        const base = makeEditState({ withRsvp: false });
+        render(<Harness initialState={base} />);
+        expect(screen.queryByLabelText("Kids' names")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        const box = screen.getByLabelText("Kids' names");
+        fireEvent.change(box, { target: { value: "Millie, Lexi" } });
+        fireEvent.blur(box);
+        const people = screen.getByRole("list", { name: "People on this invite" });
+        expect(people).toHaveTextContent("Millie");
+        expect(people).not.toHaveTextContent("Lexi");
+        expect(box).toHaveValue("Millie, Lexi");
+        expect(box).toHaveAccessibleDescription(/more names than children/);
+
+        // Still there to clear once the only child is gone.
+        fireEvent.click(screen.getByRole("button", { name: "Remove child" }));
+        expect(box).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+
+        fireEvent.click(screen.getByRole("button", { name: "Add child" }));
+        expect(people).toHaveTextContent("Lexi");
+        expect(box).toHaveAccessibleDescription("2 children on this invite. Separate names with commas.");
     });
 });

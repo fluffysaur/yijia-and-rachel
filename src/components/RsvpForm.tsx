@@ -219,7 +219,7 @@ export function RsvpForm({
                                     </div>
                                     {guest.isPlusOne ? (
                                         <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
-                                            +1
+                                            {guest.slotType === "child" ? "Child" : "+1"}
                                         </span>
                                     ) : null}
                                     {canFixName ? (
@@ -308,7 +308,7 @@ export function RsvpForm({
                                         {guest.isPlusOne ? (
                                             <label className="block">
                                                 <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    Guest name (+1) <span className="text-rose-text">*</span>
+                                                    {guest.slotType === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-rose-text">*</span>
                                                 </span>
                                                 <input
                                                     className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
@@ -318,7 +318,11 @@ export function RsvpForm({
                                                             customName: event.target.value,
                                                         })
                                                     }
-                                                    placeholder="Enter your +1's full name"
+                                                    placeholder={
+                                                        guest.slotType === "child"
+                                                            ? "Enter your child's name"
+                                                            : "Enter your +1's full name"
+                                                    }
                                                     required
                                                 />
                                             </label>

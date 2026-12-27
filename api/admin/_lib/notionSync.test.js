@@ -22,6 +22,7 @@ function notionPage(id, props) {
     churchPlusOne,
     dinnerPlusOne,
     plusOneName,
+    kidsNames,
     editedAt,
     dietary,
     notes,
@@ -35,6 +36,9 @@ function notionPage(id, props) {
     ...(plusOneName === undefined
       ? {}
       : { "Plus One Name": { type: "rich_text", rich_text: plusOneName ? [{ plain_text: plusOneName }] : [] } }),
+    ...(kidsNames === undefined
+      ? {}
+      : { "Kids Names": { type: "rich_text", rich_text: kidsNames ? [{ plain_text: kidsNames }] : [] } }),
   };
   return {
     object: "page",
@@ -85,6 +89,7 @@ describe("parseNotionPage", () => {
       tableName: null,
       rsvpStatus: null,
       plusOneName: null,
+      kidsNames: [],
       dietary: "",
       lastEditedTime: null,
     });
@@ -1102,3 +1107,95 @@ describe("invites removed in Notion (issue #114)", () => {
   });
 });
 
+
+describe("Kids Names", () => {
+  const seenAt = "2026-11-20T09:00:00.000Z";
+  const notionAt = "2026-11-21T09:00:00.000Z";
+  const kid = (number, customName, overrides = {}) =>
+    existingGuest(`k${number}`, {
+      name: "Child",
+      isPlusOne: true,
+      slotType: "child",
+      churchInvited: true,
+      dinnerInvited: false,
+      sortOrder: number,
+      notionPageId: `p1:child:${number}`,
+      customName,
+      ...overrides,
+    });
+  const siteGroup = (kids, groupOverrides = {}) =>
+    existingGroup("g1", {
+      groupName: "Guest A",
+      notionGroupKey: "solo:p1",
+      guests: [
+        existingGuest("x1", { name: "Guest A", notionPageId: "p1", churchInvited: true, dinnerInvited: false, notionLastEditedAt: seenAt }),
+        ...kids,
+      ],
+      ...groupOverrides,
+    });
+  const row = (kidsNames, churchKids = 2, overrides = {}) =>
+    notionPage("p1", { name: "Guest A", churchKids, kidsNames, editedAt: notionAt, ...overrides });
+  const run = (page, existing, options = {}) => diffNotionSync(plan([page]), existing, { cutover: true, ...options });
+  const names = (diff) => Object.fromEntries(diff.guestUpdates.filter((u) => u.id !== "x1").map((u) => [u.id, u.fields.customName]));
+
+  it("names the children of a new invite in order", () => {
+    const diff = diffNotionSync(plan([row(" Millie ,  Lexi,")]), []);
+    expect(diff.guestInserts.filter((guest) => guest.slotType === "child").map((guest) => guest.customName)).toEqual(["Millie", "Lexi"]);
+  });
+
+  it("reviews names typed in Notion for unnamed kids, and takes them by default", () => {
+    const diff = run(row("Millie, Lexi"), [siteGroup([kid(1, null), kid(2, null)])]);
+    expect(diff.conflicts[0]).toMatchObject({
+      choice: "notion",
+      fields: [{ field: "kidsNames", label: "Kids' names", notion: "Millie, Lexi", website: "None" }],
+    });
+    expect(names(diff)).toEqual({ k1: "Millie", k2: "Lexi" });
+  });
+
+  it("changes no names when the website side is kept", () => {
+    const diff = run(row("Noah, Lexi"), [siteGroup([kid(1, "Millie"), kid(2, "Lexi")])], { conflictChoices: { x1: "website" } });
+    expect(names(diff)).toEqual({});
+    expect(diff.guestUpdates[0].fields.notionSyncPending).toBe(true);
+  });
+
+  it("keeps each child on their own slot when Notion reorders, renames or drops a name", () => {
+    const existing = [siteGroup([kid(1, "Millie"), kid(2, "Lexi")])];
+    expect(run(row("Lexi, Millie"), existing).conflicts).toEqual([]);
+    expect(names(run(row("Lexi, Noah"), existing))).toEqual({ k1: "Noah" });
+    const dropped = run(row("Lexi"), existing).guestUpdates.find((update) => update.id === "k1");
+    expect(dropped.fields).toMatchObject({ customName: null, clearCustomName: true });
+  });
+
+  it("adds a child and names them together", () => {
+    const diff = run(row("Millie, Lexi"), [siteGroup([kid(1, "Lexi")])]);
+    expect(diff.conflicts[0].fields.map((entry) => entry.field)).toEqual(["kidsNames", "kids"]);
+    expect(diff.guestInserts).toEqual([expect.objectContaining({ slotType: "child", customName: "Millie" })]);
+    expect(names(diff)).toEqual({});
+  });
+
+  it("removes a child dropped from both the names and the count, unless the invite replied", () => {
+    const kids = [kid(1, "Millie"), kid(2, "Lexi")];
+    const diff = run(row("Lexi", 1), [siteGroup(kids)]);
+    expect(diff.guestDeletes.map((guest) => guest.id)).toEqual(["k1"]);
+    expect(names(diff)).toEqual({});
+    const replied = run(row("Lexi", 1), [siteGroup(kids, { hasRsvp: true, rsvpSource: "site" })]);
+    expect(replied.guestDeletes).toEqual([]);
+    expect(replied.conflicts[0].blocked).toContain("name or an RSVP");
+  });
+
+  it("warns when there are more names than kids and does not use the extra ones", () => {
+    const diff = run(row("Millie, Lexi", 1), [siteGroup([kid(1, "Millie")])]);
+    expect(diff.conflicts).toEqual([]);
+    expect(diff.warnings).toEqual([expect.stringContaining("more Kids Names than kids")]);
+    expect(diff.warnings[0]).not.toContain("Lexi");
+  });
+
+  it("queues website names for Notion when its column is blank or missing", () => {
+    const existing = [siteGroup([kid(1, "Millie"), kid(2, null)])];
+    for (const blank of ["", undefined]) {
+      const diff = run(row(blank), existing);
+      expect(diff.conflicts).toEqual([]);
+      expect(diff.plusOneNameWritebacks).toEqual(["x1"]);
+    }
+  });
+});
