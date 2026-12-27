@@ -74,6 +74,7 @@ describe("inviteList", () => {
         expect(positionFor(rows, "a", "Friends", "b")).toBe(1);
         expect(positionFor(rows, "a", "Friends", null)).toBe(2);
         expect(positionFor(rows, "c", "Friends", "b")).toBe(0);
+        expect(positionFor(rows, "c", "Friends", "c")).toBe(currentPosition(rows, "c"));
     });
 
     it("moves an invite into another category and renumbers only that category", () => {

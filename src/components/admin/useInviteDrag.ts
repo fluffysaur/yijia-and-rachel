@@ -11,7 +11,8 @@ const DRAG_THRESHOLD = 4;
  * `data-invite-row`, `data-category-key` and `data-next-id`; a section's body carries `data-drop-category`
  * so an empty section or the space below the last row can be dropped on (`data-drop-before` names the invite
  * that follows the section's last row when later rows sit on another page). A category on the rail carries
- * `data-rail-category` and takes the invite at the end of that category.
+ * `data-rail-category` and takes the invite at the end of that category. The line showing the drop carries
+ * `data-drop-line`.
  */
 export function useInviteDrag({
     enabled,
@@ -26,14 +27,19 @@ export function useInviteDrag({
     const [mark, setMark] = useState<DropMark | null>(null);
     const markRef = useRef<DropMark | null>(null);
     const draggingRef = useRef<string | null>(null);
+    const pointerRef = useRef({ x: 0, y: 0 });
 
     const updateMark = (next: DropMark | null) => {
+        const current = markRef.current;
+        if (next?.category === current?.category && next?.beforeId === current?.beforeId) return;
         markRef.current = next;
         setMark(next);
     };
 
     const findMark = (id: string, x: number, y: number): DropMark | null => {
         const target = document.elementFromPoint(x, y);
+        // The line opens up under the pointer, so pointing at it means the place it already shows.
+        if (target?.closest("[data-drop-line]")) return markRef.current;
         const rail = target?.closest<HTMLElement>("[data-rail-category]");
         if (rail) return { category: rail.dataset.railCategory || null, beforeId: null };
         const rowEl = target?.closest<HTMLElement>("[data-invite-row]");
@@ -43,7 +49,8 @@ export function useInviteDrag({
             const before = y < rect.top + rect.height / 2;
             return { category, beforeId: before ? (rowEl.dataset.inviteRow ?? null) : rowEl.dataset.nextId || null };
         }
-        if (rowEl) return markRef.current;
+        // Over the dragged invite itself: it stays where it is.
+        if (rowEl) return null;
         const zone = target?.closest<HTMLElement>("[data-drop-category]");
         if (zone) return { category: zone.dataset.dropCategory || null, beforeId: zone.dataset.dropBefore || null };
         return null;
@@ -55,6 +62,13 @@ export function useInviteDrag({
         onDropRef.current = onDrop;
     });
 
+    const refreshMark = () => {
+        const id = draggingRef.current;
+        if (id) updateMark(findMark(id, pointerRef.current.x, pointerRef.current.y));
+    };
+    // The rows can change or scroll under a pointer held still, so the mark is worked out again after every render.
+    useLayoutEffect(refreshMark);
+
     /** Follows the pointer on the window once pressed, so a fast drag that leaves the row is still tracked. */
     const startTracking = (id: string, startX: number, startY: number) => {
         const move = (event: globalThis.PointerEvent) => {
@@ -63,12 +77,14 @@ export function useInviteDrag({
                 draggingRef.current = id;
                 setDraggingId(id);
             }
-            updateMark(findMark(id, event.clientX, event.clientY));
+            pointerRef.current = { x: event.clientX, y: event.clientY };
+            refreshMark();
         };
         const stop = (drop: boolean) => {
             window.removeEventListener("pointermove", move);
             window.removeEventListener("pointerup", up);
             window.removeEventListener("pointercancel", cancel);
+            window.removeEventListener("scroll", refreshMark, true);
             const dropMark = markRef.current;
             const wasDragging = draggingRef.current === id;
             draggingRef.current = null;
@@ -87,6 +103,7 @@ export function useInviteDrag({
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", cancel);
+        window.addEventListener("scroll", refreshMark, true);
     };
 
     const handleProps = (id: string) => ({
