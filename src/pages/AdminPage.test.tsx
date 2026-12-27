@@ -70,6 +70,14 @@ function setupAdminLoad(row: AdminInviteRow = makeRow()) {
     vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
 }
 
+/** Finds the buttons by label and text: a role lookup over the whole admin page is slow enough to time out under load. */
+function openEditModal(inviteName: string) {
+    fireEvent.click(screen.getByLabelText(`Actions for ${inviteName}`));
+    fireEvent.click(screen.getAllByText("Edit").at(-1) as HTMLElement);
+
+    return screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+}
+
 async function renderAdminAndOpenEditModal(row: AdminInviteRow = makeRow()) {
     setupAdminLoad(row);
 
@@ -85,11 +93,8 @@ async function renderAdminAndOpenEditModal(row: AdminInviteRow = makeRow()) {
         </MemoryRouter>,
     );
 
-    const actionsButton = await screen.findByRole("button", { name: "Actions for Demo Family" });
-    fireEvent.click(actionsButton);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1) as HTMLElement);
-
-    return screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+    await screen.findByLabelText("Actions for Demo Family");
+    return openEditModal("Demo Family");
 }
 
 describe("AdminPage Edit Invite & RSVP save errors", () => {
@@ -330,6 +335,44 @@ describe("AdminPage moving an invite", () => {
         return { ...makeRow(), id, groupName: name, category, sortOrder, guests: [{ ...makeRow().guests[0], id: `${id}-g` }] };
     }
 
+    /**
+     * Runs `action` the moment `ready` turns true on screen. React shows a change before it runs that change's
+     * useEffect callbacks, so this is the earliest a click or key press can land.
+     */
+    async function actAsSoonAs(ready: () => boolean, action: () => void) {
+        let done = false;
+        const observer = new MutationObserver(() => {
+            if (done || !ready()) return;
+            done = true;
+            action();
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+        try {
+            await waitFor(() => expect(done).toBe(true), { timeout: 2000 });
+        } finally {
+            observer.disconnect();
+        }
+    }
+
+    /** A small stand-in server: saves are kept, so a reload returns them. */
+    function setupServer() {
+        const rows = [rowIn("a", "Alpha", "Family", 0), rowIn("b", "Bravo", "Family", 1), rowIn("c", "Charlie", "Friends", 0)];
+        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
+        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
+        let stored = rows;
+        vi.spyOn(repository, "listAdminInvites").mockImplementation(async () => stored);
+        vi.spyOn(repository, "updateAdminRsvp").mockResolvedValue(undefined);
+        return vi.spyOn(repository, "updateAdminInviteGroup").mockImplementation(async (input) => {
+            const saved = {
+                ...(stored.find((item) => item.id === input.id) as AdminInviteRow),
+                category: input.category ?? "Family",
+                notes: input.notes,
+            };
+            stored = stored.map((item) => (item.id === input.id ? saved : item));
+            return saved;
+        });
+    }
+
     it("puts the invite back and offers Try again when the save fails", async () => {
         vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
         vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
@@ -341,7 +384,7 @@ describe("AdminPage moving an invite", () => {
         const update = vi.spyOn(repository, "updateAdminInviteGroup").mockRejectedValue(new Error("offline"));
         renderAdmin();
 
-        const handle = await screen.findByRole("button", { name: "Expand Bravo" });
+        const handle = await screen.findByLabelText("Expand Bravo");
         fireEvent.keyDown(handle, { key: "ArrowDown" });
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Could not move Bravo: offline. It is back where it was.");
@@ -350,42 +393,42 @@ describe("AdminPage moving an invite", () => {
         expect(within(family).getByRole("button", { name: "Expand Bravo" })).toBeInTheDocument();
         expect(update).toHaveBeenCalledTimes(1);
 
-        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        fireEvent.click(screen.getByText("Try again"));
         await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
     });
 
-    it("Undo sends the notes as they are now, not as they were when the invite was moved", async () => {
-        const rows = [rowIn("a", "Alpha", "Family", 0), rowIn("b", "Bravo", "Family", 1), rowIn("c", "Charlie", "Friends", 0)];
-        vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
-        vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
-        // A small stand-in server: saves are kept, so a reload returns them.
-        let stored = rows;
-        vi.spyOn(repository, "listAdminInvites").mockImplementation(async () => stored);
-        vi.spyOn(repository, "updateAdminRsvp").mockResolvedValue(undefined);
-        const update = vi.spyOn(repository, "updateAdminInviteGroup").mockImplementation(async (input) => {
-            const saved = {
-                ...(stored.find((item) => item.id === input.id) as AdminInviteRow),
-                category: input.category ?? "Family",
-                notes: input.notes,
-            };
-            stored = stored.map((item) => (item.id === input.id ? saved : item));
-            return saved;
-        });
+    it("moves an invite on a key press that lands as soon as the list shows", async () => {
+        const update = setupServer();
         renderAdmin();
 
-        fireEvent.keyDown(await screen.findByRole("button", { name: "Expand Bravo" }), { key: "ArrowDown" });
-        expect(await screen.findByRole("status", {}, { timeout: 5000 })).toHaveTextContent("Moved Bravo to Friends");
+        const expandBravo = () => document.querySelector<HTMLElement>("[aria-label='Expand Bravo']");
+        await actAsSoonAs(
+            () => expandBravo() !== null,
+            () => expandBravo()?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })),
+        );
 
-        fireEvent.click(screen.getByRole("button", { name: "Actions for Bravo" }));
-        fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1) as HTMLElement);
-        const dialog = screen.getByRole("dialog", { name: "Edit Invite & RSVP" });
+        await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
+        expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b", category: "Friends" }));
+    });
+
+    it("Undo sends the notes as they are now, not as they were when the invite was moved", async () => {
+        const update = setupServer();
+        renderAdmin();
+
+        fireEvent.keyDown(await screen.findByLabelText("Expand Bravo"), { key: "ArrowDown" });
+        expect(await screen.findByRole("status", {}, { timeout: 2000 })).toHaveTextContent("Moved Bravo to Friends");
+
+        const undo = screen.getByText("Undo");
+        const dialog = openEditModal("Bravo");
         fireEvent.change(within(dialog).getByLabelText("Internal notes"), { target: { value: "Seat by the door" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(dialog).toHaveAttribute("aria-hidden", "true"), { timeout: 5000 });
+        await actAsSoonAs(
+            () => dialog.getAttribute("aria-hidden") === "true",
+            () => undo.click(),
+        );
 
-        const callsBefore = update.mock.calls.length;
-        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-        await waitFor(() => expect(update.mock.calls.length).toBe(callsBefore + 1), { timeout: 5000 });
+        // The move, the edit, then the Undo.
+        await waitFor(() => expect(update).toHaveBeenCalledTimes(3), { timeout: 2000 });
         expect(update).toHaveBeenLastCalledWith(
             expect.objectContaining({ id: "b", category: "Family", notes: "Seat by the door" }),
         );

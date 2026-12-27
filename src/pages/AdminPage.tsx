@@ -104,8 +104,9 @@ export function AdminPage() {
     const [notice, setNotice] = useState<string | null>(null);
     const [summaryOpen, setSummaryOpen] = useState(false);
     // The latest rows, for callbacks that outlive a render (Undo and Try again stay on screen).
+    // A layout effect: with useEffect, a click right after an update could still read, and save, the old rows.
     const rowsRef = useRef<AdminInviteRow[]>([]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         rowsRef.current = rows;
     }, [rows]);
     // Turns on the compact desktop controls (the `admin-fine:` variant), including inside portals.
