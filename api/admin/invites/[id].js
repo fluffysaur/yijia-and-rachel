@@ -247,6 +247,21 @@ export default async function handler(req, res) {
       if (upsertError) throw upsertError;
     }
 
+    // Inviting someone by hand settles what they asked for through a general link. Nothing is written
+    // unless there is a request, so the request columns need not exist.
+    for (const event of ["church", "dinner"]) {
+      const askedIds = new Set(currentGuests.filter((guest) => guest[`${event}_request`]).map((guest) => guest.id));
+      const settledIds = cleanedGuests.filter((guest) => askedIds.has(guest.id) && guest[`${event}Invited`]).map((guest) => guest.id);
+      if (settledIds.length) {
+        const { error: settleError } = await supabase
+          .from("invite_guests")
+          .update({ [`${event}_request`]: null })
+          .eq("invite_group_id", req.query.id)
+          .in("id", settledIds);
+        if (settleError) throw settleError;
+      }
+    }
+
     if (acceptedIds.length) {
       const { error: clearError } = await supabase
         .from("invite_guests")

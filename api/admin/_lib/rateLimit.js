@@ -38,7 +38,12 @@ export async function recordFailedAttempt(supabase, ip, now = Date.now()) {
   }
 }
 
-export function sendRateLimited(res) {
+export function sendRateLimited(res, error = "Too many incorrect passwords. Please wait 15 minutes and try again.") {
   res.setHeader("Retry-After", String(Math.ceil(failureWindowMs / 1000)));
-  res.status(429).json({ error: "Too many incorrect passwords. Please wait 15 minutes and try again." });
+  res.status(429).json({ error });
+}
+
+/** Replies through general links are counted apart from failed passwords, so neither can use up the other. */
+export function replyLimitKey(req) {
+  return `reply:${clientIp(req)}`;
 }

@@ -23,6 +23,12 @@ describe("getInviteStatus", () => {
         ).toBe("partial");
     });
 
+    it("is Partially replied while a request waits and nobody is confirmed, then Declined if it is turned down", () => {
+        const status = (dinnerRequest: InviteGuest["dinnerRequest"]) => getInviteStatus({ rsvp, invitedAt: null, guests: [guest({ dinnerRequest })] });
+        expect(status("requested")).toBe("partial");
+        expect(status("declined")).toBe("declined");
+    });
+
     it("falls back to Invited and Not invited", () => {
         expect(getInviteStatus({ rsvp: null, invitedAt: "2026-11-01", guests: [guest()] })).toBe("invited");
         expect(getInviteStatus({ rsvp: null, invitedAt: null, guests: [guest()] })).toBe("notInvited");

@@ -27,6 +27,7 @@ export function cappedSupabase(tables, { maxRows = 1000 } = {}) {
         delete: () => ((op = "delete"), builder),
         order: (column, { ascending = true } = {}) => (orders.push([column, ascending ? 1 : -1]), builder),
         range: (from, to) => ((window = [from, to + 1]), builder),
+        limit: (count) => ((window = [0, count]), builder),
         eq: (column, value) => (filters.push((row) => row[column] === value), builder),
         is: (column, value) => (filters.push((row) => (row[column] ?? null) === value), builder),
         single: () => ((single = true), builder),

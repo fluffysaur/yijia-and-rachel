@@ -12,12 +12,15 @@ export const inviteStatusLabels: Record<InviteStatusKind, string> = {
 
 /**
  * The admin status of one invite. RSVPs can come from the website form or from replies marked in
- * Notion (e.g. a guest who replied by text); a group with only some Notion replies is partial.
+ * Notion (e.g. a guest who replied by text); a group with only some Notion replies is partial, and so is
+ * a reply through a general link where nobody is confirmed yet and someone waits for an answer.
  */
 export function getInviteStatus(row: Pick<AdminInviteRow, "rsvp" | "invitedAt" | "guests">): InviteStatusKind {
     if (row.rsvp) {
         const attending = row.guests.some((guest) => guest.churchAttending || guest.dinnerAttending);
-        return attending ? "rsvped" : "declined";
+        if (attending) return "rsvped";
+        const waiting = row.guests.some((guest) => guest.churchRequest === "requested" || guest.dinnerRequest === "requested");
+        return waiting ? "partial" : "declined";
     }
     if (row.guests.some((guest) => guest.notionRsvpStatus)) return "partial";
     return row.invitedAt ? "invited" : "notInvited";
