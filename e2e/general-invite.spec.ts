@@ -73,10 +73,10 @@ test.describe("General invite link", () => {
         const link = page.getByText(/\/invite#harbour-teo/);
         await expect(link).toBeVisible();
         await expect(button(page, "Copy link")).toBeVisible();
-        await expect(page.getByRole("link", { name: "Send to my WhatsApp" })).toHaveAttribute(
-            "href",
-            /^whatsapp:\/\/send\?text=/,
-        );
+        const whatsApp = page.getByRole("link", { name: "Send to my WhatsApp" });
+        await expect(whatsApp).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+        await expect(whatsApp).toHaveAttribute("target", "_blank");
+        await expect(whatsApp).toHaveAttribute("rel", "noreferrer");
         expect(await sidewaysOverflow(page)).toBe(0);
         const personal = (await link.textContent())!.trim();
 

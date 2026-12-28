@@ -70,7 +70,7 @@ function seatNotes(rules: GuestGeneralInvite, people: FormPerson[], prediction: 
         const name = shortEventNames[event];
         const attending = event === "church" ? "churchAttending" : "dinnerAttending";
         const couldAsk = people.some((person) => !person.saved?.[attending] && canJoin(rules, person, event));
-        if (rules.seatsLeft[event] === 0 && couldAsk) {
+        if (prediction.free[event] === 0 && couldAsk) {
             return [`${name[0].toUpperCase()}${name.slice(1)} is full for now. Tick it to ask, and we’ll confirm if seats open.`];
         }
         return prediction.short.includes(event)
@@ -106,12 +106,12 @@ export function GeneralReplyForm({
     onSend: (reply: GeneralReply) => void;
 }) {
     const editing = Boolean(inviteGroup);
+    // Everyone on the saved reply, kept as they were: their seats count even once they are removed here.
+    const [onReply] = useState<FormPerson[]>(() => (inviteGroup ? savedPeople(inviteGroup) : []));
     const [people, setPeople] = useState<FormPerson[]>(() =>
-        inviteGroup ? savedPeople(inviteGroup) : [newPerson(rules, "self", "new-0")],
+        editing ? onReply : [newPerson(rules, "self", "new-0")],
     );
-    const [coming, setComing] = useState<boolean | null>(() =>
-        inviteGroup ? savedPeople(inviteGroup).some(hasTicks) : null,
-    );
+    const [coming, setComing] = useState<boolean | null>(() => (editing ? onReply.some(hasTicks) : null));
     const [removedGuestIds, setRemovedGuestIds] = useState<string[]>([]);
     const [mobile, setMobile] = useState("");
     const [note, setNote] = useState(rsvp?.generalNotes ?? "");
@@ -141,7 +141,7 @@ export function GeneralReplyForm({
     const steps = coming === false ? notComingSteps : comingSteps;
     const stepIndex = Math.max(0, steps.indexOf(step));
     const labels = formLabels(people);
-    const prediction = predictRequests(rules, people);
+    const prediction = predictRequests(rules, people, onReply);
     // On a "Can't make it" only the first person's name counts.
     const shownPeople = coming === false ? people.slice(0, 1) : people;
     const problems: FormProblem[] = flagged.includes(step) ? problemsOn(step, rules, people, mobile) : [];

@@ -119,13 +119,24 @@ export function formLabels(people: readonly FormPerson[]): Record<string, string
 export type Prediction = {
     /** Who will be asking rather than confirmed, per person. */
     requested: Record<string, GeneralEventKey[]>;
-    /** Events where the party's new places don't fit the seats left. */
+    /** Seats this reply can give to new places; null when there is no limit. */
+    free: Record<GeneralEventKey, number | null>;
+    /** Events where the party's new places don't fit the free seats. */
     short: GeneralEventKey[];
 };
 
-/** The server's seat and children rules (planReply), worked out from the seats left. */
-export function predictRequests(rules: GuestGeneralInvite, people: readonly FormPerson[]): Prediction {
+/**
+ * The server's seat and children rules (planReply), worked out from the seats left. `onReply` is everyone
+ * on the saved reply, removed people included: the seats they hold can be given out again by the same send.
+ * The server sends no seats left below zero, so a link approved past its limit can read one seat too free.
+ */
+export function predictRequests(
+    rules: GuestGeneralInvite,
+    people: readonly FormPerson[],
+    onReply: readonly FormPerson[] = [],
+): Prediction {
     const requested: Prediction["requested"] = Object.fromEntries(people.map((person) => [person.key, []]));
+    const free: Prediction["free"] = { church: null, dinner: null };
     const short: GeneralEventKey[] = [];
 
     for (const event of linkEvents(rules)) {
@@ -134,10 +145,12 @@ export function predictRequests(rules: GuestGeneralInvite, people: readonly Form
         const ticked = people.filter((person) => person[event] && canJoin(rules, person, event));
         const kept = ticked.filter((person) => person.saved?.[attendingKey]).length;
         const fresh = ticked.filter((person) => !person.saved?.[attendingKey] && !savedRequest(person, event));
-        // Removed people still hold their seats until this is sent, as the server counts it.
-        const held = people.filter((person) => person.saved?.[attendingKey]).length;
+        // Seats this reply already holds, less the ones it keeps: removing or unticking someone frees theirs.
+        const held = onReply.filter((person) => person.saved?.[attendingKey]).length;
         const left = rules.seatsLeft[event];
-        const full = left !== null && fresh.length > left + held - kept;
+        const open = left === null ? null : Math.max(0, left + held - kept);
+        free[event] = open;
+        const full = open !== null && fresh.length > open;
         if (full) short.push(event);
 
         for (const person of ticked) {
@@ -148,7 +161,7 @@ export function predictRequests(rules: GuestGeneralInvite, people: readonly Form
             if (savedRequest(person, event) === "requested" || full || mustAsk) requested[person.key].push(event);
         }
     }
-    return { requested, short };
+    return { requested, free, short };
 }
 
 /** What a parent should know about children before sending; null when there is nothing to say. */
