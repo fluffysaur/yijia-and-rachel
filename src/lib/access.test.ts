@@ -58,6 +58,10 @@ describe("access helpers", () => {
     saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "shared-token" });
     expect(readAccessSession()).toBeNull();
 
+    // Unless they opened a general link and have not replied yet.
+    saveAccessSession({ role: "full", expiresAt: Date.now() + 60_000, token: "link-token", generalInviteId: "link-1" });
+    expect(readAccessSession()).toMatchObject({ inviteGroupId: null, generalInviteId: "link-1" });
+
     saveAccessSession({ role: "admin", expiresAt: Date.now() + 60_000, token: "admin-token" });
     expect(readAccessSession()).toMatchObject({ role: "admin", token: "admin-token" });
     clearAccessSession();

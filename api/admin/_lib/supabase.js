@@ -51,6 +51,10 @@ export function mapInviteGuest(row, fallbackSortOrder = 0) {
     notionRsvpStatus: row.notion_rsvp_status ?? row.notionRsvpStatus ?? null,
     // A name fix the guest suggested; the official name stays until an admin accepts it.
     suggestedName: row.suggested_name ?? row.suggestedName ?? null,
+    childAge: row.child_age ?? row.childAge ?? null,
+    // Asked for but not given: such a guest is neither invited to nor attending that event.
+    churchRequest: row.church_request ?? row.churchRequest ?? null,
+    dinnerRequest: row.dinner_request ?? row.dinnerRequest ?? null,
   };
 }
 
@@ -77,6 +81,10 @@ export function mapInviteGroup(row, guestRows = null) {
     sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
     // True while the invite's latest changes have not reached Notion (shown as "Not in Notion yet").
     notionSyncPending: rawGuests.some((guest) => Boolean(guest.notion_sync_pending ?? guest.notionSyncPending)),
+    generalInviteId: row.general_invite_id ?? row.generalInviteId ?? null,
+    // For the couple only: never sent to guests, Notion or the logs.
+    mobile: row.mobile ?? null,
+    duplicateDismissedIds: row.duplicate_dismissed_ids ?? row.duplicateDismissedIds ?? [],
   };
 }
 
@@ -97,6 +105,26 @@ export async function findInviteGroupByPassword(supabase, password) {
   if (!normalized) return null;
   const rows = await selectAll(supabase, "invite_groups", "id,invite_password");
   return rows.find((row) => normalizeInvitePassword(row.invite_password) === normalized) ?? null;
+}
+
+/** What an invite's guests may see: "full" once anyone on it is invited to dinner or waiting to hear about it. */
+export async function readInviteRole(supabase, inviteGroupId) {
+  const { data: dinnerGuests, error } = await supabase
+    .from("invite_guests")
+    .select("id")
+    .eq("invite_group_id", inviteGroupId)
+    .eq("dinner_invited", true)
+    .limit(1);
+  if (error) throw error;
+  if ((dinnerGuests ?? []).length > 0) return "full";
+
+  // Every column, so this also works before the general invites migration adds dinner_request.
+  const { data: guests, error: guestsError } = await supabase
+    .from("invite_guests")
+    .select("*")
+    .eq("invite_group_id", inviteGroupId);
+  if (guestsError) throw guestsError;
+  return (guests ?? []).some((guest) => guest.dinner_request === "requested") ? "full" : "lunch";
 }
 
 export function mapResponse(row) {

@@ -6,6 +6,7 @@ import { normalizeDinnerMealOption } from "./rsvpValidation";
 type SummaryGuest = Pick<
     InviteGuest,
     "isPlusOne" | "suggestedName" | "churchInvited" | "dinnerInvited" | "churchAttending" | "dinnerAttending" | "dinnerMeal" | "notionRsvpStatus"
+    | "churchRequest" | "dinnerRequest"
 >;
 
 export type SummaryRow = {
@@ -37,12 +38,19 @@ export function buildAdminSummary(rows: SummaryRow[]): AdminSummary {
     >;
     let repliedGroups = 0;
     let declinedGroups = 0;
+    let requestOnlyGroups = 0;
     let nameFixes = 0;
 
     rows.forEach((row) => {
-        if (row.rsvp) {
+        // Someone who only asked for a place isn't invited to that event yet, so their guests count nowhere
+        // below. An invite with nothing but requests isn't counted as an invite either until one is approved.
+        const invited = row.guests.some((guest) => guest.churchInvited || guest.dinnerInvited);
+        const asked = row.guests.some((guest) => guest.churchRequest || guest.dinnerRequest);
+        const waiting = row.guests.some((guest) => guest.churchRequest === "requested" || guest.dinnerRequest === "requested");
+        if (!invited && asked) requestOnlyGroups += 1;
+        else if (row.rsvp) {
             repliedGroups += 1;
-            if (!row.guests.some((guest) => guest.churchAttending || guest.dinnerAttending)) declinedGroups += 1;
+            if (!waiting && !row.guests.some((guest) => guest.churchAttending || guest.dinnerAttending)) declinedGroups += 1;
         }
 
         row.guests.forEach((guest) => {
@@ -56,7 +64,7 @@ export function buildAdminSummary(rows: SummaryRow[]): AdminSummary {
         });
     });
 
-    return { totalInviteGroups: rows.length, repliedGroups, declinedGroups, church, dinner, mealCounts, nameFixes };
+    return { totalInviteGroups: rows.length - requestOnlyGroups, repliedGroups, declinedGroups, church, dinner, mealCounts, nameFixes };
 }
 
 /** Share of an event's expected answers that are in, from 0 to 1. */

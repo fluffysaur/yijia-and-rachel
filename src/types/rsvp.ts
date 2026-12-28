@@ -1,3 +1,5 @@
+import type { GuestGeneralInvite } from "./generalInvite";
+
 export const dinnerMealOptions = [
   "Standard (Chinese Banquet)",
   "Halal",
@@ -33,7 +35,15 @@ export type InviteGuest = {
   notionRsvpStatus?: string | null;
   /** A name fix the guest suggested, waiting for an admin to accept or dismiss it. The official `name` stays until then. */
   suggestedName?: string | null;
+  /** A child's age in years (0 to 11), when they came through a general link. */
+  childAge?: number | null;
+  /** Asked for but not given ("requested"), or turned down ("declined"). Null once confirmed or never asked. */
+  churchRequest?: GuestRequest | null;
+  dinnerRequest?: GuestRequest | null;
 };
+
+/** A place at an event that waits for, or was refused by, the couple. Never counted anywhere. */
+export type GuestRequest = "requested" | "declined";
 
 export function getGuestDisplayName(
   guest: Pick<InviteGuest, "name" | "isPlusOne" | "customName">,
@@ -64,6 +74,12 @@ export type InviteGroup = {
   notionSyncPending?: boolean;
   /** True while a Notion edit (or a push held back by one) waits in the Notion Sync review (shown as "Notion changed"). */
   notionChanged?: boolean;
+  /** The general link this invite's guest replied through; null for a personal invite. */
+  generalInviteId?: string | null;
+  /** The number the guest left on a general link. Admin only; never sent to Notion. */
+  mobile?: string | null;
+  /** Invites the couple said are not duplicates of this one. */
+  duplicateDismissedIds?: string[];
 };
 
 /** "Alex", "Alex & Sam" (named +1), "Alex & family" (kids) or "Alex, Sam & family" (both). */
@@ -119,6 +135,8 @@ export type RsvpValidationResult = {
 export type InviteWithRsvp = {
   inviteGroup: InviteGroup;
   rsvp: RsvpResponse | null;
+  /** The rules for editing a reply that came through a general link. */
+  generalInvite?: GuestGeneralInvite | null;
 };
 
 export type RsvpSettings = {

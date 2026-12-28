@@ -32,8 +32,13 @@ import {
 } from "./notionWriteback.js";
 import { chunk, forEachConcurrent, selectAll } from "./paged.js";
 
-const guestColumns =
-    "id,invite_group_id,notion_page_id,church_attending,dinner_attending,dietary_preference,table_name,notion_sync_pending,notion_last_edited_at,updated_at";
+/**
+ * Someone from a general link with nothing confirmed, only a request (issue #172). Requests stay out of Notion
+ * until approved. Reads use "*" where this matters: the request columns may not exist yet, and naming them would fail.
+ */
+export function onlyRequested(row) {
+    return !row.church_attending && !row.dinner_attending && Boolean(row.church_request || row.dinner_request);
+}
 
 /** Whether the Notion page was edited after the edit time the website last saw for it. */
 function editedInNotionSince(page, guest) {
@@ -59,8 +64,13 @@ async function selectIn(supabase, table, columns, column, ids, refine = (query) 
 /** Host Notion page id -> the website name (custom_name) of its first +1 slot. */
 async function loadPlusOneNames(supabase, guests) {
     const slotKeys = guests.map((guest) => `${guest.notion_page_id}:plus_one:1`);
-    const slots = await selectIn(supabase, "invite_guests", "notion_page_id,custom_name", "notion_page_id", slotKeys);
-    return new Map(slots.map((slot) => [String(slot.notion_page_id).split(":")[0], slot.custom_name ?? null]));
+    const slots = await selectIn(supabase, "invite_guests", "*", "notion_page_id", slotKeys);
+    return new Map(
+        slots.map((slot) => [
+            String(slot.notion_page_id).split(":")[0],
+            onlyRequested(slot) ? null : (slot.custom_name ?? null),
+        ]),
+    );
 }
 
 /**
@@ -69,10 +79,10 @@ async function loadPlusOneNames(supabase, guests) {
  */
 async function loadKidsNames(supabase, guests, includeUnlinked) {
     const groupIds = [...new Set(guests.map((guest) => guest.invite_group_id))];
-    const columns = "invite_group_id,notion_page_id,custom_name,sort_order";
-    const kids = await selectIn(supabase, "invite_guests", columns, "invite_group_id", groupIds, (query) =>
+    const rows = await selectIn(supabase, "invite_guests", "*", "invite_group_id", groupIds, (query) =>
         query.eq("slot_type", "child"),
     );
+    const kids = rows.filter((kid) => !onlyRequested(kid));
     kids.sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
     const names = new Map();
     for (const guest of guests) {
@@ -99,10 +109,14 @@ async function loadTargets(supabase, { groupIds, guestIds, pendingOnly, includeS
         return next;
     };
     const rows = groupIds
-        ? await selectIn(supabase, "invite_guests", guestColumns, "invite_group_id", groupIds, refine)
-        : await selectIn(supabase, "invite_guests", guestColumns, "id", guestIds, refine);
-    // +1 / kid slots ("<page>:plus_one:1") have no Notion page of their own.
-    let guests = rows.filter((guest) => !String(guest.notion_page_id ?? "").includes(":"));
+        ? await selectIn(supabase, "invite_guests", "*", "invite_group_id", groupIds, refine)
+        : await selectIn(supabase, "invite_guests", "*", "id", guestIds, refine);
+    // +1 / kid slots ("<page>:plus_one:1") have no Notion page of their own. A main guest who has only asked
+    // for a place gets no page until the couple approve it.
+    let guests = rows.filter(
+        (guest) =>
+            !String(guest.notion_page_id ?? "").includes(":") && (guest.notion_page_id || !onlyRequested(guest)),
+    );
     const none = { guests: [], groups: new Map(), answered: new Set(), groupGuests: new Map() };
     if (!guests.length) return none;
 

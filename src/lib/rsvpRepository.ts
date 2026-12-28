@@ -19,7 +19,10 @@ import { readAccessSession, sessionDurationForRole, type AccessRole, type Access
 import { getSupabaseBrowserClient } from "./supabase";
 import { buildAdminSummary } from "./adminSummary";
 import { cleanNameFix, nameFixProblem } from "./nameFix";
+import { findDemoGeneralInvite, planDemoReply, readDemoGuestGeneralInvite } from "./demoGeneralInvites";
+import { replyFromDraft } from "./generalReply";
 import { applyMove, cleanCategoryInput } from "./inviteList";
+import type { GeneralReply } from "../types/generalInvite";
 import { normalizeDinnerMealOption } from "./rsvpValidation";
 import {
   createUniquePasswordForName,
@@ -73,6 +76,9 @@ function normalizeGuest(guest: Partial<InviteGuest>, index: number): InviteGuest
     tableName: guest.tableName ?? null,
     notionRsvpStatus: guest.notionRsvpStatus ?? null,
     suggestedName: guest.suggestedName?.trim() || null,
+    childAge: guest.childAge ?? null,
+    churchRequest: guest.churchRequest ?? null,
+    dinnerRequest: guest.dinnerRequest ?? null,
   };
 }
 
@@ -102,14 +108,14 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function readDemoInviteGroups() {
+export function readDemoInviteGroups() {
   return readJson<InviteGroup[]>(
     demoInviteGroupsStorageKey,
     demoInviteGroups.map(withDemoInviteDefaults),
   ).map(withDemoInviteDefaults);
 }
 
-function writeDemoInviteGroups(invites: InviteGroup[]) {
+export function writeDemoInviteGroups(invites: InviteGroup[]) {
   localStorage.setItem(demoInviteGroupsStorageKey, JSON.stringify(invites.map(withDemoInviteDefaults)));
 }
 
@@ -121,7 +127,7 @@ function writeDemoResponses(responses: RsvpResponse[]) {
   localStorage.setItem(demoResponsesStorageKey, JSON.stringify(responses));
 }
 
-function readDemoRsvpSettings(): RsvpSettings {
+export function readDemoRsvpSettings(): RsvpSettings {
   return readJson<RsvpSettings>(demoRsvpSettingsStorageKey, { rsvpDeadline: null });
 }
 
@@ -138,7 +144,7 @@ function readDemoInviteMessageTemplates(): InviteMessageTemplates {
   return withTemplateDefaults(readJson<Record<string, unknown>>(demoInviteMessageTemplatesStorageKey, {}));
 }
 
-function assertRsvpWritesOpen(settings = readDemoRsvpSettings()) {
+export function assertRsvpWritesOpen(settings = readDemoRsvpSettings()) {
   if (settings.rsvpDeadline && Date.now() >= new Date(settings.rsvpDeadline).getTime()) {
     throw new Error("The RSVP deadline has passed. Please contact us for changes.");
   }
@@ -166,17 +172,33 @@ export function createDemoSessionForPassword(password: string): AccessSession | 
         (row) => normalizeInvitePassword(row.invitePassword ?? "") === normalizedInvitePassword,
       )
     : undefined;
-  if (invite) {
-    const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited) ? "full" : "lunch";
+  if (invite) return createDemoGuestSession(invite);
+
+  const general = findDemoGeneralInvite(normalizedInvitePassword);
+  if (general) {
+    // Opening the link again on the device that replied through it goes back to that reply.
+    const ownId = readAccessSession()?.inviteGroupId;
+    const own = readDemoInviteGroups().find((row) => row.id === ownId && row.generalInviteId === general.id);
+    if (own) return createDemoGuestSession(own);
+    const role: AccessRole = general.includesDinner ? "full" : "lunch";
     return {
       role,
       expiresAt: guestExpiresAt,
-      token: `demo-${role}-${invite.id}-${guestExpiresAt}`,
-      inviteGroupId: invite.id,
+      token: `demo-${role}-${general.id}-${guestExpiresAt}`,
+      inviteGroupId: null,
+      generalInviteId: general.id,
     };
   }
 
   return null;
+}
+
+export function createDemoGuestSession(invite: InviteGroup): AccessSession {
+  const expiresAt = Date.now() + sessionDurationForRole("lunch");
+  const role: AccessRole = invite.guests.some((guest) => guest.dinnerInvited || guest.dinnerRequest === "requested")
+    ? "full"
+    : "lunch";
+  return { role, expiresAt, token: `demo-${role}-${invite.id}-${expiresAt}`, inviteGroupId: invite.id };
 }
 
 const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGuest => ({
@@ -200,6 +222,9 @@ const mapInviteGuest = (row: Record<string, unknown>, index: number): InviteGues
   notionRsvpStatus:
     row.notion_rsvp_status ?? row.notionRsvpStatus ? String(row.notion_rsvp_status ?? row.notionRsvpStatus) : null,
   suggestedName: row.suggested_name ?? row.suggestedName ? String(row.suggested_name ?? row.suggestedName) : null,
+  childAge: typeof row.childAge === "number" ? row.childAge : null,
+  churchRequest: (row.churchRequest ?? null) as InviteGuest["churchRequest"],
+  dinnerRequest: (row.dinnerRequest ?? null) as InviteGuest["dinnerRequest"],
 });
 
 const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
@@ -215,6 +240,7 @@ const mapInviteGroup = (row: Record<string, unknown>): InviteGroup => {
     hasSubmitted: Boolean(row.has_submitted ?? row.hasSubmitted),
     category: row.category ? String(row.category) : null,
     sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
+    generalInviteId: row.generalInviteId ? String(row.generalInviteId) : null,
   };
 };
 
@@ -233,7 +259,7 @@ function getDemoResponse(inviteGroupId: string) {
   return readDemoResponses().find((response) => response.inviteGroupId === inviteGroupId) ?? null;
 }
 
-function upsertDemoResponse(response: RsvpResponse) {
+export function upsertDemoResponse(response: RsvpResponse) {
   const responses = readDemoResponses();
   writeDemoResponses([
     ...responses.filter((item) => item.id !== response.id && item.inviteGroupId !== response.inviteGroupId),
@@ -241,7 +267,7 @@ function upsertDemoResponse(response: RsvpResponse) {
   ]);
 }
 
-async function adminApiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function adminApiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = readAccessSession();
   if (session?.role !== "admin") {
     throw new Error("Admin session required.");
@@ -282,48 +308,81 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
     return {
       inviteGroup: withDemoInviteStatus(inviteGroup),
       rsvp: getDemoResponse(inviteGroupId),
+      ...readDemoReplyRules(inviteGroup),
     };
   }
 
   return guestRsvpApi();
 }
 
+/** The link's rules for changing a reply that came through a general link; nothing for a personal invite. */
+export function readDemoReplyRules(invite: InviteGroup): Pick<InviteWithRsvp, "generalInvite"> {
+  if (!invite.generalInviteId) return {};
+  return {
+    generalInvite: readDemoGuestGeneralInvite(
+      invite.generalInviteId,
+      readDemoInviteGroups(),
+      readDemoRsvpSettings().rsvpDeadline,
+    ),
+  };
+}
+
 export class SessionExpiredError extends Error {}
 
-// The server picks the invite from the signed session, so a guest can only reach their own RSVP.
-async function guestRsvpApi(
-  draft?: RsvpDraft,
-  nameFix?: { guestId: string; suggestedName: string },
-): Promise<InviteWithRsvp> {
+/** Call /api/rsvp as the signed-in guest. */
+export async function guestApiJson<T>(method: "GET" | "POST" | "PATCH", body?: unknown): Promise<T> {
   const session = readAccessSession();
   if (!session?.token) {
     throw new SessionExpiredError("Your session has expired. Please sign in again.");
   }
 
   const response = await fetch("/api/rsvp", {
-    method: nameFix ? "PATCH" : draft ? "POST" : "GET",
+    method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
-    body: nameFix
-      ? JSON.stringify(nameFix)
-      : draft
-        ? JSON.stringify({ responderName: draft.responderName, generalNotes: draft.generalNotes, guests: draft.guests })
-        : undefined,
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const payload = (await response.json().catch(() => null)) as
-    | { inviteGroup?: Record<string, unknown>; rsvp?: Record<string, unknown> | null; error?: string }
-    | null;
+  const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
 
   if (response.status === 401) {
     throw new SessionExpiredError(payload?.error || "Your session has expired. Please sign in again.");
   }
-  if (!response.ok || !payload?.inviteGroup) {
+  if (!response.ok || !payload) {
     throw new Error(payload?.error || "Unable to load your RSVP right now.");
   }
+  return payload;
+}
 
+export type RsvpPayload = {
+  inviteGroup?: Record<string, unknown>;
+  rsvp?: Record<string, unknown> | null;
+  generalInvite?: InviteWithRsvp["generalInvite"];
+};
+
+export function mapRsvpPayload(payload: RsvpPayload): InviteWithRsvp {
+  if (!payload.inviteGroup) throw new Error("Unable to load your RSVP right now.");
   return {
     inviteGroup: mapInviteGroup(payload.inviteGroup),
     rsvp: payload.rsvp ? mapRsvpResponse(payload.rsvp) : null,
+    ...(payload.generalInvite ? { generalInvite: payload.generalInvite } : {}),
   };
+}
+
+// The server picks the invite from the signed session, so a guest can only reach their own RSVP.
+async function guestRsvpApi(
+  draft?: RsvpDraft,
+  nameFix?: { guestId: string; suggestedName: string },
+): Promise<InviteWithRsvp> {
+  return mapRsvpPayload(
+    nameFix
+      ? await guestApiJson<RsvpPayload>("PATCH", nameFix)
+      : draft
+        ? await guestApiJson<RsvpPayload>("POST", {
+            responderName: draft.responderName,
+            generalNotes: draft.generalNotes,
+            guests: draft.guests,
+          })
+        : await guestApiJson<RsvpPayload>("GET"),
+  );
 }
 
 /**
@@ -354,6 +413,40 @@ export async function suggestGuestNameFix(inviteGroupId: string, guestId: string
   return result.inviteGroup.guests.find((guest) => guest.id === guestId)?.suggestedName ?? next;
 }
 
+/** Change a reply that came through a general link, within the link's rules. */
+export function editDemoGeneralReply(inviteGroupId: string, reply: GeneralReply): InviteWithRsvp {
+  assertRsvpWritesOpen();
+  const invites = readDemoInviteGroups();
+  const existing = invites.find((invite) => invite.id === inviteGroupId);
+  if (!existing?.generalInviteId) throw new Error("Invite not found.");
+  const { people, mobile } = planDemoReply(existing.generalInviteId, invites, existing, reply);
+  const updated = withDemoInviteDefaults({
+    ...existing,
+    guests: people.map((person) => ({
+      ...normalizeGuest(existing.guests.find((guest) => guest.id === person.id) ?? {}, person.sortOrder),
+      ...person,
+      id: person.id ?? crypto.randomUUID(),
+    })),
+    mobile: mobile === undefined ? existing.mobile : mobile,
+    notionSyncPending: true,
+  });
+  writeDemoInviteGroups(invites.map((invite) => (invite.id === inviteGroupId ? updated : invite)));
+
+  const saved = getDemoResponse(inviteGroupId);
+  const now = new Date().toISOString();
+  const response: RsvpResponse = {
+    id: saved?.id ?? crypto.randomUUID(),
+    inviteGroupId,
+    responderName: existing.groupName,
+    generalNotes: reply.generalNotes?.trim() ?? saved?.generalNotes ?? "",
+    lockedForGuestEdit: true,
+    submittedAt: saved?.submittedAt ?? now,
+    updatedAt: now,
+  };
+  upsertDemoResponse(response);
+  return { inviteGroup: withDemoInviteStatus(updated), rsvp: response, ...readDemoReplyRules(updated) };
+}
+
 export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
@@ -362,6 +455,12 @@ export async function submitGuestRsvp(draft: RsvpDraft): Promise<InviteWithRsvp>
     const existingGroup = invites.find((invite) => invite.id === draft.inviteGroupId);
     if (!existingGroup) {
       throw new Error("Invite not found.");
+    }
+    if (existingGroup.generalInviteId) {
+      return editDemoGeneralReply(existingGroup.id, {
+        ...replyFromDraft(existingGroup.guests, draft.guests),
+        generalNotes: draft.generalNotes,
+      });
     }
 
     const draftByGuestId = new Map(draft.guests.map((g) => [g.guestId, g]));
@@ -540,7 +639,7 @@ export async function updateAdminInviteGroup(input: {
     const removeIds = new Set(input.removeGuestIds ?? []);
     const guests = existing.guests
       .filter((guest) => !(removeIds.has(guest.id) && guest.isPlusOne))
-      .map((guest) => {
+      .map((guest): InviteGuest => {
         const merged = { ...guest, ...editById.get(guest.id) };
         const acceptedName = guest.isPlusOne ? undefined : acceptedNames.get(guest.id);
         return {
@@ -548,6 +647,9 @@ export async function updateAdminInviteGroup(input: {
           ...(acceptedName ? { name: acceptedName, suggestedName: null } : {}),
           churchAttending: Boolean(merged.churchInvited && merged.churchAttending),
           dinnerAttending: Boolean(merged.dinnerInvited && merged.dinnerAttending),
+          // Inviting someone by hand settles what they asked for through a general link.
+          churchRequest: merged.churchInvited ? null : merged.churchRequest,
+          dinnerRequest: merged.dinnerInvited ? null : merged.dinnerRequest,
         };
       });
     (input.addGuests ?? []).forEach((slot, index) => guests.push(makeDemoSlot(slot, guests.length + index)));

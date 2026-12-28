@@ -8,6 +8,8 @@ export type AccessSession = {
   expiresAt: number;
   token: string;
   inviteGroupId?: string | null;
+  /** Set for a guest on a general link who has not replied yet, so has no invite. */
+  generalInviteId?: string | null;
 };
 
 // v2: sessions are now signed with SESSION_SECRET and guests always carry an invite id.
@@ -48,9 +50,10 @@ export function readAccessSession(storage: Storage = defaultStorage()): AccessSe
       expiresAt: parsed.expiresAt,
       token: parsed.token,
       inviteGroupId: typeof parsed.inviteGroupId === "string" ? parsed.inviteGroupId : null,
+      ...(typeof parsed.generalInviteId === "string" ? { generalInviteId: parsed.generalInviteId } : {}),
     };
     // Guest sessions from the retired shared passwords have no invite and cannot RSVP.
-    if (session.role !== "admin" && !session.inviteGroupId) return null;
+    if (session.role !== "admin" && !session.inviteGroupId && !session.generalInviteId) return null;
     return isSessionActive(session) ? session : null;
   } catch {
     return null;
