@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
+import { Button } from "../components/Button";
 import { Layout } from "../components/Layout";
 import {
     AdminCheckInQrCard,
@@ -19,6 +20,8 @@ import {
     type AdminInviteRow,
     type AdminRsvpEditState,
 } from "../components/admin";
+import { AdminLinksTab } from "../components/admin/links/AdminLinksTab";
+import { useGeneralLinks } from "../components/admin/links/useGeneralLinks";
 import {
     deleteAdminRsvp,
     getActiveCheckInEvent,
@@ -47,7 +50,7 @@ import { controlHeightClass } from "../components/admin/controlStyles";
 import { useSiteContent } from "../components/content/ContentContext";
 import { saveDashboardPath, saveGuestView } from "../lib/adminView";
 
-type AdminTab = "overview" | "check-in" | "content" | "settings";
+type AdminTab = "overview" | "links" | "check-in" | "content" | "settings";
 
 const MODAL_CLOSE_ANIMATION_MS = 300;
 
@@ -78,12 +81,12 @@ function createEditState(row: AdminInviteRow): AdminRsvpEditState {
 }
 
 export function AdminPage() {
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { hash, search } = useLocation();
     const { retry: reloadSiteContent } = useSiteContent();
     const activeTab: AdminTab = useMemo(() => {
         const param = searchParams.get("tab");
-        if (param === "check-in" || param === "content" || param === "settings") return param;
+        if (param === "links" || param === "check-in" || param === "content" || param === "settings") return param;
         return "overview";
     }, [searchParams]);
     const [summary, setSummary] = useState<AdminSummary | null>(null);
@@ -93,6 +96,7 @@ export function AdminPage() {
     const [checkInError, setCheckInError] = useState<string | null>(null);
     const [adminDataLoading, setAdminDataLoading] = useState(true);
     const [adminDataRefreshing, setAdminDataRefreshing] = useState(false);
+    const [rowsLoaded, setRowsLoaded] = useState(false);
     const [editingRow, setEditingRow] = useState<AdminRsvpEditState | null>(null);
     const [inviteMessageRow, setInviteMessageRow] = useState<AdminInviteRow | null>(null);
     const [inviteMessageTemplates, setInviteMessageTemplates] = useState<InviteMessageTemplates | null>(null);
@@ -142,22 +146,59 @@ export function AdminPage() {
         return { nextSummary, nextRows, nextActiveEvent };
     }, []);
 
+    /** Hides the invite now and deletes it when the Undo bar runs out (see useDelayedInviteRemoval). */
+    const reloadAfterRemovalRef = useRef<() => Promise<void>>(async () => {});
+    const removal = useDelayedInviteRemoval({
+        onRemoved: () => reloadAfterRemovalRef.current(),
+        onFailed: (error) => setMessage(error),
+    });
+
+    const visibleRows = useMemo(
+        () => rows.filter((row) => !removal.hiddenIds.has(row.id)),
+        [rows, removal.hiddenIds],
+    );
+
+    /** Reloads the invites without the loading states, for the Links tab. */
+    const refreshInvites = useCallback(async () => {
+        const { nextSummary, nextRows, nextActiveEvent } = await fetchAdminData();
+        setSummary(nextSummary);
+        setRows(nextRows);
+        setRowsLoaded(true);
+        setActiveCheckInEventState(nextActiveEvent);
+    }, [fetchAdminData]);
+
+    const links = useGeneralLinks(visibleRows, refreshInvites);
+    const { reload: reloadLinks, refresh: refreshLinks } = links;
+
+    // Changes made on another tab, or replies sent meanwhile, show on the way back.
+    const previousTabRef = useRef(activeTab);
+    useEffect(() => {
+        if (previousTabRef.current === activeTab) return;
+        previousTabRef.current = activeTab;
+        if (activeTab === "links" || activeTab === "overview") void refreshLinks();
+    }, [activeTab, refreshLinks]);
+
     const loadAdminData = useCallback(async () => {
         setAdminDataRefreshing(true);
         setMessage(null);
         setNotice(null);
+        void reloadLinks();
 
         try {
             const { nextSummary, nextRows, nextActiveEvent } = await fetchAdminData();
             setSummary(nextSummary);
             setRows(nextRows);
+            setRowsLoaded(true);
             setActiveCheckInEventState(nextActiveEvent);
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to load admin dashboard.");
         } finally {
             setAdminDataRefreshing(false);
         }
-    }, [fetchAdminData]);
+    }, [fetchAdminData, reloadLinks]);
+    useLayoutEffect(() => {
+        reloadAfterRemovalRef.current = loadAdminData;
+    }, [loadAdminData]);
 
     const handleActiveEventChange = async (event: CheckInEventType) => {
         setSavingActiveEvent(true);
@@ -359,6 +400,7 @@ export function AdminPage() {
         try {
             const created = await createAdminInvite({ groupName: name, category, position });
             setRows((current) => applyMove([...current, { ...created, rsvp: null }], created.id, category, position));
+            void reloadLinks();
             setSummary(await getAdminSummary());
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to add the invite.");
@@ -377,6 +419,7 @@ export function AdminPage() {
                 : { dismissNameFixGuestIds: [guest.id] }),
         });
         setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+        void reloadLinks();
         setSummary((current) =>
             current ? { ...current, nameFixes: Math.max(0, (current.nameFixes ?? 0) - 1) } : current,
         );
@@ -411,6 +454,7 @@ export function AdminPage() {
                 ],
             });
             setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+            void reloadLinks();
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to update the invite.");
         }
@@ -427,26 +471,16 @@ export function AdminPage() {
                 removeGuestIds: [guest.id],
             });
             setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
+            void reloadLinks();
             setSummary(await getAdminSummary());
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Unable to remove the guest.");
         }
     };
 
-    /** Hides the invite now and deletes it when the Undo bar runs out (see useDelayedInviteRemoval). */
-    const removal = useDelayedInviteRemoval({
-        onRemoved: loadAdminData,
-        onFailed: (error) => setMessage(error),
-    });
-
-    const visibleRows = useMemo(
-        () => rows.filter((row) => !removal.hiddenIds.has(row.id)),
-        [rows, removal.hiddenIds],
-    );
-
-    const removeInvite = (row: AdminInviteRow) => {
+    const removeInvite = (row: AdminInviteRow, label = getInviteName(row)) => {
         setMessage(null);
-        removal.schedule({ id: row.id, name: getInviteName(row) });
+        removal.schedule({ id: row.id, name: label });
     };
 
     /** Send every waiting change to Notion; the list reloads so each row shows where it stands. */
@@ -574,6 +608,7 @@ export function AdminPage() {
 
                 setSummary(nextSummary);
                 setRows(nextRows);
+                setRowsLoaded(true);
                 setActiveCheckInEventState(nextActiveEvent);
             })
             .catch((error) => {
@@ -611,7 +646,7 @@ export function AdminPage() {
     );
 
     return (
-        <Layout>
+        <Layout linksWaiting={links.waiting.count}>
             <main className="bg-linen/50 pb-14 pt-28">
                 <div className="section-shell">
                     <AdminHeader
@@ -733,6 +768,18 @@ export function AdminPage() {
                                 ) : (
                                     <AdminSummaryLineSkeleton />
                                 )}
+                                {links.waiting.count ? (
+                                    <Button
+                                        variant="secondary"
+                                        className="w-full text-apricot! sm:w-auto"
+                                        onClick={() => {
+                                            setSearchParams({ tab: "links" });
+                                            window.scrollTo({ top: 0, behavior: "smooth" });
+                                        }}
+                                    >
+                                        {links.waiting.count} waiting for you
+                                    </Button>
+                                ) : null}
                                 <InviteGroupsSection
                                     rows={visibleRows}
                                     filter={filter}
@@ -771,6 +818,16 @@ export function AdminPage() {
                                     }}
                                 />
                             </div>
+                        ) : null}
+
+                        {activeTab === "links" ? (
+                            <AdminLinksTab
+                                links={links}
+                                rows={visibleRows}
+                                loading={adminDataLoading}
+                                rowsLoaded={rowsLoaded}
+                                onRemoveInvite={removeInvite}
+                            />
                         ) : null}
 
                         {activeTab === "check-in" ? (

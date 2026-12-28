@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { AuthProvider } from "../components/auth/AuthContext";
 import { ContentProvider } from "../components/content/ContentContext";
 import { RsvpModalProvider } from "../components/RsvpModal";
+import * as generalInvites from "../lib/generalInvites";
 import * as repository from "../lib/rsvpRepository";
 import type { AdminInviteRow } from "../components/admin";
 import type { AdminSummary } from "../types/rsvp";
@@ -65,6 +66,13 @@ function makeRow({ withRsvp = true }: { withRsvp?: boolean } = {}): AdminInviteR
 }
 
 function setupAdminLoad(row: AdminInviteRow = makeRow()) {
+    // In demo mode the links overview reads the invites itself, which the live route does not.
+    vi.spyOn(generalInvites, "getGeneralInvitesOverview").mockResolvedValue({
+        links: [],
+        requests: [],
+        duplicates: [],
+        waitingCount: 0,
+    });
     vi.spyOn(repository, "getAdminSummary").mockResolvedValue(mockSummary);
     vi.spyOn(repository, "listAdminInvites").mockResolvedValue([row]);
     vi.spyOn(repository, "getActiveCheckInEvent").mockResolvedValue("ceremony");
