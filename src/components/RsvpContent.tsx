@@ -18,6 +18,9 @@ import { useAuth } from "./auth/AuthContext";
 import { useSiteContent } from "./content/ContentContext";
 import type { InviteWithRsvp, RsvpDraft } from "../types/rsvp";
 
+/** Browsers fire a timer at once if it is set for longer than this (about 24.8 days). */
+const longestTimeoutMs = 2 ** 31 - 1;
+
 export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const { role, session, signOut } = useAuth();
     const rsvpModal = useContext(RsvpModalContext);
@@ -68,14 +71,16 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             return;
         }
 
-        const timeoutMs = deadlineTime - Date.now();
-        if (timeoutMs <= 0) {
-            return;
-        }
-
-        const timeoutId = window.setTimeout(() => {
-            setNowMs(Date.now());
-        }, timeoutMs);
+        // Checks the clock each time it wakes: a timer can fire just early, and can't be set for months ahead.
+        const check = () => {
+            const now = Date.now();
+            if (now >= deadlineTime) {
+                setNowMs(now);
+                return;
+            }
+            timeoutId = window.setTimeout(check, Math.min(deadlineTime - now, longestTimeoutMs));
+        };
+        let timeoutId = window.setTimeout(check, 0);
 
         return () => window.clearTimeout(timeoutId);
     }, [rsvpDeadline]);

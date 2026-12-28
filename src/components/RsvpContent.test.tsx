@@ -188,6 +188,10 @@ describe("RsvpContent", () => {
     };
 
     it("keeps typed answers when the deadline passes on this device", async () => {
+        // Timers can fire slightly before the clock reaches the time they were set for.
+        const setTimer = window.setTimeout.bind(window);
+        vi.spyOn(window, "setTimeout").mockImplementation(((run: () => void, delay = 0) =>
+            setTimer(run, delay > 20 ? delay - 20 : delay)) as typeof window.setTimeout);
         await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 1500).toISOString() });
         await signInAsPat("pat-deadline-fixture");
         answerAndTypeRemarks();
@@ -195,6 +199,17 @@ describe("RsvpContent", () => {
         expect(await screen.findByText(/These answers have not been sent/, {}, { timeout: 4000 })).toBeInTheDocument();
         expect(screen.getByLabelText("Remarks")).toHaveValue("See you soon");
         expect(screen.queryByRole("button", { name: "Submit RSVP" })).toBeNull();
+    });
+
+    it("waits in steps a browser timer can hold for a deadline months away", async () => {
+        const setTimer = vi.spyOn(window, "setTimeout");
+        await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString() });
+        await signInAsPat("pat-far-fixture");
+
+        const longest = 2 ** 31 - 1;
+        await waitFor(() => expect(setTimer.mock.calls.map(([, delay]) => delay)).toContain(longest));
+        expect(Math.max(...setTimer.mock.calls.map(([, delay]) => delay ?? 0))).toBe(longest);
+        expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
     });
 
     it("keeps typed answers when the server refuses a late reply", async () => {
