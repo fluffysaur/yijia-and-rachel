@@ -138,6 +138,7 @@ describe("EntryGate", () => {
         const alert = screen.getByRole("alert");
         expect(alert).toHaveTextContent("Invalid invite password.");
         expect(alert.className).toContain("text-plum");
+        expect(alert.className).toContain("bg-bloom-blush");
     });
 
     it("explains when a personal invite link did not work", () => {
