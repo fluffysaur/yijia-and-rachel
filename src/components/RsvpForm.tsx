@@ -1,26 +1,47 @@
-import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "./Button";
-import { DietaryField } from "./DietaryField";
 import { NameFixButton, NameFixTag } from "./NameFixSheet";
+import { FieldError } from "./rsvp/FieldError";
+import { inputClass } from "./rsvp/fieldStyles";
+import { AttendanceChoice, EventChoices, FoodFields, PersonHeading, PersonNameField } from "./rsvp/PersonFields";
+import { ReplySummary } from "./rsvp/ReplySummary";
 import {
-  dinnerMealOptions,
-  getGuestDisplayName,
-  getInviteName,
-  type DinnerMealOption,
-  type InviteGroup,
-  type RsvpDraft,
-  type RsvpGuestDraft,
-  type RsvpResponse,
+    getInviteName,
+    type InviteGroup,
+    type InviteGuest,
+    type RsvpDraft,
+    type RsvpGuestDraft,
+    type RsvpResponse,
 } from "../types/rsvp";
+import {
+    findProblems,
+    flowSteps,
+    personLabels,
+    stepForProblem,
+    toFlowPerson,
+    type FlowAnswer,
+    type FlowStep,
+    type ProblemField,
+    type RsvpChoice,
+} from "../lib/rsvpFlow";
 import { normalizeDinnerMealOption, validateRsvpDraft } from "../lib/rsvpValidation";
 
-type GuestResponseChoice = "undecided" | "accept" | "decline";
+const stepOrder: FlowStep[] = ["answer", "who", "parts", "food", "check"];
+
+const stepTitles: Record<FlowStep, string> = {
+    answer: "Will you join us?",
+    who: "Will you join us?",
+    parts: "Which parts can you join?",
+    food: "Anything we should know about food?",
+    check: "Check your reply",
+};
+
+const closedMessage = "The RSVP deadline has passed. Please contact us for changes. These answers have not been sent.";
 
 function buildInitialChoices(
     inviteGroup: InviteGroup,
     initialRsvp: RsvpResponse | null,
-): Record<string, GuestResponseChoice> {
+): Record<string, RsvpChoice> {
     return Object.fromEntries(
         inviteGroup.guests.map((guest) => [
             guest.id,
@@ -33,12 +54,21 @@ function buildInitialChoices(
     );
 }
 
+function toAnswers(draft: RsvpDraft, choices: Record<string, RsvpChoice>): Record<string, FlowAnswer> {
+    return Object.fromEntries(
+        draft.guests.map((row) => [row.guestId, { ...row, choice: choices[row.guestId] ?? "undecided" }]),
+    );
+}
+
 export function RsvpForm({
     inviteGroup,
     initialRsvp = null,
     onSubmit,
     submitting,
     submitLabel = "Submit RSVP",
+    submitError,
+    closed = false,
+    closedFallback,
     dinnerNote,
     onSuggestNameFix,
 }: {
@@ -47,6 +77,12 @@ export function RsvpForm({
     onSubmit: (draft: RsvpDraft) => Promise<void>;
     submitting: boolean;
     submitLabel?: string;
+    /** Why the last send failed; shown by the button. */
+    submitError?: string | null;
+    /** RSVPs have closed: anything already typed stays on screen but cannot be sent. */
+    closed?: boolean;
+    /** Shown instead of the form when RSVPs have closed and nothing was typed. */
+    closedFallback?: ReactNode;
     // Dinner guidance comes from the signed-in session, not the bundle.
     dinnerNote?: string;
     /** Sends a guest's suggested name fix; rejects when it could not be saved. Hides the pencil when left out. */
@@ -54,10 +90,11 @@ export function RsvpForm({
 }) {
     const hasDinnerInvite = inviteGroup.guests.some((guest) => guest.dinnerInvited);
 
-    const initialDraft = useMemo<RsvpDraft>(
-        () => ({
+    const initialDraft = useMemo<RsvpDraft>(() => {
+        const named = inviteGroup.guests.filter((guest) => !guest.isPlusOne);
+        return {
             inviteGroupId: inviteGroup.id,
-            responderName: initialRsvp?.responderName ?? "",
+            responderName: initialRsvp?.responderName ?? (named.length === 1 ? named[0].name : ""),
             generalNotes: initialRsvp?.generalNotes ?? "",
             guests: inviteGroup.guests.map((guest) => ({
                 guestId: guest.id,
@@ -67,47 +104,72 @@ export function RsvpForm({
                 dinnerMeal: normalizeDinnerMealOption(guest.dinnerMeal),
                 dietaryPreference: initialRsvp ? guest.dietaryPreference : "",
             })),
-        }),
-        [initialRsvp, inviteGroup],
-    );
+        };
+    }, [initialRsvp, inviteGroup]);
 
     const [draft, setDraft] = useState<RsvpDraft>(initialDraft);
-    const [choices, setChoices] = useState<Record<string, GuestResponseChoice>>(() =>
+    const [choices, setChoices] = useState<Record<string, RsvpChoice>>(() =>
         buildInitialChoices(inviteGroup, initialRsvp),
     );
-    const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+    // A saved reply opens on the check step; a new one at the first question.
+    const [step, setStep] = useState<FlowStep>(() =>
+        initialRsvp
+            ? "check"
+            : flowSteps(
+                  inviteGroup.guests.map(toFlowPerson),
+                  toAnswers(initialDraft, buildInitialChoices(inviteGroup, initialRsvp)),
+              )[0],
+    );
+    /** Steps whose missing answers are pointed out. */
+    const [flagged, setFlagged] = useState<FlowStep[]>([]);
+    const [otherErrors, setOtherErrors] = useState<string[]>([]);
+    const [touched, setTouched] = useState(false);
     // Fixes sent from this form (guestId -> suggested name), on top of any already pending on the invite.
     const [sentFixes, setSentFixes] = useState<Record<string, string>>({});
+    const [focusRequest, setFocusRequest] = useState<{ target: "heading" | "invalid" } | null>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const responderId = useId();
+    const responderErrorId = useId();
 
-    const allErrors = useMemo(() => {
-        const errors = [...validateRsvpDraft(inviteGroup, draft).errors];
-
-        for (const guest of inviteGroup.guests) {
-            const guestDraft = draft.guests.find((row) => row.guestId === guest.id);
-            if (!guestDraft) continue;
-
-            const choice = choices[guest.id] ?? "undecided";
-            const headingLabel = guest.isPlusOne
-                ? guestDraft.customName.trim() || guest.name.trim() || "Plus One"
-                : getGuestDisplayName(guest);
-
-            if (choice === "undecided") {
-                errors.push(`Please choose Accept or Decline for ${headingLabel}.`);
-            } else if (
-                choice === "accept" &&
-                !guestDraft.churchAttending &&
-                !guestDraft.dinnerAttending
-            ) {
-                errors.push(
-                    `Please select at least one event for ${headingLabel}, or choose Decline.`,
-                );
-            }
+    useEffect(() => {
+        if (!focusRequest) return;
+        if (focusRequest.target === "heading") {
+            headingRef.current?.focus({ preventScroll: true });
+            formRef.current?.scrollIntoView?.({ block: "start" });
+            return;
         }
+        formRef.current?.querySelector<HTMLElement>("[data-invalid]")?.focus();
+    }, [focusRequest]);
 
-        return errors;
-    }, [choices, draft, inviteGroup]);
+    const people = inviteGroup.guests.map(toFlowPerson);
+    const answers = toAnswers(draft, choices);
+    const labels = personLabels(people, answers);
+    const problems = findProblems(people, answers, draft.responderName);
+    const neededSteps = flowSteps(people, answers);
+    // The step on screen stays counted even once its answers leave it nothing more to ask.
+    const steps = stepOrder.filter((id) => id === step || neededSteps.includes(id));
+    const stepIndex = steps.indexOf(step);
+    const single = steps[0] === "answer";
+
+    const problemFor = (field: ProblemField, personId: string | null = null) =>
+        flagged.includes(step)
+            ? problems.find((problem) => problem.field === field && problem.personId === personId)?.message
+            : undefined;
+    const problemsOn = (id: FlowStep) => problems.filter((problem) => stepForProblem(steps, problem) === id);
+
+    const changed = () => {
+        setTouched(true);
+        setOtherErrors([]);
+    };
+
+    const updateDraft = (changes: Partial<RsvpDraft>) => {
+        changed();
+        setDraft((current) => ({ ...current, ...changes }));
+    };
 
     const updateGuestDraft = (guestId: string, changes: Partial<RsvpGuestDraft>) => {
+        changed();
         setDraft((current) => ({
             ...current,
             guests: current.guests.map((row) =>
@@ -116,10 +178,7 @@ export function RsvpForm({
         }));
     };
 
-    const handleChoiceChange = (
-        guest: InviteGroup["guests"][number],
-        nextChoice: Exclude<GuestResponseChoice, "undecided">,
-    ) => {
+    const handleChoiceChange = (guest: InviteGuest, nextChoice: Exclude<RsvpChoice, "undecided">) => {
         setChoices((current) => ({ ...current, [guest.id]: nextChoice }));
 
         if (nextChoice === "decline") {
@@ -129,6 +188,8 @@ export function RsvpForm({
             });
             return;
         }
+
+        changed();
 
         const currentGuestDraft = draft.guests.find((row) => row.guestId === guest.id);
         if (
@@ -143,263 +204,333 @@ export function RsvpForm({
         }
     };
 
+    const goTo = (next: FlowStep) => {
+        setStep(next);
+        setFocusRequest({ target: "heading" });
+    };
+
+    const next = () => {
+        if (problemsOn(step).some((problem) => problem.field !== "responder")) {
+            setFlagged((current) => [...current, step]);
+            setFocusRequest({ target: "invalid" });
+            return;
+        }
+        goTo(steps[stepIndex + 1]);
+    };
+
+    const handleSubmit = (event: FormEvent) => {
+        // The name-fix form is portalled out of this one, but React still bubbles its submit here.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        if (step !== "check" || closed || submitting) return;
+        setTouched(true);
+
+        if (problems.length > 0) {
+            const first = stepOrder.find((id) => problemsOn(id).length > 0) ?? "check";
+            setFlagged(stepOrder.filter((id) => problemsOn(id).length > 0));
+            setStep(first);
+            setFocusRequest({ target: "invalid" });
+            return;
+        }
+
+        // The saved-data rules have the last word, worded with the names on screen.
+        const { errors } = validateRsvpDraft(
+            {
+                ...inviteGroup,
+                guests: inviteGroup.guests.map((guest) => ({ ...guest, name: labels[guest.id].inText, customName: null })),
+            },
+            draft,
+        );
+        setOtherErrors([...new Set(errors)]);
+        if (errors.length === 0) {
+            void onSubmit(draft);
+        }
+    };
+
+    // Enter in a text box must not send or skip ahead.
+    const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+        const target = event.target as HTMLElement;
+        if (event.key === "Enter" && target.tagName === "INPUT" && target.closest("form") === event.currentTarget) {
+            event.preventDefault();
+        }
+    };
+
+    if (closed && !touched) {
+        return <>{closedFallback}</>;
+    }
+
+    const rows = inviteGroup.guests.flatMap((guest, index) => {
+        const guestDraft = draft.guests.find((row) => row.guestId === guest.id);
+        return guestDraft ? [{ guest, guestDraft, person: people[index], name: labels[guest.id].label }] : [];
+    });
+    type Row = (typeof rows)[number];
+
+    const heading = ({ guest, person, name }: Row) => {
+        // Main guests only: a +1's name is already theirs to type.
+        const canFixName = Boolean(onSuggestNameFix) && !guest.isPlusOne && (step === "who" || step === "answer");
+        const pendingFix = sentFixes[guest.id] ?? guest.suggestedName ?? null;
+        return (
+            <PersonHeading
+                name={name}
+                slot={person.slot}
+                note={pendingFix && !guest.isPlusOne ? <NameFixTag name={pendingFix} /> : null}
+                action={
+                    canFixName ? (
+                        <span className="shrink-0">
+                            <NameFixButton
+                                guestName={guest.name}
+                                pendingName={pendingFix}
+                                onSend={async (suggested) => {
+                                    const saved = (await onSuggestNameFix?.(guest.id, suggested)) ?? suggested;
+                                    setSentFixes((current) => ({ ...current, [guest.id]: saved }));
+                                }}
+                            />
+                        </span>
+                    ) : null
+                }
+            />
+        );
+    };
+
+    const choice = (row: Row, large = false) => (
+        <AttendanceChoice
+            name={row.name}
+            value={choices[row.guest.id] ?? "undecided"}
+            onChange={(value) => handleChoiceChange(row.guest, value)}
+            error={problemFor("choice", row.guest.id)}
+            large={large}
+        />
+    );
+
+    const events = ({ guest, guestDraft, name }: Row) => (
+        <EventChoices
+            name={name}
+            churchInvited={guest.churchInvited}
+            dinnerInvited={guest.dinnerInvited}
+            churchAttending={guestDraft.churchAttending}
+            dinnerAttending={guestDraft.dinnerAttending}
+            onChange={(changes) => updateGuestDraft(guest.id, changes)}
+            error={problemFor("events", guest.id)}
+        />
+    );
+
+    const nameField = ({ guest, guestDraft, person }: Row) =>
+        person.slot !== "guest" && (guestDraft.churchAttending || guestDraft.dinnerAttending) ? (
+            <PersonNameField
+                slot={person.slot}
+                value={guestDraft.customName}
+                onChange={(customName) => updateGuestDraft(guest.id, { customName })}
+                error={problemFor("name", guest.id)}
+            />
+        ) : null;
+
+    const food = ({ guest, guestDraft }: Row) => (
+        <FoodFields
+            id={guest.id}
+            dinner={guestDraft.dinnerAttending}
+            meal={guestDraft.dinnerMeal}
+            onMealChange={(dinnerMeal) => updateGuestDraft(guest.id, { dinnerMeal })}
+            dietaryPreference={guestDraft.dietaryPreference}
+            onDietaryChange={(dietaryPreference) => updateGuestDraft(guest.id, { dietaryPreference })}
+        />
+    );
+
+    const list = (items: Row[], content: (row: Row) => ReactNode) => (
+        <div className="divide-y divide-taupe/20 border-y border-taupe/20">
+            {items.map((row) => (
+                <div key={row.guest.id} role="group" aria-label={row.name} className="py-4">
+                    {content(row)}
+                </div>
+            ))}
+        </div>
+    );
+
+    const intro = (
+        <p className="text-center text-base leading-relaxed text-ink/80">
+            Let us know who can attend each portion of our celebration.
+            {hasDinnerInvite
+                ? dinnerNote
+                    ? ` ${dinnerNote}`
+                    : ""
+                : " This invite is for the church ceremony and lunch buffet."}
+        </p>
+    );
+
+    const isScript = step === "who" || step === "answer";
+    // Once closed, everything typed is shown together on the check step.
+    const screen: FlowStep = closed ? "check" : step;
+
     return (
         <form
+            ref={formRef}
             noValidate
-            className="space-y-6 rounded-xs border border-taupe/20 bg-ivory p-6 shadow-xs"
-            onSubmit={(event) => {
-                event.preventDefault();
-                setHasAttemptedSubmit(true);
-                if (allErrors.length === 0) {
-                    void onSubmit(draft);
-                }
-            }}
+            className="mx-auto max-w-xl scroll-mt-24 space-y-4"
+            onSubmit={handleSubmit}
+            onKeyDown={handleKeyDown}
         >
-            <div>
-                <p className="text-label font-medium uppercase tracking-[0.2em] text-apricot">
-                    {initialRsvp ? "Edit RSVP for" : "RSVP for"}
-                </p>
-                <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
-            </div>
-
-            <label className="block">
-                <span className="text-label font-medium text-ink">Responder name</span>
-                <input
-                    className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
-                    value={draft.responderName}
-                    onChange={(event) =>
-                        setDraft((current) => ({ ...current, responderName: event.target.value }))
-                    }
-                    placeholder="Your name"
-                />
-            </label>
-
-            <section className="space-y-4 border border-taupe/15 bg-linen/60 p-4">
+            {closed ? null : (
                 <div>
-                    <h3 className="font-display text-2xl text-ink">Attendees</h3>
-                    <p className="mt-1 text-base leading-relaxed text-ink/80">
-                        Let us know who can attend each portion of our celebration.
-                        {hasDinnerInvite
-                            ? dinnerNote
-                                ? ` ${dinnerNote}`
-                                : ""
-                            : " This invite is for the church ceremony and lunch buffet."}
+                    <div className="flex gap-1" aria-hidden="true">
+                        {steps.map((id, index) => (
+                            <span key={id} className={`h-0.5 flex-1 ${index <= stepIndex ? "bg-olive" : "bg-taupe/20"}`} />
+                        ))}
+                    </div>
+                    <p className="mt-1 text-base text-taupe">
+                        Step {stepIndex + 1} of {steps.length}
                     </p>
                 </div>
+            )}
 
-                <div className="grid gap-4">
-                    {inviteGroup.guests.map((guest) => {
-                        const guestDraft = draft.guests.find((row) => row.guestId === guest.id);
-                        if (!guestDraft) return null;
-
-                        const choice = choices[guest.id] ?? "undecided";
-                        const isAttendingAny =
-                            guestDraft.churchAttending || guestDraft.dinnerAttending;
-                        const headingLabel = guest.isPlusOne
-                            ? guestDraft.customName.trim() || guest.name.trim() || "Plus One"
-                            : getGuestDisplayName(guest);
-
-                        // Main guests only: a +1's name is already theirs to type.
-                        const canFixName = Boolean(onSuggestNameFix) && !guest.isPlusOne;
-                        const pendingFix = sentFixes[guest.id] ?? guest.suggestedName ?? null;
-
-                        return (
-                            <div
-                                key={guest.id}
-                                className="rounded-xs border border-taupe/15 bg-white p-4"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <div className="min-w-0 flex-1">
-                                        <span className="font-medium text-ink">{headingLabel}</span>
-                                        {pendingFix ? (
-                                            <p className="mt-1">
-                                                <NameFixTag name={pendingFix} />
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                    {guest.isPlusOne ? (
-                                        <span className="shrink-0 rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
-                                            {guest.slotType === "child" ? "Child" : "+1"}
-                                        </span>
-                                    ) : null}
-                                    {canFixName ? (
-                                        <span className="-my-2 shrink-0">
-                                            <NameFixButton
-                                                guestName={guest.name}
-                                                pendingName={pendingFix}
-                                                onSend={async (name) => {
-                                                    const saved = (await onSuggestNameFix?.(guest.id, name)) ?? name;
-                                                    setSentFixes((current) => ({ ...current, [guest.id]: saved }));
-                                                }}
-                                            />
-                                        </span>
-                                    ) : null}
-                                </div>
-
-                                <div
-                                    className="mt-3 grid grid-cols-2 gap-2"
-                                    role="group"
-                                    aria-label={`Response for ${headingLabel}`}
-                                >
-                                    <button
-                                        type="button"
-                                        aria-pressed={choice === "accept"}
-                                        onClick={() => handleChoiceChange(guest, "accept")}
-                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 font-sans text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                            choice === "accept"
-                                                ? "border-ink bg-olive/15 text-ink"
-                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-linen/60"
-                                        }`}
-                                    >
-                                        Accept
-                                    </button>
-                                    <button
-                                        type="button"
-                                        aria-pressed={choice === "decline"}
-                                        onClick={() => handleChoiceChange(guest, "decline")}
-                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 font-sans text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                            choice === "decline"
-                                                ? "border-taupe bg-linen text-ink"
-                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-linen/60"
-                                        }`}
-                                    >
-                                        Decline
-                                    </button>
-                                </div>
-
-                                {choice === "accept" ? (
-                                    <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-taupe/10 pt-4">
-                                        {guest.churchInvited ? (
-                                            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                                                <input
-                                                    className="size-4 accent-olive"
-                                                    type="checkbox"
-                                                    checked={guestDraft.churchAttending}
-                                                    onChange={(event) =>
-                                                        updateGuestDraft(guest.id, {
-                                                            churchAttending: event.target.checked,
-                                                        })
-                                                    }
-                                                />
-                                                <span>Church &amp; Lunch</span>
-                                            </label>
-                                        ) : null}
-
-                                        {guest.dinnerInvited ? (
-                                            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                                                <input
-                                                    className="size-4 accent-olive"
-                                                    type="checkbox"
-                                                    checked={guestDraft.dinnerAttending}
-                                                    onChange={(event) =>
-                                                        updateGuestDraft(guest.id, {
-                                                            dinnerAttending: event.target.checked,
-                                                        })
-                                                    }
-                                                />
-                                                <span>Dinner Banquet</span>
-                                            </label>
-                                        ) : null}
-                                    </div>
-                                ) : null}
-
-                                {choice === "accept" && isAttendingAny ? (
-                                    <div className="mt-4 space-y-3 border-t border-taupe/10 pt-4">
-                                        {guest.isPlusOne ? (
-                                            <label className="block">
-                                                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    {guest.slotType === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-plum">*</span>
-                                                </span>
-                                                <input
-                                                    className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
-                                                    value={guestDraft.customName}
-                                                    onChange={(event) =>
-                                                        updateGuestDraft(guest.id, {
-                                                            customName: event.target.value,
-                                                        })
-                                                    }
-                                                    placeholder={
-                                                        guest.slotType === "child"
-                                                            ? "Enter your child's name"
-                                                            : "Enter your +1's full name"
-                                                    }
-                                                    required
-                                                />
-                                            </label>
-                                        ) : null}
-
-                                        {guestDraft.dinnerAttending ? (
-                                            <label className="block">
-                                                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    Dinner meal
-                                                </span>
-                                                <span className="relative mt-2 block">
-                                                    <select
-                                                        className="w-full appearance-none rounded-xs border border-taupe/20 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
-                                                        value={guestDraft.dinnerMeal}
-                                                        onChange={(event) =>
-                                                            updateGuestDraft(guest.id, {
-                                                                dinnerMeal: event.target
-                                                                    .value as DinnerMealOption,
-                                                            })
-                                                        }
-                                                    >
-                                                        {dinnerMealOptions.map((option) => (
-                                                            <option key={option} value={option}>
-                                                                {option}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                    <ChevronDown
-                                                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
-                                                        size={16}
-                                                        aria-hidden="true"
-                                                    />
-                                                </span>
-                                            </label>
-                                        ) : null}
-
-                                        <DietaryField
-                                            guestId={guest.id}
-                                            value={guestDraft.dietaryPreference}
-                                            onChange={(dietaryPreference) =>
-                                                updateGuestDraft(guest.id, { dietaryPreference })
-                                            }
-                                        />
-                                    </div>
-                                ) : null}
-                            </div>
-                        );
-                    })}
-                </div>
-            </section>
-
-            <label className="block">
-                <span className="text-label font-medium text-ink">Remarks</span>
-                <textarea
-                    className="mt-2 min-h-24 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
-                    value={draft.generalNotes}
-                    onChange={(event) =>
-                        setDraft((current) => ({ ...current, generalNotes: event.target.value }))
-                    }
-                    placeholder="Anything else we should know?"
-                />
-            </label>
-
-            {hasAttemptedSubmit && allErrors.length > 0 ? (
-                <div
-                    role="alert"
-                    className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum"
-                >
-                    {allErrors.map((error) => (
-                        <p key={error}>{error}</p>
-                    ))}
+            {screen === "check" && initialRsvp ? (
+                <div>
+                    <p className="text-label uppercase tracking-[0.16em] text-apricot">Edit RSVP for</p>
+                    <p className="font-display text-xl break-words text-ink">{getInviteName(inviteGroup)}</p>
                 </div>
             ) : null}
 
-            <Button type="submit" disabled={submitting}>
-                {submitting ? "Saving..." : submitLabel}
-            </Button>
+            {closed ? (
+                <p role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                    {closedMessage}
+                </p>
+            ) : (
+                <h2
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className={
+                        isScript
+                            ? "text-center font-script text-5xl leading-tight text-olive-mid focus:outline-none"
+                            : "font-display text-2xl text-olive focus:outline-none"
+                    }
+                >
+                    {stepTitles[step]}
+                </h2>
+            )}
+
+            {screen === "answer" ? (
+                <>
+                    {intro}
+                    {list(rows, (row) => (
+                        <>
+                            {heading(row)}
+                            {choice(row, true)}
+                            {choices[row.guest.id] === "accept" ? (
+                                <>
+                                    {events(row)}
+                                    {row.guestDraft.churchAttending || row.guestDraft.dinnerAttending ? food(row) : null}
+                                </>
+                            ) : null}
+                        </>
+                    ))}
+                </>
+            ) : null}
+
+            {screen === "who" ? (
+                <>
+                    {intro}
+                    {list(rows, (row) => (
+                        <>
+                            {heading(row)}
+                            {choice(row)}
+                        </>
+                    ))}
+                </>
+            ) : null}
+
+            {screen === "parts"
+                ? list(
+                      rows.filter((row) => choices[row.guest.id] === "accept"),
+                      (row) => (
+                          <>
+                              {heading(row)}
+                              {events(row)}
+                              {nameField(row)}
+                          </>
+                      ),
+                  )
+                : null}
+
+            {screen === "food"
+                ? list(
+                      rows.filter((row) => row.guestDraft.churchAttending || row.guestDraft.dinnerAttending),
+                      (row) => (
+                          <>
+                              {heading(row)}
+                              {food(row)}
+                          </>
+                      ),
+                  )
+                : null}
+
+            {screen === "check" ? (
+                <>
+                    <ReplySummary
+                        people={rows.map(({ guest, guestDraft, person, name }) => ({
+                            ...guestDraft,
+                            id: guest.id,
+                            name,
+                            slot: person.slot,
+                            choice: choices[guest.id] ?? "undecided",
+                        }))}
+                        onChange={closed ? undefined : () => goTo(single ? "answer" : "who")}
+                    />
+                    <div>
+                        <label htmlFor={responderId} className="text-label font-medium text-ink">
+                            Responder name
+                        </label>
+                        <input
+                            id={responderId}
+                            className={inputClass}
+                            value={draft.responderName}
+                            readOnly={closed}
+                            onChange={(event) => updateDraft({ responderName: event.target.value })}
+                            placeholder="Your name"
+                            aria-invalid={problemFor("responder") ? true : undefined}
+                            aria-describedby={problemFor("responder") ? responderErrorId : undefined}
+                            data-invalid={problemFor("responder") ? true : undefined}
+                        />
+                        <FieldError id={responderErrorId} message={closed ? undefined : problemFor("responder")} />
+                    </div>
+                    <label className="block">
+                        <span className="text-label font-medium text-ink">Remarks</span>
+                        <textarea
+                            className={`${inputClass} min-h-24`}
+                            value={draft.generalNotes}
+                            readOnly={closed}
+                            onChange={(event) => updateDraft({ generalNotes: event.target.value })}
+                            placeholder="Anything else we should know?"
+                        />
+                    </label>
+                </>
+            ) : null}
+
+            {closed ? null : (
+                <div className="space-y-2 pt-2">
+                    {screen === "check" && (submitError || otherErrors.length > 0) ? (
+                        <div role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                            {[...(submitError ? [submitError] : []), ...otherErrors].map((error) => (
+                                <p key={error}>{error}</p>
+                            ))}
+                        </div>
+                    ) : null}
+                    <div className="grid gap-2">
+                        {/* Keyed apart, so the click on Next never lands on a reused Submit button. */}
+                        {screen === "check" ? (
+                            <Button key="send" type="submit" disabled={submitting}>
+                                {submitting ? "Saving..." : submitLabel}
+                            </Button>
+                        ) : (
+                            <Button key="next" type="button" onClick={next}>
+                                Next
+                            </Button>
+                        )}
+                        {stepIndex > 0 ? (
+                            <Button type="button" variant="ghost" onClick={() => goTo(steps[stepIndex - 1])}>
+                                Back
+                            </Button>
+                        ) : null}
+                    </div>
+                </div>
+            )}
         </form>
     );
 }
