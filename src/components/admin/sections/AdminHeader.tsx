@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 
-export type AdminHeaderTab = "overview" | "check-in" | "content" | "settings";
+export type AdminHeaderTab = "overview" | "links" | "check-in" | "content" | "settings";
 
 const headerCopy: Record<AdminHeaderTab, { title: string; subtitle: string }> = {
     overview: {
         title: "Overview",
         subtitle: "Manage invites, track RSVP counts, and review meal selections.",
+    },
+    links: {
+        title: "Links",
+        subtitle: "Share one link with a group, and answer the requests that come from their replies.",
     },
     "check-in": {
         title: "Check-In",

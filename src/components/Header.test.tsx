@@ -36,6 +36,37 @@ function renderHeader(initialEntry = "/") {
     );
 }
 
+describe("Header admin tabs", () => {
+    beforeEach(() => {
+        contentState.value = readyWith({});
+    });
+
+    it("shows how many requests are waiting on the Links tab", () => {
+        const { rerender } = render(
+            <MemoryRouter initialEntries={["/admin?tab=links"]}>
+                <AuthProvider>
+                    <RsvpModalProvider>
+                        <Header linksWaiting={2} />
+                    </RsvpModalProvider>
+                </AuthProvider>
+            </MemoryRouter>,
+        );
+        // Once in the desktop row, once in the phone menu.
+        expect(screen.getAllByRole("button", { name: /^Links\s*2\s*waiting for you$/, hidden: true })).toHaveLength(2);
+
+        rerender(
+            <MemoryRouter initialEntries={["/admin?tab=links"]}>
+                <AuthProvider>
+                    <RsvpModalProvider>
+                        <Header />
+                    </RsvpModalProvider>
+                </AuthProvider>
+            </MemoryRouter>,
+        );
+        expect(screen.getAllByRole("button", { name: "Links", hidden: true })).toHaveLength(2);
+    });
+});
+
 describe("Header mobile navigation menu", () => {
     beforeEach(() => {
         localStorage.clear();
