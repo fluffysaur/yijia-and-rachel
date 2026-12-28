@@ -5,6 +5,7 @@ import { FieldError } from "./rsvp/FieldError";
 import { inputClass } from "./rsvp/fieldStyles";
 import { AttendanceChoice, EventChoices, FoodFields, PersonHeading, PersonNameField } from "./rsvp/PersonFields";
 import { ReplySummary } from "./rsvp/ReplySummary";
+import { StepProgress } from "./rsvp/StepProgress";
 import {
     getInviteName,
     type InviteGroup,
@@ -368,18 +369,7 @@ export function RsvpForm({
             onSubmit={handleSubmit}
             onKeyDown={handleKeyDown}
         >
-            {closed ? null : (
-                <div>
-                    <div className="flex gap-1" aria-hidden="true">
-                        {steps.map((id, index) => (
-                            <span key={id} className={`h-0.5 flex-1 ${index <= stepIndex ? "bg-olive" : "bg-taupe/20"}`} />
-                        ))}
-                    </div>
-                    <p className="mt-1 text-base text-taupe">
-                        Step {stepIndex + 1} of {steps.length}
-                    </p>
-                </div>
-            )}
+            {closed ? null : <StepProgress step={stepIndex + 1} total={steps.length} />}
 
             {screen === "check" && initialRsvp ? (
                 <div>

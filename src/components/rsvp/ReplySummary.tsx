@@ -12,6 +12,8 @@ export type SummaryPerson = {
     dinnerAttending: boolean;
     dinnerMeal: DinnerMealOption;
     dietaryPreference: string;
+    /** Replaces the line about their events, e.g. to say that a place will be requested. */
+    eventsText?: string;
 };
 
 function eventSummary(person: SummaryPerson) {
@@ -56,7 +58,7 @@ export function ReplySummary({
                                 ) : null
                             }
                         />
-                        <p className="text-base text-ink">{eventSummary(person)}</p>
+                        <p className="text-base text-ink">{person.eventsText ?? eventSummary(person)}</p>
                         {food ? <p className="break-words text-base text-taupe">{food}</p> : null}
                     </li>
                 );
