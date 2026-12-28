@@ -1,21 +1,29 @@
-import { ArrowRight } from "lucide-react";
+import bouquet from "../../../assets/art-bouquet.webp";
 import { Button } from "../../Button";
 
 export function HomeRsvpCtaSection({ onOpenRsvp }: { onOpenRsvp: () => void }) {
     return (
-        <section className="bg-linen/35 py-20 border-t border-taupe/10">
-            <div className="section-shell">
-                <div className="relative border border-taupe/20 bg-white p-8 md:p-12 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
-                    <div>
-                        <p className="text-label uppercase tracking-[0.24em] text-apricot font-medium">Kind Response</p>
-                        <h2 className="mt-2 font-display text-4xl md:text-5xl text-ink">Ready to RSVP?</h2>
-                        <p className="mt-3 text-ink/80 leading-relaxed text-base">Let us know who can make it, and share any meal preferences.</p>
-                    </div>
-                    <Button onClick={onOpenRsvp}>
-                        Open RSVP
-                        <ArrowRight size={16} />
-                    </Button>
-                </div>
+        <section className="bg-blush py-20">
+            <div className="section-shell text-center">
+                <img
+                    src={bouquet}
+                    alt=""
+                    width={677}
+                    height={943}
+                    loading="lazy"
+                    className="reveal mx-auto h-48 w-auto mix-blend-multiply"
+                />
+                <p className="reveal mt-4 text-label uppercase tracking-[0.12em] text-apricot">Kindly Reply</p>
+                <h2 className="reveal mt-2 font-script text-4xl leading-tight text-olive-mid md:text-6xl">Will you join us?</h2>
+                <p className="reveal mt-4 text-base leading-relaxed text-ink/80">
+                    Let us know who can make it, and share any meal preferences.
+                </p>
+                <Button
+                    className="reveal mt-6 min-w-48"
+                    onClick={onOpenRsvp}
+                >
+                    Open RSVP
+                </Button>
             </div>
         </section>
     );

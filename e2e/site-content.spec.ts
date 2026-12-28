@@ -19,7 +19,7 @@ test.describe("Site content from the content provider", () => {
         await expect(page.getByRole("heading", { level: 3, name: /Who said I love you first/ })).toBeAttached();
         await expect(page.getByRole("button", { name: "What should I wear?" })).toBeAttached();
         await expect(page.getByRole("heading", { level: 2, name: "Contact Us" })).toBeAttached();
-        await expect(page.getByText("Paya Lebar Methodist Church")).toBeAttached();
+        await expect(page.locator("#events").getByText("Paya Lebar Methodist Church")).toBeAttached();
     });
 
     test("a dinner guest sees the dinner and a lunch guest does not", async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe("Site content from the content provider", () => {
 
         await page.evaluate(() => localStorage.clear());
         await signIn(page, "marcus-lee-river");
-        await expect(page.getByText("Paya Lebar Methodist Church")).toBeAttached();
+        await expect(page.locator("#events").getByText("Paya Lebar Methodist Church")).toBeAttached();
         await expect(page.getByText("Demo Banquet Hall")).toHaveCount(0);
     });
 

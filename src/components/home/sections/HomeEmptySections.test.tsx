@@ -28,7 +28,7 @@ describe("empty FAQ and Q&A", () => {
                 <HomeFaqSection openFaqItems={new Set()} onToggleFaq={() => undefined} />
             </>,
         );
-        expect(screen.getByRole("heading", { name: "FAQ" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Good to know" })).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Q&A" })).toBeInTheDocument();
     });
 });
