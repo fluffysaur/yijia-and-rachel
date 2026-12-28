@@ -16,7 +16,7 @@ export function InviteMessagePreview({
 }) {
     return (
         <div
-            className={`rounded-xs border border-taupe/20 bg-cream/40 p-4 ${className}`}
+            className={`rounded-xs border border-taupe/20 bg-linen/40 p-4 ${className}`}
             role="group"
             aria-label={label}
         >

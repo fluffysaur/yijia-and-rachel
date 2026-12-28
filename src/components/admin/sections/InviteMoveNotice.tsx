@@ -13,7 +13,7 @@ export function InviteMoveNotice({ notice, onDismiss }: { notice: MoveNotice; on
         <div
             role={failed ? "alert" : "status"}
             className={`mt-4 flex flex-wrap items-center gap-3 rounded-xs border px-4 py-2 ${
-                failed ? "border-rose/30 bg-rose/10" : "border-taupe/20 bg-cream/40"
+                failed ? "border-plum/30 bg-bloom-blush" : "border-taupe/20 bg-linen/40"
             }`}
         >
             <p className="min-w-0 flex-1 text-base leading-relaxed text-ink">{notice.message}</p>

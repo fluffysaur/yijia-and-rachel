@@ -100,7 +100,7 @@ export function AdminRsvpDeadlineSettings() {
                     </p>
                 </div>
                 <CalendarClock
-                    className="hidden text-sage md:block"
+                    className="hidden text-olive-mid/70 md:block"
                     size={28}
                     aria-hidden="true"
                 />
@@ -109,9 +109,9 @@ export function AdminRsvpDeadlineSettings() {
             {loadError ? (
                 <div
                     role="alert"
-                    className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4"
+                    className="mt-5 rounded-xs border border-plum/30 bg-bloom-blush p-4"
                 >
-                    <p className="text-base font-medium text-rose-text">Couldn&apos;t load the RSVP deadline.</p>
+                    <p className="text-base font-medium text-plum">Couldn&apos;t load the RSVP deadline.</p>
                     <p className="mt-1 text-sm text-ink/80">{loadError}</p>
                     <p className="mt-1 text-sm text-ink/80">
                         Saving is off until it loads, so the live deadline is not cleared by mistake.

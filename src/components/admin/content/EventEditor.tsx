@@ -32,7 +32,7 @@ export function EventEditor({
     return (
         <div className="space-y-6">
             {id === "dinner" ? (
-                <p className="inline-flex rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-sage-text">
+                <p className="inline-flex rounded-xs border border-olive/40 bg-olive/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-olive">
                     Dinner guests only
                 </p>
             ) : null}
@@ -118,7 +118,7 @@ export function EventEditor({
 
             <div>
                 <p className={labelClass}>Map</p>
-                <div className="relative mt-2 h-40 border border-taupe/20 bg-cream">
+                <div className="relative mt-2 h-40 border border-taupe/20 bg-linen">
                     {previewSource ? (
                         <iframe
                             title="Map preview"
@@ -134,8 +134,8 @@ export function EventEditor({
 
             <div className="border-t border-taupe/15 pt-4">
                 {staleLinkWarning ? (
-                    <div role="alert" className="mb-4 rounded-xs border border-rose/30 bg-rose/10 p-4">
-                        <p className="text-base font-medium text-rose-text">The venue changed, but the exact map link did not.</p>
+                    <div role="alert" className="mb-4 rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                        <p className="text-base font-medium text-plum">The venue changed, but the exact map link did not.</p>
                         <p className="mt-1 text-sm text-ink/80">It may still point to the old place.</p>
                         <div className="mt-3 flex flex-wrap gap-3">
                             <Button type="button" variant="secondary" onClick={onKeepLink}>

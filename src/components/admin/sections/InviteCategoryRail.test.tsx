@@ -49,7 +49,7 @@ describe("InviteCategoryRail", () => {
 
     it("lights the category a dragged invite is over", () => {
         render(<InviteCategoryRail {...baseProps} dropTarget={{ category: "Family" }} />);
-        expect(screen.getByRole("radio", { name: /^Family/ }).className).toContain("bg-cream");
+        expect(screen.getByRole("radio", { name: /^Family/ }).className).toContain("bg-linen");
         expect(screen.getByRole("radio", { name: /^Family/ }).className).toContain("border-ink");
     });
 

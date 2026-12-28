@@ -170,7 +170,7 @@ describe("adopters on mobile", () => {
         fireEvent.click(screen.getByRole("button", { name: /^Category:/ }));
         const dialog = screen.getByRole("dialog", { name: "Category" });
         expect(screen.queryByTestId("invite-category-picker-backdrop")).toBeNull();
-        expect(within(dialog).getByRole("radio", { name: /^All invites/ })).toHaveClass("bg-cream");
+        expect(within(dialog).getByRole("radio", { name: /^All invites/ })).toHaveClass("bg-linen");
         fireEvent.click(within(dialog).getByRole("radio", { name: /^Family/ }));
         expect(onSelect).toHaveBeenCalledWith({ category: "Family" });
         expect(screen.queryByRole("dialog")).toBeNull();

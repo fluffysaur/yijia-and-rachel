@@ -157,7 +157,7 @@ function AttendeeCheckInCheckbox({
                 <span
                     className={`flex size-5 items-center justify-center rounded-xs border transition ${
                         checked
-                            ? "border-sage-text bg-sage-text text-white shadow-xs"
+                            ? "border-olive bg-olive text-white shadow-xs"
                             : "border-taupe/40 bg-white group-hover:border-ink"
                     }`}
                 >
@@ -678,7 +678,7 @@ export function InviteGroupsSection({
                     <li
                         key={key}
                         className={`rounded-xs border p-4 shadow-xs transition-colors ${
-                            checked ? "border-sage/50 bg-sage/10" : "border-taupe/20 bg-cream/30"
+                            checked ? "border-olive/50 bg-olive/5" : "border-taupe/20 bg-linen/30"
                         }`}
                     >
                         <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
@@ -723,7 +723,7 @@ export function InviteGroupsSection({
         churchPagination.pageItems.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
-                className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
+                className={`transition-colors ${checked ? "bg-olive/5 hover:bg-olive/10" : "hover:bg-linen/25"}`}
             >
                 <td className="py-2 pl-4 pr-4 sm:pl-6">
                     <AttendeeCheckInCheckbox
@@ -752,7 +752,7 @@ export function InviteGroupsSection({
         dinnerPagination.pageItems.map(({ key, row, guest, displayName, checked, remarks }) => (
             <tr
                 key={key}
-                className={`transition-colors ${checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"}`}
+                className={`transition-colors ${checked ? "bg-olive/5 hover:bg-olive/10" : "hover:bg-linen/25"}`}
             >
                 <td className="py-2 pl-4 pr-4 sm:pl-6">
                     <AttendeeCheckInCheckbox
@@ -855,7 +855,7 @@ export function InviteGroupsSection({
                 notionWaitingCount && !updatingNotion
                     ? {
                           text: `${notionWaitingCount} to send`,
-                          tone: "cream",
+                          tone: "linen",
                           label: `${plural(notionWaitingCount)} not in Notion yet`,
                       }
                     : undefined,
@@ -868,7 +868,7 @@ export function InviteGroupsSection({
             chip: notionChangedCount
                 ? {
                       text: String(notionChangedCount),
-                      tone: "rose",
+                      tone: "apricot",
                       label: `${plural(notionChangedCount)} changed in Notion`,
                   }
                 : undefined,
@@ -975,7 +975,7 @@ export function InviteGroupsSection({
         { value: "dinner", label: "Dinner", icon: Utensils },
     ] as const;
     const barButtonClass =
-        `inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`;
+        `inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border text-ink transition hover:border-ink hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`;
 
     const renderFullscreenBar = () => (
         <div
@@ -1025,7 +1025,7 @@ export function InviteGroupsSection({
                 </button>
                 <button
                     className={`${barButtonClass} ${
-                        searchOpen || filter.trim() ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                        searchOpen || filter.trim() ? "border-ink bg-linen" : "border-taupe/20 bg-white"
                     }`}
                     type="button"
                     aria-expanded={searchOpen}
@@ -1042,7 +1042,7 @@ export function InviteGroupsSection({
                 <button
                     ref={filterButtonRef}
                     className={`${barButtonClass} gap-1 ${
-                        activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                        activeFilterCount > 0 || filtersOpen ? "border-ink bg-linen" : "border-taupe/20 bg-white"
                     }`}
                     type="button"
                     aria-expanded={filtersOpen}
@@ -1066,7 +1066,7 @@ export function InviteGroupsSection({
                         className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                             view === value
                                 ? "border-ink bg-ink text-white shadow-xs"
-                                : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                                : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-linen hover:text-ink"
                         }`}
                         type="button"
                         aria-pressed={view === value}
@@ -1133,7 +1133,7 @@ export function InviteGroupsSection({
                             className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                 isFullscreen
                                     ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
-                                    : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
+                                    : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-linen"
                             }`}
                             type="button"
                             onClick={() => setIsFullscreen((prev) => !prev)}
@@ -1191,7 +1191,7 @@ export function InviteGroupsSection({
                                     className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-control font-medium transition sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                         view === value
                                             ? "border-ink bg-ink text-white shadow-xs"
-                                            : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink"
+                                            : "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-linen hover:text-ink"
                                     }`}
                                     type="button"
                                     aria-pressed={view === value}
@@ -1213,8 +1213,8 @@ export function InviteGroupsSection({
                             />
                             <button
                                 ref={filterButtonRef}
-                                className={`inline-flex ${controlHeightClass} ${controlMinWidthClass} cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                                    activeFilterCount > 0 || filtersOpen ? "border-ink bg-cream" : "border-taupe/20 bg-white"
+                                className={`inline-flex ${controlHeightClass} ${controlMinWidthClass} cursor-pointer items-center justify-center gap-1 rounded-xs border px-3 text-ink transition hover:border-ink hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                    activeFilterCount > 0 || filtersOpen ? "border-ink bg-linen" : "border-taupe/20 bg-white"
                                 }`}
                                 type="button"
                                 aria-expanded={filtersOpen}
@@ -1246,8 +1246,8 @@ export function InviteGroupsSection({
                         {view === "master" ? "invites" : "attendees"}
                     </p>
                     {view !== "master" ? (
-                        <div className="inline-flex items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-3 py-1 text-xs font-medium text-ink">
-                            <Check size={12} className="shrink-0 text-sage-text" />
+                        <div className="inline-flex items-center gap-2 rounded-xs border border-olive/40 bg-olive/5 px-3 py-1 text-xs font-medium text-ink">
+                            <Check size={12} className="shrink-0 text-olive" />
                             <span>
                                 {view === "church"
                                     ? `${churchCheckedInCount} of ${churchAttendeeCount} checked in`
@@ -1290,7 +1290,7 @@ export function InviteGroupsSection({
                         {Array.from({ length: 3 }).map((_, index) => (
                             <div
                                 key={index}
-                                className="rounded-xs border border-taupe/15 bg-cream/30 p-4"
+                                className="rounded-xs border border-taupe/15 bg-linen/30 p-4"
                             >
                                 <div className="h-5 w-1/2 animate-pulse rounded-xs bg-taupe/15" />
                                 <div className="mt-3 h-4 w-2/3 animate-pulse rounded-xs bg-taupe/15" />
@@ -1299,7 +1299,7 @@ export function InviteGroupsSection({
                         ))}
                     </div>
                 ) : visibleRowCount === 0 ? (
-                    <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
+                    <div className="rounded-xs border border-taupe/15 bg-linen/30 px-4 py-8 text-center italic text-ink/70">
                         {emptyMessage}
                         {hasActiveFilters ? (
                             <div className="mt-4 not-italic">
@@ -1484,7 +1484,7 @@ export function InviteGroupsSection({
                           }}
                       >
                           <button
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
+                              className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-linen"
                               type="button"
                               onClick={() => {
                                   onInviteMessage(rowMenuRow);
@@ -1495,7 +1495,7 @@ export function InviteGroupsSection({
                               Invite message
                           </button>
                           <button
-                              className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream"
+                              className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-linen"
                               type="button"
                               onClick={() => {
                                   onEditRsvp(rowMenuRow);
@@ -1508,7 +1508,7 @@ export function InviteGroupsSection({
                           {moveItems.map(({ label, direction }) => (
                               <button
                                   key={label}
-                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-linen disabled:cursor-not-allowed disabled:opacity-50"
                                   type="button"
                                   disabled={!stepFor(rowMenuRow, direction)}
                                   onClick={() => {

@@ -156,7 +156,7 @@ export function RsvpForm({
             }}
         >
             <div>
-                <p className="text-label font-medium uppercase tracking-[0.2em] text-rose-text">
+                <p className="text-label font-medium uppercase tracking-[0.2em] text-apricot">
                     {initialRsvp ? "Edit RSVP for" : "RSVP for"}
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
@@ -174,7 +174,7 @@ export function RsvpForm({
                 />
             </label>
 
-            <section className="space-y-4 border border-taupe/15 bg-cream/60 p-4">
+            <section className="space-y-4 border border-taupe/15 bg-linen/60 p-4">
                 <div>
                     <h3 className="font-display text-2xl text-ink">Attendees</h3>
                     <p className="mt-1 text-base leading-relaxed text-ink/80">
@@ -218,7 +218,7 @@ export function RsvpForm({
                                         ) : null}
                                     </div>
                                     {guest.isPlusOne ? (
-                                        <span className="shrink-0 rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
+                                        <span className="shrink-0 rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
                                             {guest.slotType === "child" ? "Child" : "+1"}
                                         </span>
                                     ) : null}
@@ -245,10 +245,10 @@ export function RsvpForm({
                                         type="button"
                                         aria-pressed={choice === "accept"}
                                         onClick={() => handleChoiceChange(guest, "accept")}
-                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 font-sans text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                             choice === "accept"
-                                                ? "border-ink bg-sage/30 text-ink"
-                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-cream/60"
+                                                ? "border-ink bg-olive/15 text-ink"
+                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-linen/60"
                                         }`}
                                     >
                                         Accept
@@ -257,10 +257,10 @@ export function RsvpForm({
                                         type="button"
                                         aria-pressed={choice === "decline"}
                                         onClick={() => handleChoiceChange(guest, "decline")}
-                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                                        className={`min-h-11 cursor-pointer rounded-xs border px-3 font-sans text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                             choice === "decline"
-                                                ? "border-taupe bg-cream text-ink"
-                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-cream/60"
+                                                ? "border-taupe bg-linen text-ink"
+                                                : "border-taupe/20 bg-ivory text-ink/80 hover:border-taupe/40 hover:bg-linen/60"
                                         }`}
                                     >
                                         Decline
@@ -272,7 +272,7 @@ export function RsvpForm({
                                         {guest.churchInvited ? (
                                             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                                                 <input
-                                                    className="size-4 accent-rose"
+                                                    className="size-4 accent-olive"
                                                     type="checkbox"
                                                     checked={guestDraft.churchAttending}
                                                     onChange={(event) =>
@@ -288,7 +288,7 @@ export function RsvpForm({
                                         {guest.dinnerInvited ? (
                                             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                                                 <input
-                                                    className="size-4 accent-rose"
+                                                    className="size-4 accent-olive"
                                                     type="checkbox"
                                                     checked={guestDraft.dinnerAttending}
                                                     onChange={(event) =>
@@ -308,7 +308,7 @@ export function RsvpForm({
                                         {guest.isPlusOne ? (
                                             <label className="block">
                                                 <span className="text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
-                                                    {guest.slotType === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-rose-text">*</span>
+                                                    {guest.slotType === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-plum">*</span>
                                                 </span>
                                                 <input
                                                     className="mt-2 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
@@ -389,7 +389,7 @@ export function RsvpForm({
             {hasAttemptedSubmit && allErrors.length > 0 ? (
                 <div
                     role="alert"
-                    className="rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose-text"
+                    className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum"
                 >
                     {allErrors.map((error) => (
                         <p key={error}>{error}</p>

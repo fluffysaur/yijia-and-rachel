@@ -612,7 +612,7 @@ export function AdminPage() {
 
     return (
         <Layout>
-            <main className="bg-cream/50 pb-14 pt-28">
+            <main className="bg-linen/50 pb-14 pt-28">
                 <div className="section-shell">
                     <AdminHeader
                         activeTab={activeTab}
@@ -660,7 +660,7 @@ export function AdminPage() {
                         {notice && !message ? (
                             <p
                                 role="status"
-                                className="mt-4 rounded-xs border border-sage/40 bg-sage/10 px-4 py-3 text-sm text-ink"
+                                className="mt-4 rounded-xs border border-olive/40 bg-olive/5 px-4 py-3 text-sm text-ink"
                             >
                                 {notice}
                             </p>
@@ -668,7 +668,7 @@ export function AdminPage() {
                         {message ? (
                             <p
                                 role="alert"
-                                className="mt-4 rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose-text"
+                                className="mt-4 rounded-xs border border-plum/20 bg-bloom-blush px-4 py-3 text-sm text-plum"
                             >
                                 {message}
                             </p>

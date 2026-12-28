@@ -18,7 +18,7 @@ type ChangeItem = { key: string; title: string; detail: string; flagged: boolean
 
 function RsvpBadge() {
     return (
-        <TableTag tone="rose" className="ml-2">
+        <TableTag tone="apricot" className="ml-2">
             Has RSVP
         </TableTag>
     );
@@ -33,11 +33,11 @@ function ChangeList({ heading, items }: { heading: string; items: ChangeItem[] }
             </h3>
             <ul className="mt-2 divide-y divide-taupe/15 border-y border-taupe/15">
                 {items.map((item) => (
-                    <li key={item.key} className={`py-2 text-sm ${item.flagged ? "text-rose-text" : "text-ink"}`}>
+                    <li key={item.key} className={`py-2 text-sm ${item.flagged ? "text-plum" : "text-ink"}`}>
                         <span className="font-medium">{item.title}</span>
                         {item.flagged ? <RsvpBadge /> : null}
                         {item.detail ? (
-                            <span className={`block ${item.flagged ? "text-rose-text" : "text-ink/70"}`}>
+                            <span className={`block ${item.flagged ? "text-plum" : "text-ink/70"}`}>
                                 {item.detail}
                             </span>
                         ) : null}
@@ -115,7 +115,7 @@ function ConflictList({
                             </tbody>
                         </table>
                         {conflict.blocked ? (
-                            <p role="note" className="rounded-xs border border-rose/20 bg-rose/10 px-3 py-2 text-sm text-rose-text">
+                            <p role="note" className="rounded-xs border border-plum/20 bg-bloom-blush px-3 py-2 text-sm text-plum">
                                 {conflict.blocked}
                             </p>
                         ) : null}
@@ -407,7 +407,7 @@ export function NotionSyncModal({
                 {loading ? <p className="text-base text-ink/80">Reading the Notion Guest List...</p> : null}
 
                 {error ? (
-                    <p role="alert" className="rounded-xs border border-rose/20 bg-rose/10 px-4 py-3 text-sm text-rose-text">
+                    <p role="alert" className="rounded-xs border border-plum/20 bg-bloom-blush px-4 py-3 text-sm text-plum">
                         {error}
                     </p>
                 ) : null}
@@ -440,7 +440,7 @@ export function NotionSyncModal({
                         ) : null}
 
                         {preview.warnings.length ? (
-                            <ul className="space-y-1 rounded-xs border border-taupe/20 bg-cream px-4 py-3 text-sm text-ink">
+                            <ul className="space-y-1 rounded-xs border border-taupe/20 bg-linen px-4 py-3 text-sm text-ink">
                                 {preview.warnings.map((warning) => (
                                     <li key={warning}>{warning}</li>
                                 ))}
@@ -476,10 +476,10 @@ export function NotionSyncModal({
                         )}
 
                         {needsConfirm ? (
-                            <label className="flex cursor-pointer items-start gap-3 text-sm text-rose-text">
+                            <label className="flex cursor-pointer items-start gap-3 text-sm text-plum">
                                 <input
                                     type="checkbox"
-                                    className="mt-1 size-4 accent-rose"
+                                    className="mt-1 size-4 accent-plum"
                                     checked={confirmed}
                                     onChange={(event) => setConfirmed(event.target.checked)}
                                 />

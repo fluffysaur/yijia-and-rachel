@@ -3,7 +3,7 @@ import { controlHeightClass, controlPadYClass } from "../controlStyles";
 
 export const labelClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe";
 export const inputClass =
-    `mt-2 block ${controlHeightClass} w-full rounded-xs border border-taupe/20 bg-cream/30 px-3 ${controlPadYClass} text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-invalid:border-rose`;
+    `mt-2 block ${controlHeightClass} w-full rounded-xs border border-taupe/20 bg-linen/30 px-3 ${controlPadYClass} text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-invalid:border-plum`;
 
 export function Field({
     label,
@@ -25,7 +25,7 @@ export function Field({
             </label>
             {children({ id, "aria-invalid": Boolean(error), "aria-describedby": error || hint ? noteId : undefined })}
             {error ? (
-                <p id={noteId} role="alert" className="mt-2 text-sm font-medium text-rose-text">
+                <p id={noteId} role="alert" className="mt-2 text-sm font-medium text-plum">
                     {error}
                 </p>
             ) : hint ? (

@@ -49,7 +49,7 @@ export function QuestionListEditor({
     return (
         <div>
             {items.length === 0 ? (
-                <p className="rounded-xs border border-taupe/15 bg-cream/30 p-4 text-base text-ink/80">
+                <p className="rounded-xs border border-taupe/15 bg-linen/30 p-4 text-base text-ink/80">
                     No {noun === "question" ? "questions" : "entries"} yet. Guests won&apos;t see this section until you add one.
                 </p>
             ) : (
@@ -66,9 +66,9 @@ export function QuestionListEditor({
                                         aria-expanded={open}
                                         aria-controls={bodyId}
                                         onClick={() => toggle(item.id)}
-                                        className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors duration-300 hover:bg-cream/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                        className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors duration-300 hover:bg-linen/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                     >
-                                        <span aria-hidden="true" className="w-6 shrink-0 font-display text-xl text-rose-text">
+                                        <span aria-hidden="true" className="w-6 shrink-0 font-display text-xl text-apricot">
                                             {index + 1}
                                         </span>
                                         <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{title}</span>
@@ -96,7 +96,7 @@ export function QuestionListEditor({
                                     </Button>
                                 </div>
                                 {open ? (
-                                    <div id={bodyId} className="space-y-6 border-t border-taupe/15 bg-cream/20 p-4">
+                                    <div id={bodyId} className="space-y-6 border-t border-taupe/15 bg-linen/20 p-4">
                                         <Field label={noun === "question" ? "Question" : "Prompt"} error={errors[item.id]}>
                                             {(props) => (
                                                 <input {...props} className={inputClass} value={item.question} onChange={(event) => update(item.id, { question: event.target.value })} />
@@ -112,7 +112,7 @@ export function QuestionListEditor({
                                         </Button>
                                     </div>
                                 ) : errors[item.id] ? (
-                                    <p role="alert" className="px-4 pb-3 text-sm font-medium text-rose-text">
+                                    <p role="alert" className="px-4 pb-3 text-sm font-medium text-plum">
                                         {errors[item.id]}
                                     </p>
                                 ) : null}

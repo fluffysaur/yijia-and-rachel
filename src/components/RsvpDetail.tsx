@@ -30,13 +30,13 @@ export function RsvpDetail({
         <section
             className={
                 isDeclined
-                    ? "rounded-xs border border-taupe/25 bg-cream/50 p-6"
-                    : "rounded-xs border border-sage/30 bg-sage/10 p-6"
+                    ? "rounded-xs border border-taupe/25 bg-linen/50 p-6"
+                    : "rounded-xs border border-olive/30 bg-olive/5 p-6"
             }
         >
             <p
                 className={`text-label font-medium uppercase tracking-[0.2em] ${
-                    isDeclined ? "text-taupe" : "text-sage-text"
+                    isDeclined ? "text-taupe" : "text-olive"
                 }`}
             >
                 {isDeclined ? "Declined" : "RSVPed"}
@@ -64,7 +64,7 @@ export function RsvpDetail({
                                         {getGuestDisplayName(guest)}
                                     </span>
                                     {guest.isPlusOne ? (
-                                        <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
+                                        <span className="rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
                                             {guest.slotType === "child" ? "Child" : "+1"}
                                         </span>
                                     ) : null}
@@ -86,7 +86,7 @@ export function RsvpDetail({
                                             {getGuestDisplayName(guest)}
                                         </span>
                                         {guest.isPlusOne ? (
-                                            <span className="rounded-xs border border-rose/30 bg-blush/30 px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-rose-text">
+                                            <span className="rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
                                                 {guest.slotType === "child" ? "Child" : "+1"}
                                             </span>
                                         ) : null}
@@ -146,7 +146,7 @@ export function RsvpDetail({
                         Edit RSVP
                     </Button>
                 ) : null}
-                <p className={`text-small ${canEdit ? "text-ink/80" : "text-rose-text"}`}>
+                <p className={`text-small ${canEdit ? "text-ink/80" : "text-plum"}`}>
                     {lockedMessage}
                 </p>
             </div>

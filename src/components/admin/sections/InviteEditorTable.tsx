@@ -200,7 +200,7 @@ export function InviteEditorTable({
                             className="border-t border-taupe/15"
                         >
                             {showCategoryHeadings ? (
-                                <tr className="bg-cream/40">
+                                <tr className="bg-linen/40">
                                     <th
                                         scope="rowgroup"
                                         colSpan={columns}
@@ -228,9 +228,9 @@ export function InviteEditorTable({
                                             data-invite-row={row.id}
                                             data-category-key={categoryKey}
                                             data-next-id={nextId ?? ""}
-                                            className={`h-12 transition-colors hover:bg-cream/25 ${
+                                            className={`h-12 transition-colors hover:bg-linen/25 ${
                                                 editing ? "cursor-grab select-none" : ""
-                                            } ${drag.draggingId === row.id ? "cursor-grabbing bg-cream/60 opacity-70" : ""}`}
+                                            } ${drag.draggingId === row.id ? "cursor-grabbing bg-linen/60 opacity-70" : ""}`}
                                             {...drag.handleProps(row.id)}
                                         >
                                             <td className="w-full max-w-0 py-0 pl-4 pr-4 sm:pl-6">
@@ -269,7 +269,7 @@ export function InviteEditorTable({
                                         {open
                                             ? row.guests.map((guest) => (
                                                   <Fragment key={guest.id}>
-                                                      <tr className="bg-cream/20">
+                                                      <tr className="bg-linen/20">
                                                           <td className={`py-0 pl-8 pr-4 sm:pl-10 ${tableNameClass}`}>
                                                               {getGuestDisplayName(guest)}
                                                               <SlotTag guest={guest} />
@@ -308,7 +308,7 @@ export function InviteEditorTable({
                                                           <td />
                                                       </tr>
                                                       {guest.suggestedName && onResolveNameFix ? (
-                                                          <tr className="bg-cream/20">
+                                                          <tr className="bg-linen/20">
                                                               <td colSpan={columns} className="py-2 pl-8 pr-4 sm:pl-10">
                                                                   <div className="max-w-md">
                                                                       <NameFixReview
@@ -321,7 +321,7 @@ export function InviteEditorTable({
                                                           </tr>
                                                       ) : null}
                                                       {confirmingSlotId === guest.id ? (
-                                                          <tr className="bg-cream/20">
+                                                          <tr className="bg-linen/20">
                                                               <td colSpan={columns} className="py-2 pl-8 pr-4 sm:pl-10">
                                                                   <RemoveSlotConfirm
                                                                       slotType={guest.slotType}

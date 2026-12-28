@@ -70,13 +70,13 @@ describe("RsvpDetail", () => {
 
         const statusLabel = screen.getByText("RSVPed");
         expect(statusLabel).toBeInTheDocument();
-        expect(statusLabel.className).toContain("text-sage-text");
+        expect(statusLabel.className).toContain("text-olive");
         expect(screen.queryByText("Declined")).toBeNull();
         expect(screen.getAllByText("1 attending")).toHaveLength(2);
         const lockedNote = screen.getByText(
             "This RSVP is locked for guest editing. Please contact us for changes.",
         );
-        expect(lockedNote.className).toContain("text-rose-text");
+        expect(lockedNote.className).toContain("text-plum");
     });
 
     it("lets a guest suggest a name fix after replying, for main guests only", async () => {

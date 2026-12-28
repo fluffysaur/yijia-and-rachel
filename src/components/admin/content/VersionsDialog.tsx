@@ -66,8 +66,8 @@ export function VersionsDialog({
                     Loading the versions...
                 </p>
             ) : !current.data ? (
-                <div role="alert" className="rounded-xs border border-rose/30 bg-rose/10 p-4">
-                    <p className="text-base font-medium text-rose-text">Couldn&apos;t load the versions.</p>
+                <div role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                    <p className="text-base font-medium text-plum">Couldn&apos;t load the versions.</p>
                     <Button type="button" className="mt-3" onClick={() => setAttempt((value) => value + 1)}>
                         Try again
                     </Button>

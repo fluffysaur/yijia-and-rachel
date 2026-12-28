@@ -61,7 +61,7 @@ export function FadeModal({
         >
           <h2 className={clsx("font-display text-ink", sheet ? "text-3xl md:text-4xl" : "text-4xl")}>{title}</h2>
           <button
-            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream/60 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-linen/60 disabled:cursor-not-allowed disabled:opacity-40"
             type="button"
             aria-label={`Close ${title}`}
             onClick={onClose}

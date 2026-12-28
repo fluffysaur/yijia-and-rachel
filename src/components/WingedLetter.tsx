@@ -5,7 +5,7 @@ import "./wingedLetter.css";
 type Tone = "night" | "day";
 
 const wingStops: Record<Tone, [string, string]> = {
-    night: ["var(--color-ivory)", "var(--color-blush)"],
+    night: ["var(--color-ivory)", "var(--color-bloom-blush)"],
     day: ["#fbeee9", "#e9b9af"],
 };
 
@@ -101,19 +101,19 @@ export function WingedLetter({ size = "sm", motion = "loop", className }: Winged
                             y="0.5"
                             width="43"
                             height="29"
-                            fill="var(--color-cream)"
-                            stroke="var(--color-gold)"
+                            fill="var(--color-linen)"
+                            stroke="var(--color-bloom-coral)"
                         />
                         <path
                             d="M1 1L22 18L43 1"
                             fill="none"
-                            stroke="var(--color-gold)"
+                            stroke="var(--color-bloom-coral)"
                         />
                         <circle
                             cx="22"
                             cy="18"
                             r="5"
-                            fill="var(--color-sage-deep)"
+                            fill="var(--color-olive-mid)"
                         />
                     </svg>
                 </span>

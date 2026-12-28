@@ -67,7 +67,7 @@ export function PrintReceptionSignModal({
       aria-modal="true"
       aria-labelledby="print-sign-title"
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xs border border-taupe/20 bg-cream shadow-xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xs border border-taupe/20 bg-linen shadow-xl">
         {/* Modal Toolbar (hidden on print) */}
         <div className="print:hidden flex items-center justify-between border-b border-taupe/15 bg-white px-6 py-4">
           <div>
@@ -102,7 +102,7 @@ export function PrintReceptionSignModal({
         <div className="overflow-y-auto p-6">
           <div
             ref={printContainerRef}
-            className="relative mx-auto flex max-w-md flex-col items-center justify-center border border-taupe/30 bg-white p-8 text-center shadow-xs before:pointer-events-none before:absolute before:inset-3 before:border before:border-taupe/15"
+            className="stationery-fonts relative mx-auto flex max-w-md flex-col items-center justify-center border border-taupe/30 bg-white p-8 text-center shadow-xs before:pointer-events-none before:absolute before:inset-3 before:border before:border-taupe/15"
           >
             <span className="font-display text-xs uppercase tracking-[0.28em] text-taupe">
               Welcome to the Wedding of

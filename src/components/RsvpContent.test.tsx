@@ -70,9 +70,9 @@ describe("RsvpContent", () => {
 
         const statusBanner = screen.getByRole("status");
         expect(statusBanner).toHaveAttribute("aria-live", "polite");
-        expect(statusBanner.className).not.toContain("text-rose");
-        expect(statusBanner.className).not.toContain("bg-rose/10");
-        expect(statusBanner.className).toContain("bg-sage/10");
+        expect(statusBanner.className).not.toContain("text-plum");
+        expect(statusBanner.className).not.toContain("bg-bloom-blush");
+        expect(statusBanner.className).toContain("bg-olive/5");
 
         expect(screen.getByText("Declined")).toBeInTheDocument();
         expect(screen.queryByText(/0 attending/i)).toBeNull();
@@ -167,6 +167,6 @@ describe("RsvpContent", () => {
 
         const alert = await screen.findByRole("alert");
         expect(alert).toHaveTextContent("Unable to reach RSVP service.");
-        expect(alert.className).toContain("text-rose-text");
+        expect(alert.className).toContain("text-plum");
     });
 });

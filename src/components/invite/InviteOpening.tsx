@@ -358,7 +358,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                 You&rsquo;re invited
                             </p>
                             <p
-                                className="invite-hint text-label uppercase tracking-[0.24em] text-gold"
+                                className="invite-hint text-label uppercase tracking-[0.24em] text-bloom-coral"
                                 aria-hidden={phase === "sealed" ? undefined : true}
                             >
                                 Tap the seal to open

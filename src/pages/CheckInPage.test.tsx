@@ -347,15 +347,15 @@ describe("CheckInPage Component", () => {
     });
 
     const arrivedLabel = screen.getByText("Arrived");
-    expect(arrivedLabel.className.split(/\s+/)).toContain("text-sage-text");
-    expect(arrivedLabel.className.split(/\s+/)).not.toContain("text-sage");
+    expect(arrivedLabel.className.split(/\s+/)).toContain("text-olive");
+    expect(arrivedLabel.className.split(/\s+/)).not.toContain("text-olive-mid/70");
 
     const notArrivedLabel = screen.getByText("Not arrived");
     expect(notArrivedLabel.className).toContain("text-taupe");
     expect(notArrivedLabel.className).not.toContain("text-taupe/60");
 
     const plusOneBadge = screen.getByText("+1");
-    expect(plusOneBadge.className).toContain("text-rose-text");
+    expect(plusOneBadge.className).toContain("text-apricot");
 
     fireEvent.click(screen.getByRole("button", { name: /edit check-in/i }));
 
@@ -364,7 +364,7 @@ describe("CheckInPage Component", () => {
     });
 
     const churchToggle = screen.getByRole("button", { name: "Church" });
-    expect(churchToggle.className).toContain("bg-sage-text");
+    expect(churchToggle.className).toContain("bg-olive");
     expect(churchToggle.className).toContain("text-white");
   });
 

@@ -46,7 +46,7 @@ function NameFixForm({
     return (
         <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4 p-4">
             <div>
-                <p className="text-label font-medium uppercase tracking-[0.2em] text-rose-text">On our list as</p>
+                <p className="text-label font-medium uppercase tracking-[0.2em] text-apricot">On our list as</p>
                 <p className="mt-1 font-display text-3xl text-ink">{currentName}</p>
             </div>
             <div>
@@ -68,7 +68,7 @@ function NameFixForm({
                     className="mt-2 min-h-11 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-base text-ink focus:border-ink focus:outline-none"
                 />
                 {error ? (
-                    <p id={errorId} role="alert" className="mt-2 text-base text-rose-text">
+                    <p id={errorId} role="alert" className="mt-2 text-base text-plum">
                         {error}
                     </p>
                 ) : (
@@ -139,7 +139,7 @@ export function NameFixButton({
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen(true)}
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink/40 transition hover:bg-cream/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink/40 transition hover:bg-linen/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
                 <Pencil size={16} aria-hidden="true" />
             </button>
@@ -160,7 +160,7 @@ export function NameFixButton({
 /** Sage tag under an official name while a suggested fix waits for review. */
 export function NameFixTag({ name }: { name: string }) {
     return (
-        <span className="inline-block max-w-full rounded-xs border border-sage/40 bg-sage/15 px-2 text-sm text-ink">
+        <span className="inline-block max-w-full rounded-xs border border-olive/40 bg-olive/10 px-2 text-sm text-ink">
             Fix sent: {name}
         </span>
     );

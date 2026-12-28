@@ -9,11 +9,11 @@ export function HomeQaSection() {
     return (
         <section
             id="qa"
-            className="bg-cream/40 py-20 border-y border-taupe/10"
+            className="bg-linen/40 py-20 border-y border-taupe/10"
         >
             <div className="section-shell">
                 <div className="reveal mb-12 text-center max-w-xl mx-auto">
-                    <p className="text-label uppercase tracking-[0.24em] text-rose-text font-medium">In Conversation</p>
+                    <p className="text-label uppercase tracking-[0.24em] text-apricot font-medium">In Conversation</p>
                     <h2 className="mt-2 font-display text-5xl md:text-6xl text-ink">Q&A</h2>
                     <p className="mt-3 font-serif italic text-base text-ink/75">A few quiet truths & stories along the way</p>
                 </div>
@@ -23,14 +23,14 @@ export function HomeQaSection() {
                         {content.qa.map((item, index) => (
                             <article
                                 key={`${index}-${item.question}`}
-                                className="p-8 md:p-10 flex flex-col justify-between transition-colors duration-300 hover:bg-cream/20"
+                                className="p-8 md:p-10 flex flex-col justify-between transition-colors duration-300 hover:bg-linen/20"
                             >
                                 <div>
                                     <div className="flex items-center gap-3">
-                                        <span className="font-serif text-sm tracking-[0.2em] text-gold uppercase">
+                                        <span className="font-serif text-sm tracking-[0.2em] text-apricot uppercase">
                                             {numerals[index] ?? `0${index + 1}`}
                                         </span>
-                                        <span className="h-px w-6 bg-gold/40" />
+                                        <span className="h-px w-6 bg-bloom-coral/40" />
                                     </div>
                                     <h3 className="mt-6 font-serif italic text-2xl text-ink leading-snug">
                                         "{item.question}"

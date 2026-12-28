@@ -72,7 +72,7 @@ describe("RsvpForm", () => {
 
         expect(onSubmit).not.toHaveBeenCalled();
         const alert = screen.getByRole("alert");
-        expect(alert.className).toContain("text-rose-text");
+        expect(alert.className).toContain("text-plum");
         expect(alert).toHaveTextContent(
             "Please enter the name of the person submitting this RSVP.",
         );
@@ -238,7 +238,7 @@ describe("RsvpForm", () => {
             expect(screen.getAllByRole("button", { name: /^Fix how/ })).toHaveLength(1);
         });
 
-        it("saves the fix straight away, leaves the name alone and shows a sage tag", async () => {
+        it("saves the fix straight away, leaves the name alone and shows an olive tag", async () => {
             const onSuggestNameFix = sendFix();
             const onSubmit = vi.fn();
             render(

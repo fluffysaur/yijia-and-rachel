@@ -140,13 +140,13 @@ function CategoryList(props: RailProps & { sheet?: boolean }) {
                                 onClick={() => (props.onChoose ?? props.onSelect)(entry.filter)}
                                 className={`block min-h-11 w-full cursor-pointer px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                                     props.sheet
-                                        ? `rounded-none border-b border-taupe/15 px-4 ${checked ? "bg-cream" : "hover:bg-cream/40"}`
+                                        ? `rounded-none border-b border-taupe/15 px-4 ${checked ? "bg-linen" : "hover:bg-linen/40"}`
                                         : `rounded-xs border ${
                                               dropping
-                                                  ? "border-ink bg-cream"
+                                                  ? "border-ink bg-linen"
                                                   : checked
-                                                    ? "border-taupe/30 bg-cream/60"
-                                                    : "border-transparent hover:bg-cream/40"
+                                                    ? "border-taupe/30 bg-linen/60"
+                                                    : "border-transparent hover:bg-linen/40"
                                           }`
                                 }`}
                             >

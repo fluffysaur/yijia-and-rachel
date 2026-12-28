@@ -14,7 +14,7 @@ import type { AdminInviteRow } from "../types";
 import { cardLabelClass, cardValueClass } from "./tableStyles";
 import { controlHeightClass, controlPadYClass, iconControlClass } from "../controlStyles";
 
-type TagTone = "neutral" | "rose" | "sage";
+type TagTone = "neutral" | "apricot" | "olive";
 
 /** Outlined charcoal folio count tag for category headers (lining sans numerals so counts stay crisp beside serif titles). */
 export function CategoryCountBadge({ count, surface = "ivory" }: { count: number; surface?: "ivory" | "white" }) {
@@ -31,8 +31,8 @@ export function CategoryCountBadge({ count, surface = "ivory" }: { count: number
 
 const tagToneClass: Record<TagTone, string> = {
     neutral: "border-taupe/30 bg-white/80 text-ink/70",
-    rose: "border-rose/30 bg-blush/30 text-rose-text",
-    sage: "border-sage/40 bg-sage/15 text-ink",
+    apricot: "border-apricot/30 bg-blush text-apricot",
+    olive: "border-olive/40 bg-olive/10 text-ink",
 };
 
 /** Small hairline tag (+1, Child, Mixed, Has RSVP, Arrived, Pending) in the admin table text size, sentence case. */
@@ -48,7 +48,7 @@ export function TableTag({ tone = "neutral", className = "", ...props }: { tone?
 /** Marks an invite where a guest suggested how their name should be written, until an admin settles it. */
 export function NameFixBadge({ row }: { row: { guests: Pick<InviteGuest, "suggestedName">[] } }) {
     if (!row.guests.some((guest) => guest.suggestedName)) return null;
-    return <TableTag tone="sage">Name fix</TableTag>;
+    return <TableTag tone="olive">Name fix</TableTag>;
 }
 
 /** The named kids of an invite ("Millie, Lexi") beside its name; nothing when none are named. */
@@ -72,7 +72,7 @@ export function SlotTag({
 }) {
     if (!guest.isPlusOne) return null;
     return (
-        <TableTag tone="rose" className={className}>
+        <TableTag tone="apricot" className={className}>
             {guest.slotType === "child" ? "Child" : "+1"}
         </TableTag>
     );
@@ -99,9 +99,9 @@ export function CardField({
 const dotClass = "inline-block size-2 shrink-0 rounded-full";
 
 const statusDotClass: Record<InviteStatusKind, string> = {
-    rsvped: "bg-sage-deep",
-    declined: "bg-rose",
-    partial: "bg-gold",
+    rsvped: "bg-olive-mid",
+    declined: "bg-plum",
+    partial: "bg-bloom-coral",
     invited: "bg-taupe",
     notInvited: "border border-taupe bg-transparent",
 };
@@ -243,10 +243,10 @@ export function NotInvitedTag({ onClick, className = "" }: { onClick: () => void
 export function NotionChangedTag() {
     return (
         <span
-            className="inline-flex items-center gap-2 text-table text-rose-text"
+            className="inline-flex items-center gap-2 text-table text-apricot"
             title="Edited in Notion. Open ⋯ › Review Notion edits."
         >
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-rose" />
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-apricot" />
             Notion changed
         </span>
     );
@@ -270,7 +270,7 @@ export function RemoveSlotButton({ slotType, onClick }: { slotType?: string; onC
             aria-label={label}
             title={label}
             onClick={onClick}
-            className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center text-ink/60 transition hover:text-rose-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+            className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center text-ink/60 transition hover:text-plum focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
         >
             <X size={16} aria-hidden="true" />
         </button>
@@ -288,7 +288,7 @@ export function RemoveSlotConfirm({
     onRemove: () => void;
 }) {
     return (
-        <div className="rounded-xs border border-rose/30 bg-rose/10 p-4" role="status">
+        <div className="rounded-xs border border-plum/30 bg-bloom-blush p-4" role="status">
             <p className="text-base leading-relaxed text-ink">
                 {`This ${slotType === "child" ? "child" : "+1"} has a name or a reply. Removing them deletes it.`}
             </p>
@@ -305,7 +305,7 @@ export function RemoveSlotConfirm({
 }
 
 const statusIcons: Record<TableStatusKind, { icon: LucideIcon; className: string }> = {
-    replied: { icon: Check, className: "text-sage-text" },
+    replied: { icon: Check, className: "text-olive" },
     waiting: { icon: Clock, className: "text-taupe" },
     notInvited: { icon: Circle, className: "text-taupe" },
 };
@@ -351,7 +351,7 @@ export function InviteStatusCell({
     );
 }
 
-/** A small dot by an invite's name: solid rose when Notion edited it, hollow when it is not in Notion yet. */
+/** A small dot by an invite's name: solid apricot when Notion edited it, hollow when it is not in Notion yet. */
 export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" | "notionSyncPending"> }) {
     if (row.notionChanged) {
         return (
@@ -359,7 +359,7 @@ export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" |
                 role="img"
                 aria-label="Changed in Notion"
                 title="Edited in Notion. Open ⋯ › Review Notion edits."
-                className={`${dotClass} bg-rose`}
+                className={`${dotClass} bg-apricot`}
             />
         );
     }
@@ -369,7 +369,7 @@ export function NotionDot({ row }: { row: Pick<AdminInviteRow, "notionChanged" |
                 role="img"
                 aria-label="Not in Notion yet"
                 title="Press Update Notion to send this change."
-                className={`${dotClass} border border-rose bg-transparent`}
+                className={`${dotClass} border border-apricot bg-transparent`}
             />
         );
     }

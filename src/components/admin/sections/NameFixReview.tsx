@@ -39,7 +39,7 @@ export function NameFixReview({
     };
 
     return (
-        <div role="group" aria-label={`Name fix for ${guestName}`} className="border border-sage/40 bg-sage/10 p-3">
+        <div role="group" aria-label={`Name fix for ${guestName}`} className="border border-olive/40 bg-olive/5 p-3">
             <p className={cardLabelClass}>
                 Name fix · on the list as <span className="font-semibold text-ink">{guestName}</span>
             </p>
@@ -55,7 +55,7 @@ export function NameFixReview({
                 className={`mt-2 ${controlHeightClass} ${controlPadYClass} w-full rounded-xs border border-taupe/20 bg-white px-3 text-base text-ink focus:border-ink focus:outline-none`}
             />
             {error ? (
-                <p role="alert" className="mt-2 text-table text-rose-text">
+                <p role="alert" className="mt-2 text-table text-plum">
                     {error}
                 </p>
             ) : null}

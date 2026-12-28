@@ -237,7 +237,7 @@ export function AdminContentTab() {
 
     if (status === "error" || !result) {
         return (
-            <div role="alert" className="mt-8 rounded-xs border border-rose/30 bg-rose/10 p-6">
+            <div role="alert" className="mt-8 rounded-xs border border-plum/30 bg-bloom-blush p-6">
                 <p className="font-display text-2xl text-ink">Couldn&apos;t load the site content</p>
                 <p className="mt-2 text-base text-ink/80">Nothing has changed. Check your connection and try again.</p>
                 <Button type="button" className="mt-4" onClick={() => setAttempt((value) => value + 1)}>
@@ -257,14 +257,14 @@ export function AdminContentTab() {
                     const selected = isWide && section.key === activeKey;
                     const body = (
                         <>
-                            <span aria-hidden="true" className="w-10 shrink-0 font-display text-2xl text-rose-text">
+                            <span aria-hidden="true" className="w-10 shrink-0 font-display text-2xl text-apricot">
                                 {section.numeral}
                             </span>
                             <span className="min-w-0 flex-1">
                                 <span className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
                                     {section.label}
                                     {section.key === "dinner" ? (
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-sage-text">
+                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-olive">
                                             Dinner guests only
                                         </span>
                                     ) : null}
@@ -284,8 +284,8 @@ export function AdminContentTab() {
                                 aria-current={selected ? "true" : undefined}
                                 onClick={() => requestLeave(section.key)}
                                 className={clsx(
-                                    "flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-4 text-left transition-colors duration-300 hover:bg-cream/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                                    selected && "bg-cream/60",
+                                    "flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-4 text-left transition-colors duration-300 hover:bg-linen/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                                    selected && "bg-linen/60",
                                 )}
                             >
                                 {body}
@@ -315,8 +315,8 @@ export function AdminContentTab() {
                     </Button>
                 </div>
                 {conflict ? (
-                    <div role="alert" className="mb-6 rounded-xs border border-rose/30 bg-rose/10 p-4">
-                        <p className="text-base font-medium text-rose-text">
+                    <div role="alert" className="mb-6 rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                        <p className="text-base font-medium text-plum">
                             {conflict.loaded ? "The latest version is loaded. Reapply your edits below if you still want them." : conflict.message}
                         </p>
                         <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">Your edits, to reapply</p>
@@ -365,8 +365,8 @@ export function AdminContentTab() {
                         onChange={replaceDraft}
                     />
                 )}
-                <div className="sticky bottom-0 -mx-4 mt-8 flex flex-wrap items-center gap-3 border-t border-taupe/20 bg-cream px-4 py-3 md:mx-0 md:bg-white">
-                    <p className={clsx("min-w-0 flex-1 text-sm", dirty ? "font-semibold text-rose-text" : "text-ink/80")}>
+                <div className="sticky bottom-0 -mx-4 mt-8 flex flex-wrap items-center gap-3 border-t border-taupe/20 bg-linen px-4 py-3 md:mx-0 md:bg-white">
+                    <p className={clsx("min-w-0 flex-1 text-sm", dirty ? "font-semibold text-plum" : "text-ink/80")}>
                         {dirty ? `${changes.length} ${changes.length === 1 ? "change" : "changes"}` : "No changes yet"}
                     </p>
                     {dirty ? (
@@ -398,7 +398,7 @@ export function AdminContentTab() {
             ) : activeKey && editor ? (
                 <section
                     aria-label={`Edit ${activeInfo?.label ?? ""}`}
-                    className="fixed inset-0 z-40 overflow-y-auto bg-cream px-4 pb-0 pt-6"
+                    className="fixed inset-0 z-40 overflow-y-auto bg-linen px-4 pb-0 pt-6"
                 >
                     {editor}
                 </section>

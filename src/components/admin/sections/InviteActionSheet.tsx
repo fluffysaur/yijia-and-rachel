@@ -9,7 +9,7 @@ import { KidsNames, StatusIcon } from "./inviteEditorParts";
 import { NameFixReview, type NameFixDecision } from "./NameFixReview";
 
 const actionClass =
-    "flex min-h-12 w-full cursor-pointer items-center border-t border-taupe/15 px-1 text-left text-base text-ink transition hover:bg-cream/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40";
+    "flex min-h-12 w-full cursor-pointer items-center border-t border-taupe/15 px-1 text-left text-base text-ink transition hover:bg-linen/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40";
 
 /** Phone bottom sheet with everything you can do to one invite; opened by tapping its row. */
 export function InviteActionSheet({
@@ -137,7 +137,7 @@ export function InviteActionSheet({
                     {onDelete ? (
                         <button
                             type="button"
-                            className={`${actionClass} text-rose-text`}
+                            className={`${actionClass} text-plum`}
                             onClick={() => setConfirmingDelete(true)}
                         >
                             Delete invite
@@ -145,7 +145,7 @@ export function InviteActionSheet({
                     ) : null}
                 </div>
                 {confirmingDelete && onDelete ? (
-                    <div role="alertdialog" aria-label="Confirm delete" className="mt-4 border border-rose/30 bg-rose/10 p-4">
+                    <div role="alertdialog" aria-label="Confirm delete" className="mt-4 border border-plum/30 bg-bloom-blush p-4">
                         <p className="text-base text-ink">Remove this invite and its replies?</p>
                         <div className="mt-3 flex gap-2">
                             <Button variant="secondary" className="flex-1 px-4" onClick={() => setConfirmingDelete(false)}>

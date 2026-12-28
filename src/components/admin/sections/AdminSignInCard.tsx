@@ -20,10 +20,10 @@ export function AdminSignInCard({
 }) {
     return (
         <section className="relative max-w-md rounded-xs border border-taupe/15 bg-white/95 p-6 shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10">
-            <Lock className="mb-4 text-rose" />
+            <Lock className="mb-4 text-plum" />
             <div className="grid gap-3">
                 {demoMode ? (
-                    <p className="rounded-xs border border-gold/20 bg-gold/10 px-3 py-2 text-sm text-taupe">
+                    <p className="rounded-xs border border-bloom-coral/20 bg-bloom-coral/10 px-3 py-2 text-sm text-taupe">
                         Supabase is not configured. Use the static admin password from your environment.
                     </p>
                 ) : (
@@ -48,7 +48,7 @@ export function AdminSignInCard({
                 </Button>
             </div>
             {message ? (
-                <p role="alert" className="mt-3 text-sm font-medium text-rose-text">
+                <p role="alert" className="mt-3 text-sm font-medium text-plum">
                     {message}
                 </p>
             ) : null}
