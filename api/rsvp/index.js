@@ -1,10 +1,19 @@
 // Guest RSVP read and submit. The invite always comes from the signed session, never the request,
 // so a guest can only see or change their own invite. Replaces the anon-callable Supabase RPCs.
+import {
+  cleanReply,
+  readGeneralInviteIdOf,
+  readGuestGeneralInvite,
+  replyMessages,
+  saveGeneralReply,
+} from "../admin/_lib/generalInvites.js";
+import { replyFromDraft } from "../admin/_lib/generalReply.js";
 import { markNotionPending } from "../admin/_lib/notionPush.js";
-import { jsonMethod, readBearerSession } from "../admin/_lib/session.js";
-import { getServiceClient, mapInviteGroup, mapResponse } from "../admin/_lib/supabase.js";
+import { isRateLimited, recordFailedAttempt, replyLimitKey, sendRateLimited } from "../admin/_lib/rateLimit.js";
+import { createSessionToken, jsonMethod, readBearerSession } from "../admin/_lib/session.js";
+import { getServiceClient, mapInviteGroup, mapResponse, readInviteRole } from "../admin/_lib/supabase.js";
 
-// Only what the RSVP form needs: no admin notes, remarks, table names or Notion ids.
+// Only what the RSVP form needs: no admin notes, mobile number, remarks, table names or Notion ids.
 export function toGuestInvite(invite) {
   return {
     id: invite.id,
@@ -14,6 +23,7 @@ export function toGuestInvite(invite) {
     notes: null,
     hasSubmitted: invite.hasSubmitted,
     notionGroupKey: null,
+    generalInviteId: invite.generalInviteId,
     guests: invite.guests.map((guest) => ({
       id: guest.id,
       sortOrder: guest.sortOrder,
@@ -33,6 +43,9 @@ export function toGuestInvite(invite) {
       notionPageId: null,
       tableName: null,
       suggestedName: guest.suggestedName,
+      childAge: guest.childAge,
+      churchRequest: guest.churchRequest,
+      dinnerRequest: guest.dinnerRequest,
     })),
   };
 }
@@ -50,6 +63,10 @@ async function readInviteWithRsvp(supabase, inviteGroupId) {
   if (!inviteRow) return null;
 
   return {
+    // The rules for changing a reply that came through a general link.
+    ...(inviteRow.general_invite_id
+      ? { generalInvite: await readGuestGeneralInvite(supabase, inviteRow.general_invite_id) }
+      : {}),
     inviteGroup: toGuestInvite(mapInviteGroup({ ...inviteRow, has_submitted: Boolean(rsvpRow) }, guestRows ?? [])),
     rsvp: rsvpRow ? mapResponse(rsvpRow) : null,
   };
@@ -103,6 +120,53 @@ async function saveNameSuggestion(supabase, inviteGroupId, body) {
   return null;
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Save a general reply unless this connection has sent too many. Answers the request and returns null on failure. */
+async function saveReply(req, res, supabase, options) {
+  const limitKey = replyLimitKey(req);
+  if (await isRateLimited(supabase, limitKey)) {
+    sendRateLimited(res, replyMessages.rateLimited);
+    return null;
+  }
+  await recordFailedAttempt(supabase, limitKey);
+  const saved = await saveGeneralReply(supabase, options);
+  if (!saved.error) return saved;
+  res.status(saved.status).json({ error: saved.error });
+  return null;
+}
+
+/** A guest on a general link who has no invite yet: GET the link's rules, POST the reply that creates the invite. */
+async function handleGeneralInvite(req, res, supabase, generalInviteId) {
+  if (req.method === "GET") {
+    const generalInvite = await readGuestGeneralInvite(supabase, generalInviteId);
+    if (generalInvite) res.status(200).json({ generalInvite });
+    else res.status(404).json({ error: replyMessages.missing });
+    return;
+  }
+
+  // The key makes a double tap or a retry after a lost answer return the first invite.
+  const submissionKey = req.body?.submissionKey;
+  if (req.method !== "POST" || typeof submissionKey !== "string" || !uuidPattern.test(submissionKey)) {
+    res.status(400).json({ error: "Your reply could not be read. Please reload and try again." });
+    return;
+  }
+  const saved = await saveReply(req, res, supabase, {
+    generalInviteId,
+    submissionKey,
+    createReply: () => cleanReply(req.body),
+  });
+  if (!saved) return;
+
+  const role = await readInviteRole(supabase, saved.inviteGroupId);
+  res.status(saved.alreadySaved ? 200 : 201).json({
+    ...(await readInviteWithRsvp(supabase, saved.inviteGroupId)),
+    session: createSessionToken(role, String(saved.inviteGroupId)),
+    invitePassword: saved.invitePassword,
+    alreadySaved: saved.alreadySaved,
+  });
+}
+
 export default async function handler(req, res) {
   if (!jsonMethod(req, res, ["GET", "POST", "PATCH"])) return;
 
@@ -111,13 +175,35 @@ export default async function handler(req, res) {
     res.status(401).json({ error: "Your session has expired. Please sign in again." });
     return;
   }
-  if (!session.inviteGroupId) {
+  if (!session.inviteGroupId && !session.generalInviteId) {
     res.status(403).json({ error: "Sign in with your invite password to RSVP." });
     return;
   }
 
   try {
     const supabase = getServiceClient();
+
+    if (!session.inviteGroupId) {
+      await handleGeneralInvite(req, res, supabase, session.generalInviteId);
+      return;
+    }
+
+    const generalInviteId = req.method === "POST" ? await readGeneralInviteIdOf(supabase, session.inviteGroupId) : null;
+    if (generalInviteId) {
+      // Changing a reply that came through a general link follows the link's rules. The older form sends `guests`.
+      const saved = await saveReply(req, res, supabase, {
+        generalInviteId,
+        inviteGroupId: session.inviteGroupId,
+        createReply: (current) =>
+          Array.isArray(req.body?.people)
+            ? cleanReply(req.body)
+            : {
+                ...replyFromDraft(current, cleanGuests(req.body?.guests)),
+                generalNotes: typeof req.body?.generalNotes === "string" ? req.body.generalNotes.trim() : "",
+              },
+      });
+      if (!saved) return;
+    }
 
     if (req.method === "PATCH") {
       const failure = await saveNameSuggestion(supabase, session.inviteGroupId, req.body);
@@ -127,7 +213,7 @@ export default async function handler(req, res) {
       }
     }
 
-    if (req.method === "POST") {
+    if (req.method === "POST" && !generalInviteId) {
       const { error } = await supabase.rpc("submit_guest_rsvp", {
         payload: {
           invite_group_id: session.inviteGroupId,

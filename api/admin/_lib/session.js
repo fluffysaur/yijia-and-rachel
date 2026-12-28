@@ -24,16 +24,19 @@ function sign(payload) {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(role, inviteGroupId = null) {
+/** `generalInviteId` marks a guest on a general link who has not replied yet, so has no invite. */
+export function createSessionToken(role, inviteGroupId = null, generalInviteId = null) {
   if (!hasSessionSecret()) {
     throw new Error("SESSION_SECRET must be set to at least 32 characters.");
   }
   const expiresAt = Date.now() + (role === "admin" ? adminSessionDurationMs : guestSessionDurationMs);
-  const payload = base64UrlEncode(JSON.stringify({ role, expiresAt, inviteGroupId }));
+  const general = generalInviteId ? { generalInviteId } : {};
+  const payload = base64UrlEncode(JSON.stringify({ role, expiresAt, inviteGroupId, ...general }));
   return {
     role,
     expiresAt,
     inviteGroupId,
+    ...general,
     token: `${payload}.${sign(payload)}`,
   };
 }
@@ -60,6 +63,7 @@ export function verifySessionToken(token) {
       role: session.role,
       expiresAt: Number(session.expiresAt),
       inviteGroupId: typeof session.inviteGroupId === "string" ? session.inviteGroupId : null,
+      ...(typeof session.generalInviteId === "string" ? { generalInviteId: session.generalInviteId } : {}),
     };
   } catch {
     return null;

@@ -22,11 +22,16 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function requestSession(password: string, via: SignInSource): Promise<AccessSession> {
+  // Lets a general link reopen the reply this device already sent through it.
+  const current = via === "link" ? readAccessSession() : null;
   let response: Response;
   try {
     response = await fetch("/api/auth/login", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(current?.inviteGroupId ? { Authorization: `Bearer ${current.token}` } : {}),
+      },
       body: JSON.stringify(via === "link" ? { password, via } : { password }),
     });
   } catch {
@@ -38,6 +43,7 @@ async function requestSession(password: string, via: SignInSource): Promise<Acce
           expiresAt: number;
           token: string;
           inviteGroupId?: string | null;
+          generalInviteId?: string;
           error?: string;
       }
     | null;
@@ -52,6 +58,7 @@ async function requestSession(password: string, via: SignInSource): Promise<Acce
     expiresAt: payload.expiresAt,
     token: payload.token,
     inviteGroupId: payload.inviteGroupId ?? null,
+    ...(payload.generalInviteId ? { generalInviteId: payload.generalInviteId } : {}),
   };
 }
 

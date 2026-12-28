@@ -40,6 +40,15 @@ export function createInvitePassword(guestName = ""): string {
     return `${slug}-${num}`;
 }
 
+// No i, l, o, 0 or 1: people do sometimes type a link by hand.
+const LINK_CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/** The code of a general invite link: 16 random characters (about 79 bits), such as "k7mq-x2vd-9hrt-p4wc". */
+export function createLinkCode(): string {
+    const chars = Array.from({ length: 16 }, () => LINK_CODE_CHARS[randomInt(LINK_CODE_CHARS.length)]);
+    return [0, 4, 8, 12].map((start) => chars.slice(start, start + 4).join("")).join("-");
+}
+
 /** Generate one password for `guestName` that does not collide with `takenNormalized` (mutates the set). */
 export function createUniquePasswordForName(
     guestName = "",

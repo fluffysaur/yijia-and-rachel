@@ -113,6 +113,41 @@ describe("structure push (issue #91)", () => {
     expect(patches[1].body.properties["Church Kids"]).toEqual({ number: 2 });
   });
 
+  it("keeps requests from a general link, and the guest's mobile number, out of Notion (issue #172)", async () => {
+    const supabase = seed();
+    const mobile = "+6580000000";
+    const asked = { church_invited: false, dinner_invited: false, church_attending: false, dinner_attending: false, dinner_request: "requested" };
+    supabase.tables.invite_groups.forEach((group) => (group.mobile = mobile));
+    // g1: the +1 and one child have only asked; the other child is confirmed for lunch.
+    Object.assign(supabase.tables.invite_guests[1], { ...asked, custom_name: "Asked Adult", notion_page_id: "p1:plus_one:1" });
+    const kid = (id, order, name, values) => ({ id, invite_group_id: "g1", name: "Child", custom_name: name, is_plus_one: true, slot_type: "child", sort_order: order, notion_page_id: null, ...values });
+    supabase.tables.invite_guests.push(
+      kid("k1", 2, "Asked Child", asked),
+      kid("k2", 3, "Coming Child", { ...asked, church_invited: true, church_attending: true }),
+    );
+    // g2: a new invite whose main guest has only asked.
+    Object.assign(supabase.tables.invite_guests[2], asked);
+    supabase.tables.rsvp_responses.push({ id: "r1", invite_group_id: "g1" }, { id: "r2", invite_group_id: "g2" });
+
+    const { fetchImpl, calls } = notionApi();
+    const push = () => pushToNotion(supabase, { groupIds: ["g1", "g2"], includePlusOneName: true, includeStructure: true, gapMs: 0, fetchImpl });
+    expect(await push()).toMatchObject({ updated: 1, failed: 0 });
+    expect(await markNotionPending(supabase, { groupIds: ["g2"] })).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    const written = calls.find((call) => call.method === "PATCH" && call.url.endsWith("/pages/p1")).body.properties;
+    expect(written["Church Kids"]).toEqual({ number: 1 });
+    expect(written["Dinner Kids"]).toBeUndefined();
+    expect(written["Kids Names"].rich_text[0].text.content).toBe("Coming Child");
+    expect(JSON.stringify(calls)).not.toContain("Asked");
+
+    // Once approved, the invite gets its page like any other. The number still never leaves the website.
+    Object.assign(supabase.tables.invite_guests[2], { dinner_invited: true, dinner_attending: true, dinner_request: null });
+    expect(await markNotionPending(supabase, { groupIds: ["g2"] })).toBe(true);
+    await push();
+    expect(calls.filter((call) => call.method === "POST" && call.url.endsWith("/pages"))).toHaveLength(1);
+    expect(JSON.stringify(calls)).not.toContain("80000000");
+  });
+
   it("leaves Notion's Kids Names alone when the website has none or the same names", () => {
     const page = { properties: { "Kids Names": { rich_text: [{ plain_text: "Lexi, Millie" }] } } };
     expect(buildKidsNamesUpdate([null, ""], page)).toBeNull();
