@@ -21,6 +21,12 @@ function renderRsvpContent() {
     );
 }
 
+/** From the answer screen, through the check step, to the send button. */
+function send(label: "Submit RSVP" | "Save RSVP") {
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: label }));
+}
+
 describe("RsvpContent", () => {
     beforeEach(async () => {
         localStorage.clear();
@@ -50,17 +56,14 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByLabelText("Responder name")).toBeInTheDocument();
+            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        fireEvent.change(screen.getByLabelText("Responder name"), {
-            target: { value: "Alexandrina Montgomery-Featherstone" },
-        });
         const responseGroup = screen.getByRole("group", {
             name: "Response for Alexandrina Montgomery-Featherstone",
         });
         fireEvent.click(within(responseGroup).getByRole("button", { name: "Decline" }));
-        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+        send("Submit RSVP");
 
         await waitFor(() => {
             expect(screen.getByRole("status")).toHaveTextContent(
@@ -83,13 +86,14 @@ describe("RsvpContent", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Edit RSVP" }));
         expect(screen.queryByRole("status")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /^Change answers for/ }));
 
         // Update to attending and verify attending success copy
         const editGroup = screen.getByRole("group", {
             name: "Response for Alexandrina Montgomery-Featherstone",
         });
         fireEvent.click(within(editGroup).getByRole("button", { name: "Accept" }));
-        fireEvent.click(screen.getByRole("button", { name: "Save RSVP" }));
+        send("Save RSVP");
 
         await waitFor(() => {
             expect(screen.getByRole("status")).toHaveTextContent("RSVP updated.");
@@ -116,15 +120,12 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByLabelText("Responder name")).toBeInTheDocument();
+            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        fireEvent.change(screen.getByLabelText("Responder name"), {
-            target: { value: "Julian Vance" },
-        });
         const responseGroup = screen.getByRole("group", { name: "Response for Julian Vance" });
         fireEvent.click(within(responseGroup).getByRole("button", { name: "Accept" }));
-        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+        send("Submit RSVP");
 
         await waitFor(() => {
             expect(screen.getByRole("status")).toHaveTextContent(
@@ -155,18 +156,72 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByLabelText("Responder name")).toBeInTheDocument();
+            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        fireEvent.change(screen.getByLabelText("Responder name"), {
-            target: { value: "Julian Vance" },
-        });
         const responseGroup = screen.getByRole("group", { name: "Response for Julian Vance" });
         fireEvent.click(within(responseGroup).getByRole("button", { name: "Accept" }));
-        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+        send("Submit RSVP");
 
         const alert = await screen.findByRole("alert");
         expect(alert).toHaveTextContent("Unable to reach RSVP service.");
         expect(alert.className).toContain("text-plum");
+    });
+
+    async function signInAsPat(password: string) {
+        await seedDemoInvite({
+            groupName: "Pat Demo",
+            invitePassword: password,
+            guests: [{ name: "Pat Demo", churchInvited: true, dinnerInvited: true }],
+        });
+        const session = createDemoSessionForPassword(password);
+        if (!session) throw new Error("Expected demo session");
+        saveAccessSession(session);
+        renderRsvpContent();
+        await screen.findByRole("group", { name: "Response for Pat Demo" });
+    }
+
+    const answerAndTypeRemarks = () => {
+        fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "See you soon" } });
+    };
+
+    it("keeps typed answers when the deadline passes on this device", async () => {
+        // Timers can fire slightly before the clock reaches the time they were set for.
+        const setTimer = window.setTimeout.bind(window);
+        vi.spyOn(window, "setTimeout").mockImplementation(((run: () => void, delay = 0) =>
+            setTimer(run, delay > 20 ? delay - 20 : delay)) as typeof window.setTimeout);
+        await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 1500).toISOString() });
+        await signInAsPat("pat-deadline-fixture");
+        answerAndTypeRemarks();
+
+        expect(await screen.findByText(/These answers have not been sent/, {}, { timeout: 4000 })).toBeInTheDocument();
+        expect(screen.getByLabelText("Remarks")).toHaveValue("See you soon");
+        expect(screen.queryByRole("button", { name: "Submit RSVP" })).toBeNull();
+    });
+
+    it("waits in steps a browser timer can hold for a deadline months away", async () => {
+        const setTimer = vi.spyOn(window, "setTimeout");
+        await updateRsvpSettings({ rsvpDeadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString() });
+        await signInAsPat("pat-far-fixture");
+
+        const longest = 2 ** 31 - 1;
+        await waitFor(() => expect(setTimer.mock.calls.map(([, delay]) => delay)).toContain(longest));
+        expect(Math.max(...setTimer.mock.calls.map(([, delay]) => delay ?? 0))).toBe(longest);
+        expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
+    });
+
+    it("keeps typed answers when the server refuses a late reply", async () => {
+        await signInAsPat("pat-refused-fixture");
+        vi.spyOn(rsvpRepository, "submitGuestRsvp").mockRejectedValueOnce(
+            new Error("The RSVP deadline has passed. Please contact us for changes."),
+        );
+        answerAndTypeRemarks();
+        fireEvent.click(screen.getByRole("button", { name: "Submit RSVP" }));
+
+        expect(await screen.findByText(/These answers have not been sent/)).toBeInTheDocument();
+        expect(screen.getByLabelText("Remarks")).toHaveValue("See you soon");
+        expect(screen.queryByRole("button", { name: "Submit RSVP" })).toBeNull();
     });
 });

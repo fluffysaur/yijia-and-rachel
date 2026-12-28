@@ -18,6 +18,9 @@ import { useAuth } from "./auth/AuthContext";
 import { useSiteContent } from "./content/ContentContext";
 import type { InviteWithRsvp, RsvpDraft } from "../types/rsvp";
 
+/** Browsers fire a timer at once if it is set for longer than this (about 24.8 days). */
+const longestTimeoutMs = 2 ** 31 - 1;
+
 export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const { role, session, signOut } = useAuth();
     const rsvpModal = useContext(RsvpModalContext);
@@ -31,6 +34,9 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     );
     const [rsvpDeadline, setRsvpDeadline] = useState<string | null>(null);
     const [editingRsvp, setEditingRsvp] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    // The server has refused a reply as late, even if this device's clock disagrees.
+    const [serverClosed, setServerClosed] = useState(false);
     const [nowMs, setNowMs] = useState(() => Date.now());
 
     useEffect(() => {
@@ -65,14 +71,16 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             return;
         }
 
-        const timeoutMs = deadlineTime - Date.now();
-        if (timeoutMs <= 0) {
-            return;
-        }
-
-        const timeoutId = window.setTimeout(() => {
-            setNowMs(Date.now());
-        }, timeoutMs);
+        // Checks the clock each time it wakes: a timer can fire just early, and can't be set for months ahead.
+        const check = () => {
+            const now = Date.now();
+            if (now >= deadlineTime) {
+                setNowMs(now);
+                return;
+            }
+            timeoutId = window.setTimeout(check, Math.min(deadlineTime - now, longestTimeoutMs));
+        };
+        let timeoutId = window.setTimeout(check, 0);
 
         return () => window.clearTimeout(timeoutId);
     }, [rsvpDeadline]);
@@ -89,6 +97,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     setLoading(true);
                     setFeedback(null);
                     setEditingRsvp(false);
+                    setSubmitError(null);
                 }
                 return getInviteWithRsvp(directInviteGroupId);
             })
@@ -122,21 +131,19 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const handleSubmit = async (draft: RsvpDraft) => {
         if (!selected) return;
         if (!isRsvpOpen) {
-            setFeedback({
-                tone: "error",
-                text: "The RSVP deadline has passed. Please contact us for changes.",
-            });
+            setServerClosed(true);
             return;
         }
 
         const validation = validateRsvpDraft(selected.inviteGroup, draft);
         if (!validation.valid) {
-            setFeedback({ tone: "error", text: validation.errors.join(" ") });
+            setSubmitError(validation.errors.join(" "));
             return;
         }
 
         setSubmitting(true);
         setFeedback(null);
+        setSubmitError(null);
         try {
             const wasEditing = Boolean(selected.rsvp);
             const hasAttending = draft.guests.some(
@@ -160,17 +167,20 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                 signOut();
                 return;
             }
-            setFeedback({
-                tone: "error",
-                text: error instanceof Error ? error.message : "Unable to submit RSVP.",
-            });
+            const message = error instanceof Error ? error.message : "Unable to submit RSVP.";
+            if (/deadline has passed/i.test(message)) {
+                setServerClosed(true);
+                return;
+            }
+            setSubmitError(message);
         } finally {
             setSubmitting(false);
         }
     };
 
     const deadlineDate = rsvpDeadline ? new Date(rsvpDeadline) : null;
-    const isRsvpOpen = !deadlineDate || Number.isNaN(deadlineDate.getTime()) || nowMs < deadlineDate.getTime();
+    const isRsvpOpen =
+        !serverClosed && (!deadlineDate || Number.isNaN(deadlineDate.getTime()) || nowMs < deadlineDate.getTime());
     const deadlineLabel = deadlineDate && !Number.isNaN(deadlineDate.getTime())
         ? deadlineDate.toLocaleString([], {
               dateStyle: "medium",
@@ -184,9 +194,27 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             ? `You can edit this RSVP until ${deadlineLabel}.`
             : "You can update your RSVP anytime before RSVPs close.";
 
+    const detail = selected?.rsvp ? (
+        <RsvpDetail
+            inviteGroup={selected.inviteGroup}
+            rsvp={selected.rsvp}
+            canEdit={canEditSelectedRsvp}
+            lockedMessage={lockedMessage}
+            onSuggestNameFix={(guestId, name) => suggestGuestNameFix(selected.inviteGroup.id, guestId, name)}
+            onEdit={() => {
+                setFeedback(null);
+                setSubmitError(null);
+                setEditingRsvp(true);
+            }}
+        />
+    ) : null;
+
+    const showsForm = Boolean(selected && (!selected.rsvp || editingRsvp));
+
     return (
         <div className={compact ? "" : "section-shell max-w-4xl"}>
-            <div className="mb-8">
+            {/* The form is a narrow centred column, so its heading sits over it. */}
+            <div className={showsForm ? "mx-auto mb-8 max-w-xl" : "mb-8"}>
                 <p className="text-label uppercase tracking-[0.22em] text-apricot">RSVP</p>
                 <h1 className="mt-2 font-display text-5xl">Your Invite</h1>
             </div>
@@ -241,7 +269,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
 
             <div className="mt-8">
                 {selected?.rsvp ? (
-                    editingRsvp && canEditSelectedRsvp ? (
+                    editingRsvp ? (
                         <RsvpForm
                             key={`${selected.inviteGroup.id}:${selected.rsvp.updatedAt}`}
                             inviteGroup={selected.inviteGroup}
@@ -249,43 +277,35 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             onSubmit={handleSubmit}
                             submitting={submitting}
                             submitLabel="Save RSVP"
+                            submitError={submitError}
+                            closed={!isRsvpOpen}
+                            closedFallback={detail}
                             dinnerNote={dinnerNote}
                             onSuggestNameFix={(guestId, name) =>
                                 suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
                             }
                         />
                     ) : (
-                        <RsvpDetail
-                            inviteGroup={selected.inviteGroup}
-                            rsvp={selected.rsvp}
-                            canEdit={canEditSelectedRsvp}
-                            lockedMessage={lockedMessage}
-                            onSuggestNameFix={(guestId, name) =>
-                                suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
-                            }
-                            onEdit={() => {
-                                setFeedback(null);
-                                setEditingRsvp(true);
-                            }}
-                        />
+                        detail
                     )
                 ) : selected ? (
-                    isRsvpOpen ? (
-                        <RsvpForm
-                            key={selected.inviteGroup.id}
-                            inviteGroup={selected.inviteGroup}
-                            onSubmit={handleSubmit}
-                            submitting={submitting}
-                            dinnerNote={dinnerNote}
-                            onSuggestNameFix={(guestId, name) =>
-                                suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
-                            }
-                        />
-                    ) : (
-                        <section className="border border-plum/30 bg-bloom-blush p-5 text-small text-plum">
-                            The RSVP deadline has passed. Please contact us for changes.
-                        </section>
-                    )
+                    <RsvpForm
+                        key={selected.inviteGroup.id}
+                        inviteGroup={selected.inviteGroup}
+                        onSubmit={handleSubmit}
+                        submitting={submitting}
+                        submitError={submitError}
+                        closed={!isRsvpOpen}
+                        closedFallback={
+                            <section className="mx-auto max-w-xl border border-plum/30 bg-bloom-blush p-5 text-small text-plum">
+                                The RSVP deadline has passed. Please contact us for changes.
+                            </section>
+                        }
+                        dinnerNote={dinnerNote}
+                        onSuggestNameFix={(guestId, name) =>
+                            suggestGuestNameFix(selected.inviteGroup.id, guestId, name)
+                        }
+                    />
                 ) : null}
             </div>
         </div>
