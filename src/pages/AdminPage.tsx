@@ -304,16 +304,18 @@ export function AdminPage() {
         setEditModalError(null);
         let inviteSavedThisAttempt = false;
         try {
-            const updatedInvite = await trackSave(updateAdminInviteGroup({
-                id: editingRow.id,
-                invitePassword: String(editingRow.invitePassword ?? "").trim(),
-                guests: mappedGuests,
-                notes: editingRow.notes ?? "",
-                groupName: editingRow.groupName,
-                addGuests,
-                removeGuestIds,
-                ...(categoryChanged ? { category: nextCategory } : {}),
-            }));
+            const updatedInvite = await trackSave(
+                updateAdminInviteGroup({
+                    id: editingRow.id,
+                    invitePassword: String(editingRow.invitePassword ?? "").trim(),
+                    guests: mappedGuests,
+                    notes: editingRow.notes ?? "",
+                    groupName: editingRow.groupName,
+                    addGuests,
+                    removeGuestIds,
+                    ...(categoryChanged ? { category: nextCategory } : {}),
+                }),
+            );
             inviteSavedThisAttempt = true;
             hasPartialEditSaveRef.current = true;
             if (updatedInvite) {
@@ -456,15 +458,17 @@ export function AdminPage() {
 
     /** Accept (renames the guest, flagging the invite for Notion) or dismiss a guest's suggested name fix. */
     const resolveNameFix = async (row: AdminInviteRow, guest: InviteGuest, decision: NameFixDecision) => {
-        const saved = await trackSave(updateAdminInviteGroup({
-            id: row.id,
-            invitePassword: row.invitePassword ?? "",
-            notes: row.notes ?? "",
-            guests: [],
-            ...(decision.type === "accept"
-                ? { acceptNameFixes: [{ guestId: guest.id, name: decision.name }] }
-                : { dismissNameFixGuestIds: [guest.id] }),
-        }));
+        const saved = await trackSave(
+            updateAdminInviteGroup({
+                id: row.id,
+                invitePassword: row.invitePassword ?? "",
+                notes: row.notes ?? "",
+                guests: [],
+                ...(decision.type === "accept"
+                    ? { acceptNameFixes: [{ guestId: guest.id, name: decision.name }] }
+                    : { dismissNameFixGuestIds: [guest.id] }),
+            }),
+        );
         setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
         void reloadLinks();
         setSummary((current) =>
@@ -480,26 +484,28 @@ export function AdminPage() {
     ) => {
         setMessage(null);
         try {
-            const saved = await trackSave(updateAdminInviteGroup({
-                id: row.id,
-                invitePassword: row.invitePassword ?? "",
-                notes: row.notes ?? "",
-                guests: [
-                    {
-                        id: guest.id,
-                        customName: guest.customName,
-                        churchAttending: guest.churchAttending,
-                        dinnerAttending: guest.dinnerAttending,
-                        dinnerMeal: guest.dinnerMeal,
-                        dietaryPreference: guest.dietaryPreference,
-                        remarks: guest.remarks,
-                        churchCheckedIn: guest.churchCheckedIn,
-                        dinnerCheckedIn: guest.dinnerCheckedIn,
-                        churchInvited: event === "church" ? value : guest.churchInvited,
-                        dinnerInvited: event === "dinner" ? value : guest.dinnerInvited,
-                    },
-                ],
-            }));
+            const saved = await trackSave(
+                updateAdminInviteGroup({
+                    id: row.id,
+                    invitePassword: row.invitePassword ?? "",
+                    notes: row.notes ?? "",
+                    guests: [
+                        {
+                            id: guest.id,
+                            customName: guest.customName,
+                            churchAttending: guest.churchAttending,
+                            dinnerAttending: guest.dinnerAttending,
+                            dinnerMeal: guest.dinnerMeal,
+                            dietaryPreference: guest.dietaryPreference,
+                            remarks: guest.remarks,
+                            churchCheckedIn: guest.churchCheckedIn,
+                            dinnerCheckedIn: guest.dinnerCheckedIn,
+                            churchInvited: event === "church" ? value : guest.churchInvited,
+                            dinnerInvited: event === "dinner" ? value : guest.dinnerInvited,
+                        },
+                    ],
+                }),
+            );
             setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
             void reloadLinks();
         } catch (error) {
@@ -510,13 +516,15 @@ export function AdminPage() {
     const removeGuest = async (row: AdminInviteRow, guest: InviteGuest) => {
         setMessage(null);
         try {
-            const saved = await trackSave(updateAdminInviteGroup({
-                id: row.id,
-                invitePassword: row.invitePassword ?? "",
-                notes: row.notes ?? "",
-                guests: [],
-                removeGuestIds: [guest.id],
-            }));
+            const saved = await trackSave(
+                updateAdminInviteGroup({
+                    id: row.id,
+                    invitePassword: row.invitePassword ?? "",
+                    notes: row.notes ?? "",
+                    guests: [],
+                    removeGuestIds: [guest.id],
+                }),
+            );
             setRows((current) => current.map((item) => (item.id === row.id ? { ...item, ...saved, rsvp: item.rsvp } : item)));
             void reloadLinks();
             setSummary(await getAdminSummary());
