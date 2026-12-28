@@ -1,5 +1,5 @@
 {
-  "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in main|release-please--*) exit 1;; *) exit 0;; esac'",
+  "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in main|feat/redesign|release-please--*) exit 1;; *) exit 0;; esac'",
   "rewrites": [
     { "source": "/invite", "destination": "/invite.html" },
     { "source": "/((?!api/.*).*)", "destination": "/" }
