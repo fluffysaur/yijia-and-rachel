@@ -15,25 +15,21 @@ interface Particle {
   flipAngle: number;
   flipSpeed: number;
   opacity: number;
-  type: "petal" | "leaf";
   colorIdx: number;
 }
 
+// The bloom-* decoration colours from styles.css, each with a deeper edge so pale petals still show on ivory.
 const PETAL_COLORS = [
-  { main: "rgba(243, 216, 210, ", shadow: "rgba(212, 155, 149, " }, // blush
-  { main: "rgba(248, 226, 220, ", shadow: "rgba(224, 172, 166, " }, // soft peach-blush
-  { main: "rgba(255, 243, 238, ", shadow: "rgba(235, 195, 188, " }, // ivory-blush
-];
-
-const LEAF_COLORS = [
-  { main: "rgba(190, 201, 183, ", vein: "rgba(138, 153, 130, " }, // sage
-  { main: "rgba(175, 189, 167, ", vein: "rgba(122, 138, 114, " }, // muted olive
-  { main: "rgba(206, 216, 200, ", vein: "rgba(152, 168, 145, " }, // soft light sage
+  { main: "rgba(255, 238, 238, ", shadow: "rgba(244, 190, 190, " }, // blush
+  { main: "rgba(252, 234, 144, ", shadow: "rgba(240, 206, 96, " }, // butter
+  { main: "rgba(255, 190, 166, ", shadow: "rgba(255, 164, 129, " }, // coral
+  { main: "rgba(250, 204, 246, ", shadow: "rgba(232, 164, 226, " }, // lilac
+  { main: "rgba(248, 164, 214, ", shadow: "rgba(239, 95, 185, " }, // peony
 ];
 
 interface BotanicalFallingLeavesProps {
   className?: string;
-  /** How many petals and leaves; defaults to the hero's ambient density. */
+  /** How many petals; defaults to the hero's ambient density. */
   count?: { mobile: number; desktop: number };
   /** Fall once from above the frame and stop, instead of drifting forever (the invite envelope's lift). */
   once?: boolean;
@@ -86,11 +82,10 @@ export function BotanicalFallingLeaves({
     const particles: (Particle | null)[] = [];
 
     const createParticle = (initialY?: number): Particle => {
-      const isPetal = Math.random() > 0.4;
       return {
         x: Math.random() * width,
         y: initialY !== undefined ? initialY : Math.random() * height,
-        size: isPetal ? 14 + Math.random() * 10 : 12 + Math.random() * 10,
+        size: 12 + Math.random() * 10,
         speedY: 0.5 + Math.random() * 0.7,
         speedX: -0.2 + Math.random() * 0.4,
         swayAngle: Math.random() * Math.PI * 2,
@@ -100,9 +95,8 @@ export function BotanicalFallingLeaves({
         rotationSpeed: (Math.random() - 0.5) * 0.015,
         flipAngle: Math.random() * Math.PI * 2,
         flipSpeed: 0.01 + Math.random() * 0.02,
-        opacity: 0.55 + Math.random() * 0.35,
-        type: isPetal ? "petal" : "leaf",
-        colorIdx: Math.floor(Math.random() * 3),
+        opacity: 0.4 + Math.random() * 0.3,
+        colorIdx: Math.floor(Math.random() * PETAL_COLORS.length),
       };
     };
 
@@ -147,37 +141,6 @@ export function BotanicalFallingLeaves({
       ctx.restore();
     };
 
-    const drawLeaf = (p: Particle) => {
-      const colors = LEAF_COLORS[p.colorIdx];
-      const s = p.size;
-
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rotation);
-      ctx.scale(Math.cos(p.flipAngle), 1);
-
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.75);
-      ctx.bezierCurveTo(s * 0.42, -s * 0.35, s * 0.42, s * 0.35, 0, s * 0.75);
-      ctx.bezierCurveTo(-s * 0.42, s * 0.35, -s * 0.42, -s * 0.35, 0, -s * 0.75);
-      ctx.closePath();
-
-      const grad = ctx.createLinearGradient(0, -s * 0.75, 0, s * 0.75);
-      grad.addColorStop(0, `${colors.main}${p.opacity})`);
-      grad.addColorStop(1, `${colors.vein}${p.opacity * 0.9})`);
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.6);
-      ctx.lineTo(0, s * 0.65);
-      ctx.strokeStyle = `${colors.vein}${p.opacity * 0.6})`;
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-
-      ctx.restore();
-    };
-
     const render = () => {
       if (!isVisible) {
         animId = requestAnimationFrame(render);
@@ -209,11 +172,7 @@ export function BotanicalFallingLeaves({
           p.x = -20;
         }
 
-        if (p.type === "petal") {
-          drawPetal(p);
-        } else {
-          drawLeaf(p);
-        }
+        drawPetal(p);
       }
 
       if (once && particles.every((particle) => particle === null)) return;

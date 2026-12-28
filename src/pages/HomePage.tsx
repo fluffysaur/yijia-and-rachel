@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { GalleryModal } from "../components/GalleryModal";
-import { BotanicalDivider } from "../components/decorations/BotanicalDivider";
 import {
     HomeContactSection,
     HomeEventsSection,
@@ -84,13 +83,9 @@ function HomeContent() {
             )}
             <main className="bg-ivory">
                 <HomeHeroSection onOpenRsvp={openRsvp} />
-                <BotanicalDivider />
                 <HomeStorySection />
-                <BotanicalDivider />
                 <HomeEventsSection />
-                <BotanicalDivider />
                 <HomeGallerySection onOpenImage={setActiveGalleryIndex} />
-                <BotanicalDivider />
                 <HomeQaSection />
                 <HomeFaqSection
                     openFaqItems={openFaqItems}
