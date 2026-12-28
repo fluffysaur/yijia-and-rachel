@@ -7,10 +7,7 @@ const variants = {
   secondary: "border border-olive/50 bg-ivory/90 text-olive hover:border-olive hover:bg-linen transition-all duration-300",
   // Destructive actions such as removing an invite.
   danger: "border border-plum bg-plum text-white shadow-xs hover:bg-plum/85 transition-all duration-300",
-  ghost: "text-olive hover:bg-linen transition-colors duration-300",
-  // For dark backdrops such as the invite envelope's evening stage.
-  inverse: "border border-ivory/30 text-ivory hover:bg-ivory/10 transition-colors duration-300",
-  light: "border border-ivory bg-ivory text-ink hover:bg-linen hover:border-linen transition-colors duration-300"
+  ghost: "text-olive hover:bg-linen transition-colors duration-300"
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

@@ -2,16 +2,8 @@ import { useId } from "react";
 import { clsx } from "clsx";
 import "./wingedLetter.css";
 
-type Tone = "night" | "day";
-
-const wingStops: Record<Tone, [string, string]> = {
-    night: ["var(--color-ivory)", "var(--color-bloom-blush)"],
-    day: ["#fbeee9", "#e9b9af"],
-};
-
-function Wing({ side, tone }: { side: "left" | "right"; tone: Tone }) {
+function Wing({ side }: { side: "left" | "right" }) {
     const gradientId = useId();
-    const [from, to] = wingStops[tone];
     return (
         <span
             aria-hidden="true"
@@ -28,11 +20,11 @@ function Wing({ side, tone }: { side: "left" | "right"; tone: Tone }) {
                     >
                         <stop
                             offset="0"
-                            style={{ stopColor: from }}
+                            style={{ stopColor: "var(--color-ivory)" }}
                         />
                         <stop
                             offset="1"
-                            style={{ stopColor: to }}
+                            style={{ stopColor: "var(--color-bloom-blush)" }}
                         />
                     </linearGradient>
                 </defs>
@@ -59,17 +51,11 @@ function Wing({ side, tone }: { side: "left" | "right"; tone: Tone }) {
  * The pair of paper wings that turn an envelope into the winged letter. Place it inside a box that is
  * `position: relative` and sets `--wing-w`, `--wing-top` and `--wing-in` (see wingedLetter.css).
  */
-export function LetterWings({ tone = "night" }: { tone?: Tone }) {
+export function LetterWings() {
     return (
         <>
-            <Wing
-                side="left"
-                tone={tone}
-            />
-            <Wing
-                side="right"
-                tone={tone}
-            />
+            <Wing side="left" />
+            <Wing side="right" />
         </>
     );
 }
@@ -91,7 +77,7 @@ export function WingedLetter({ size = "sm", motion = "loop", className }: Winged
         >
             <span className="winged-letter-sway">
                 <span className="winged-letter-bob">
-                    <LetterWings tone="day" />
+                    <LetterWings />
                     <svg
                         className="winged-letter-box"
                         viewBox="0 0 44 30"
@@ -101,19 +87,19 @@ export function WingedLetter({ size = "sm", motion = "loop", className }: Winged
                             y="0.5"
                             width="43"
                             height="29"
-                            fill="var(--color-linen)"
-                            stroke="var(--color-bloom-coral)"
+                            fill="var(--color-ivory)"
+                            stroke="var(--color-olive-mid)"
                         />
                         <path
                             d="M1 1L22 18L43 1"
                             fill="none"
-                            stroke="var(--color-bloom-coral)"
+                            stroke="var(--color-olive-mid)"
                         />
                         <circle
                             cx="22"
                             cy="18"
                             r="5"
-                            fill="var(--color-olive-mid)"
+                            fill="#ce7b55"
                         />
                     </svg>
                 </span>

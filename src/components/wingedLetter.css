@@ -11,7 +11,7 @@
     width: var(--wing-w);
     aspect-ratio: 4 / 3;
     pointer-events: none;
-    color: var(--color-bloom-coral);
+    color: var(--color-olive-mid);
     transition: opacity 400ms ease 250ms;
 }
 

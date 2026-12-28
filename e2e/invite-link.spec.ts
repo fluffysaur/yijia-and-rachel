@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const gateText = "Enter your invite password to view wedding details and RSVP.";
 
@@ -143,5 +143,77 @@ test.describe("Personal invite link", () => {
 
         await expect(page.getByText(gateText)).toBeVisible();
         await expect(page.getByRole("alert")).toHaveText(/That invite link didn't work/);
+    });
+});
+
+test.describe("Invite stage on a 320px phone", () => {
+    test.use({ viewport: { width: 320, height: 568 } });
+
+    const longName = "Christopher & Alexandrina-Genevieve Tan-O’Sullivan";
+
+    const sidewaysOverflow = (page: Page) =>
+        page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+    test("is light, and lines the envelope with toile", async ({ page }) => {
+        await page.goto("/invite#daniel-tan-maple");
+        await expect(page.getByRole("button", { name: "Open your invitation" })).toBeEnabled();
+        // The page behind the stage shows beside the scrollbar and when a phone overscrolls.
+        await expect(page.locator("html")).toHaveCSS("background-color", "rgb(244, 235, 221)");
+        await expect(page.locator(".invite-env-flap-liner")).toHaveCSS("background-image", /art-toile/);
+        await expect(page.getByText("You’re invited")).toHaveCSS("color", "rgb(90, 98, 42)");
+    });
+
+    test("fits a long guest name, the drawing, the names and the date on the card", async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto("/invite#daniel-tan-maple");
+        const cover = page.locator(".invite-card-cover");
+        const guests = cover.getByText("Daniel Tan, Grace Tan & family");
+        await guests.evaluate((el, name) => (el.textContent = name), longName);
+        expect(await cover.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+
+        await page.getByRole("button", { name: "Open your invitation" }).click();
+        await expect(page.getByRole("heading", { level: 1, name: /Yi Jia & Rachel/ })).toBeFocused();
+        await expect(page.locator(".invite-unit")).toHaveCSS("opacity", "1");
+
+        const names = page.getByText("Yi Jia & Rachel", { exact: true });
+        await expect(names).toHaveCSS("font-family", /Alex Brush/);
+        const box = async (target: Locator) => (await target.boundingBox())!;
+        const top = await box(page.locator(".invite-card-top"));
+        const parts = [
+            await box(page.getByText("You are warmly invited")),
+            await box(page.locator(".invite-card-top img")),
+            await box(names),
+            await box(page.locator(".invite-card-top").getByText(/19 June 2027/)),
+        ];
+        // Inside the double frame (8px), in order, none on top of another.
+        expect(parts[0].y).toBeGreaterThanOrEqual(top.y + 9);
+        parts.slice(1).forEach((part, index) => expect(part.y).toBeGreaterThanOrEqual(parts[index].y + parts[index].height - 1));
+        expect(parts[3].y + parts[3].height).toBeLessThanOrEqual(top.y + top.height);
+        expect(await names.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const text = range.getBoundingClientRect();
+            const card = el.closest(".invite-card-top")!.getBoundingClientRect();
+            return text.left >= card.left + 12 && text.right <= card.right - 12;
+        })).toBe(true);
+
+        const bottom = page.locator(".invite-card-bottom");
+        const events = await box(bottom.getByRole("list"));
+        const lower = await box(bottom);
+        expect(events.y).toBeGreaterThanOrEqual(lower.y + 8);
+        expect(events.y + events.height).toBeLessThanOrEqual(lower.y + lower.height - 12);
+        expect(await sidewaysOverflow(page)).toBe(0);
+    });
+
+    test("shows a failed load in plum with both ways on", async ({ page }) => {
+        await page.route("**/api/auth/login", (route) => route.abort());
+        await page.goto("/invite#lost-in-the-post");
+
+        const alert = page.getByRole("alert");
+        await expect(alert).toHaveCSS("color", "rgb(133, 49, 95)");
+        await expect(alert).toHaveCSS("background-color", "rgb(255, 238, 238)");
+        await expect(page.getByRole("button", { name: "Try again" })).toHaveCSS("background-color", "rgb(75, 82, 34)");
+        await expect(page.getByRole("button", { name: "Enter your password instead" })).toHaveCSS("color", "rgb(75, 82, 34)");
+        expect(await sidewaysOverflow(page)).toBe(0);
     });
 });
