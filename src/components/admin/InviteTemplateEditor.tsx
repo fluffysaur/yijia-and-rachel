@@ -55,7 +55,7 @@ export function InviteTemplateEditor({
                 <p
                     id={errorId}
                     role="alert"
-                    className="mt-2 text-sm font-medium text-rose-text"
+                    className="mt-2 text-sm font-medium text-plum"
                 >
                     {error}
                 </p>
@@ -66,7 +66,7 @@ export function InviteTemplateEditor({
                     <button
                         key={placeholder.token}
                         type="button"
-                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center rounded-xs border border-taupe/30 bg-white/90 px-4 text-sm text-ink transition hover:border-ink hover:bg-cream/60 disabled:cursor-not-allowed disabled:opacity-50`}
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center rounded-xs border border-taupe/30 bg-white/90 px-4 text-sm text-ink transition hover:border-ink hover:bg-linen/60 disabled:cursor-not-allowed disabled:opacity-50`}
                         onClick={() => insert(placeholder.token)}
                         disabled={disabled}
                     >

@@ -82,7 +82,7 @@ function HomeContent() {
                     className="page-arrive pointer-events-none fixed inset-0 z-[60] bg-white"
                 />
             )}
-            <main className="bg-white">
+            <main className="bg-ivory">
                 <HomeHeroSection onOpenRsvp={openRsvp} />
                 <BotanicalDivider />
                 <HomeStorySection />

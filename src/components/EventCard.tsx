@@ -8,7 +8,7 @@ import { DropdownSurface } from "./DropdownSurface";
 import { useIsSheet } from "../lib/useIsSheet";
 
 const menuRowClass =
-    "flex min-h-11 items-center px-4 py-2 text-small text-ink transition-colors duration-300 hover:bg-cream/60 focus-visible:bg-cream/60";
+    "flex min-h-11 items-center px-4 py-2 text-small text-ink transition-colors duration-300 hover:bg-linen/60 focus-visible:bg-linen/60";
 
 function CalendarMenu({ event }: { event: EventDetails }) {
     const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
 export function EventCard({ event }: { event: EventDetails }) {
     return (
         <article className="reveal relative flex flex-col border border-taupe/20 bg-white shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 has-[[aria-expanded=true]]:z-10 lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="relative h-40 border-b border-taupe/15 bg-cream lg:order-last lg:h-auto lg:border-b-0 lg:border-l">
+            <div className="relative h-40 border-b border-taupe/15 bg-linen lg:order-last lg:h-auto lg:border-b-0 lg:border-l">
                 <iframe
                     title={`${event.title} map`}
                     src={event.mapEmbedUrl}
@@ -117,7 +117,7 @@ export function EventCard({ event }: { event: EventDetails }) {
             </div>
             <div className="p-6 md:p-10">
                 <div className="mb-6">
-                    <p className="text-label uppercase tracking-[0.24em] text-rose-text font-medium">
+                    <p className="text-label uppercase tracking-[0.24em] text-apricot font-medium">
                         {event.label}
                     </p>
                     <h3 className="mt-2 font-display text-4xl text-ink">{event.title}</h3>

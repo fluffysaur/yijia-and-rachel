@@ -809,7 +809,7 @@ describe("InviteGroupsSection desktop header", () => {
     expect(within(desktopTrigger()).getByTestId("menu-badge")).toHaveTextContent("!");
     const retry = screen.getByRole("menuitem", { name: /^Update failed · Try again/ });
     expect(retry).toBeEnabled();
-    expect(retry.className).toContain("text-rose-text");
+    expect(retry.className).toContain("text-plum");
     fireEvent.click(retry);
     expect(baseProps.onUpdateNotion).toHaveBeenCalled();
   });

@@ -153,7 +153,7 @@ export function AdminInviteMessageSettings() {
                     </p>
                 </div>
                 <MessageSquareText
-                    className="hidden text-sage md:block"
+                    className="hidden text-olive-mid/70 md:block"
                     size={28}
                     aria-hidden="true"
                 />
@@ -162,9 +162,9 @@ export function AdminInviteMessageSettings() {
             {loadError ? (
                 <div
                     role="alert"
-                    className="mt-5 rounded-xs border border-rose/30 bg-rose/10 p-4"
+                    className="mt-5 rounded-xs border border-plum/30 bg-bloom-blush p-4"
                 >
-                    <p className="text-base font-medium text-rose-text">Couldn&apos;t load your templates.</p>
+                    <p className="text-base font-medium text-plum">Couldn&apos;t load your templates.</p>
                     <p className="mt-1 text-sm text-ink/80">
                         {loadError} Saving is off until they load, so your saved wording is not replaced.
                     </p>
@@ -193,7 +193,7 @@ export function AdminInviteMessageSettings() {
                     role="tablist"
                     aria-label="Invite type"
                     onKeyDown={onTabKeyDown}
-                    className="flex flex-wrap gap-1 rounded-xs border border-taupe/15 bg-cream/50 p-1 sm:inline-flex"
+                    className="flex flex-wrap gap-1 rounded-xs border border-taupe/15 bg-linen/50 p-1 sm:inline-flex"
                 >
                     {tabs.map((tab) => (
                         <button
@@ -240,7 +240,7 @@ export function AdminInviteMessageSettings() {
                         {draft && !draft[active.key].trim() ? (
                             <p
                                 role="alert"
-                                className="rounded-xs border border-rose/30 bg-rose/10 p-4 text-sm font-medium text-rose-text"
+                                className="rounded-xs border border-plum/30 bg-bloom-blush p-4 text-sm font-medium text-plum"
                             >
                                 The message is empty. Tap Edit to write it, or Reset to default.
                             </p>
@@ -296,7 +296,7 @@ export function AdminInviteMessageSettings() {
             {emptyTab ? (
                 <p
                     role="alert"
-                    className="mt-3 text-sm font-medium text-rose-text"
+                    className="mt-3 text-sm font-medium text-plum"
                 >
                     The {emptyTab.label} message is empty, so it can&apos;t be saved yet.
                 </p>
@@ -304,7 +304,7 @@ export function AdminInviteMessageSettings() {
             {saveError ? (
                 <p
                     role="alert"
-                    className="mt-3 text-sm font-medium text-rose-text"
+                    className="mt-3 text-sm font-medium text-plum"
                 >
                     Couldn&apos;t save. Your changes are still here, so tap Save again. ({saveError})
                 </p>
@@ -327,7 +327,7 @@ export function AdminInviteMessageSettings() {
                 {resetError ? (
                     <p
                         role="alert"
-                        className="mt-3 text-sm font-medium text-rose-text"
+                        className="mt-3 text-sm font-medium text-plum"
                     >
                         {resetError}
                     </p>
@@ -342,7 +342,7 @@ export function AdminInviteMessageSettings() {
                         Cancel
                     </Button>
                     <button
-                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs bg-rose px-6 ${controlPadYClass} text-control font-medium uppercase tracking-[0.14em] text-white shadow-xs transition hover:bg-rose/85 disabled:cursor-not-allowed disabled:opacity-50`}
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center rounded-xs bg-plum px-6 ${controlPadYClass} text-control font-medium uppercase tracking-[0.14em] text-white shadow-xs transition hover:bg-plum/85 disabled:cursor-not-allowed disabled:opacity-50`}
                         type="button"
                         onClick={() => void reset()}
                         disabled={saving}

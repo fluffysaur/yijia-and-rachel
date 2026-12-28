@@ -14,10 +14,10 @@ export type InviteMenuItem = {
     disabled?: boolean;
     /** Shows a spinner in place of the icon. */
     busy?: boolean;
-    /** Rose text, for an action that failed. */
+    /** Plum text, for an action that failed. */
     alert?: boolean;
     /** A trailing count or note, such as "2 to send". */
-    chip?: { text: string; tone: "cream" | "rose"; label?: string };
+    chip?: { text: string; tone: "linen" | "apricot"; label?: string };
     /** Consecutive items with the same group sit under its heading; a divider separates groups. */
     group?: string;
 };
@@ -26,13 +26,13 @@ export type InviteMenuItem = {
 export type InviteMenuBadge = { text: string; label: string };
 
 const chipToneClass = {
-    cream: "bg-cream text-ink",
-    rose: "bg-rose-text text-white",
+    linen: "bg-linen text-ink",
+    apricot: "bg-apricot text-white",
 };
 
-const itemClass = `flex ${controlHeightClass} w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50`;
+const itemClass = `flex ${controlHeightClass} w-full cursor-pointer items-center gap-2 rounded-xs px-3 text-left text-sm text-ink transition hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50`;
 const sheetItemClass =
-    "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-none border-b border-taupe/15 px-4 text-left text-base text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50";
+    "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-none border-b border-taupe/15 px-4 text-left text-base text-ink transition hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A "more" menu: arrow keys move between items, Home and End jump, Escape closes and returns focus to the trigger. */
 export function InviteMoreMenu({
@@ -126,7 +126,7 @@ export function InviteMoreMenu({
                 ) : null}
             </>
         );
-        const rowClassName = alert ? rowClass.replace(" text-ink ", " text-rose-text ") : rowClass;
+        const rowClassName = alert ? rowClass.replace(" text-ink ", " text-plum ") : rowClass;
         return to ? (
             <Link key={itemLabel} to={to} role="menuitem" className={rowClassName} onClick={() => close(false)}>
                 {content}
@@ -153,7 +153,7 @@ export function InviteMoreMenu({
         <div ref={menuRef} className={`relative ${className}`}>
             <button
                 ref={triggerRef}
-                className={`relative inline-flex ${controlHeightClass} ${controlMinWidthClass} cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+                className={`relative inline-flex ${controlHeightClass} ${controlMinWidthClass} cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white px-3 text-ink transition hover:border-ink hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={open}
@@ -166,7 +166,7 @@ export function InviteMoreMenu({
                 {badge ? (
                     <span
                         data-testid="menu-badge"
-                        className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-xs bg-rose-text px-1 text-xs font-semibold leading-none text-white"
+                        className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-xs bg-apricot px-1 text-xs font-semibold leading-none text-white"
                         aria-hidden="true"
                     >
                         {badge.text}

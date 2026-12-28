@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      # Shared branch the redesign PRs (#162) merge into before one final PR to main.
+      - feat/redesign
   push:
     branches:
       - main

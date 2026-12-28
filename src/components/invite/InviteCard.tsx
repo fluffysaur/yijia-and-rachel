@@ -19,7 +19,7 @@ function BotanicalCornerSprig({ className }: { className?: string }) {
             strokeWidth={1}
             strokeLinecap="round"
             aria-hidden="true"
-            className={clsx("pointer-events-none absolute size-10 text-sage-deep/25", className)}
+            className={clsx("pointer-events-none absolute size-10 text-olive-mid/25", className)}
         >
             <path d="M6 42 C10 26, 20 14, 38 7" />
             <path d="M14 25 C10 20, 10 14, 15 12 C18 16, 17 21, 14 25 Z" />
@@ -41,7 +41,7 @@ function LeafStemDivider() {
             strokeWidth={1}
             strokeLinecap="round"
             aria-hidden="true"
-            className="h-4 w-16 text-gold/65"
+            className="h-4 w-16 text-apricot/60"
         >
             <path
                 d="M6 8 H58"
@@ -87,7 +87,7 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                             <span className="block -translate-x-3 font-script text-[2.75rem] leading-none text-ink">
                                 {partnerNames[0]}
                             </span>{" "}
-                            <span className="-my-1 block font-display text-xl italic leading-none text-gold">
+                            <span className="-my-1 block font-display text-xl italic leading-none text-apricot">
                                 &amp;
                             </span>{" "}
                             <span className="block translate-x-3 font-script text-[2.75rem] leading-none text-ink">
@@ -103,14 +103,14 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                 <div className="flex items-center justify-center gap-3">
                     <span
                         aria-hidden="true"
-                        className="h-px w-4 bg-gold/55"
+                        className="h-px w-4 bg-bloom-coral/55"
                     />
-                    <p className="whitespace-nowrap pl-[0.04em] font-display text-base font-medium tracking-[0.04em] text-rose-text">
+                    <p className="whitespace-nowrap pl-[0.04em] font-display text-base font-medium tracking-[0.04em] text-apricot">
                         {siteConfig.couple.weekdayLabel}, {siteConfig.couple.dateLabel}
                     </p>
                     <span
                         aria-hidden="true"
-                        className="h-px w-4 bg-gold/55"
+                        className="h-px w-4 bg-bloom-coral/55"
                     />
                 </div>
             </div>
@@ -126,7 +126,7 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                             >
                                 {index > 0 && <LeafStemDivider />}
                                 <div className="flex flex-col items-center">
-                                    <p className="pl-[0.2em] text-caption font-semibold uppercase tracking-[0.2em] text-sage-text">
+                                    <p className="pl-[0.2em] text-caption font-semibold uppercase tracking-[0.2em] text-olive">
                                         {inviteEventLabels[event.id] ?? event.label}
                                     </p>
                                     <p className="mt-1 text-balance font-display text-xl font-medium leading-snug text-ink">

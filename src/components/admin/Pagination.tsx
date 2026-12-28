@@ -4,7 +4,7 @@ import { iconControlClass } from "./controlStyles";
 
 const controlClass =
     "inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xs border px-3 text-control font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
-const idleClass = "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-cream hover:text-ink";
+const idleClass = "border-taupe/20 bg-white text-ink/75 hover:border-ink hover:bg-linen hover:text-ink";
 const activeClass = "border-ink bg-ink text-white shadow-xs";
 
 export function Pagination({

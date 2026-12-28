@@ -94,7 +94,7 @@ export function RsvpModalProvider({ children }: { children: ReactNode }) {
           inert={!open}
         >
           <button
-            className="absolute right-4 top-4 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/25 bg-white text-ink shadow-xs transition hover:border-ink hover:bg-cream/60"
+            className="absolute right-4 top-4 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/25 bg-white text-ink shadow-xs transition hover:border-ink hover:bg-linen/60"
             aria-label="Close RSVP"
             onClick={closeRsvp}
           >

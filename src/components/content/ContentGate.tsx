@@ -22,7 +22,7 @@ export function ContentGate({ children }: { children: ReactNode }) {
                         ref={alertRef}
                         role="alert"
                         tabIndex={-1}
-                        className="border border-rose/30 bg-white p-3 text-small text-rose-text outline-none"
+                        className="border border-plum/30 bg-white p-3 text-small text-plum outline-none"
                     >
                         We couldn't load the wedding details. Check your connection and try again.
                     </p>

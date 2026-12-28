@@ -20,7 +20,7 @@ export function AdminSummaryLine({
             aria-expanded={open}
             aria-controls={controlsId}
             onClick={onToggle}
-            className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-6 gap-y-1 rounded-xs border border-taupe/15 bg-white/95 px-4 py-2 text-left text-base text-ink/80 shadow-xs transition hover:border-ink hover:bg-cream/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-6 gap-y-1 rounded-xs border border-taupe/15 bg-white/95 px-4 py-2 text-left text-base text-ink/80 shadow-xs transition hover:border-ink hover:bg-linen/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
             <span>
                 <span className={figure}>{line.replied}</span> of <span className={figure}>{line.total}</span> invites replied

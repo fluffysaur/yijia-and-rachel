@@ -17,7 +17,7 @@ export function BotanicalDivider({ className = "" }: BotanicalDividerProps) {
         viewBox="0 0 80 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="text-sage/80"
+        className="text-olive-mid/70"
       >
         {/* Left Laurel Branch */}
         <path

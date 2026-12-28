@@ -5,7 +5,7 @@ const cardClass =
 const eyebrowClass = "text-xs font-medium uppercase tracking-[0.16em] text-taupe whitespace-nowrap";
 
 // One tint per meal, in the order of `dinnerMealOptions`; the swatch and the bar segment share it.
-const mealColours = ["bg-ink/80", "bg-sage-deep", "bg-gold"];
+const mealColours = ["bg-ink/80", "bg-olive-mid", "bg-bloom-coral"];
 
 /** Dinner meals as one bar split by meal, with a legend row per meal. */
 export function AdminMealCounts({ summary, className = "" }: { summary: AdminSummary; className?: string }) {

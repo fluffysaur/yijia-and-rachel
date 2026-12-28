@@ -81,7 +81,7 @@ function Sheet({
                         type="button"
                         aria-label={`Close ${title}`}
                         onClick={onClose}
-                        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-none text-ink transition hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-none text-ink transition hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     >
                         <X size={20} aria-hidden="true" />
                     </button>

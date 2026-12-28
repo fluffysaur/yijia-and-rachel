@@ -12,20 +12,24 @@ This project follows specific design system invariants and verification rules.
 
 2. **Aesthetic & Stationery Styling**:
    - **Border Geometry**: Avoid bubbly SaaS-style rounded corners (`rounded-lg`, `rounded-xl`, `rounded-2xl`). Favor crisp luxury editorial geometry: micro-radii (`rounded-xs` / 2px or `rounded-none`), fine hairlines (`border-taupe/15` to `border-taupe/20`), and subtle letterpress/matting frame details.
+   - **Palette**: Papers are `ivory`, `linen`, `blush`, `butter` and `lilac`. Text and accents are `olive` (buttons, headings, success), `olive-mid`, `ink`, `taupe`, `apricot` (labels, small accents, needs attention) and `plum` (errors, declined, destructive actions). The `bloom-*` colours are decoration only, never text on paper. Contrast is tested in `src/lib/colorContrast.test.ts`.
+   - **Illustrations**: `src/assets/art-*.webp` sit on pure white; place them on paper with `mix-blend-multiply`.
    - **Editorial Over Clichés**: Avoid generic decorative icons (e.g. heart icons in content sections). Favor editorial typography (Roman numerals, hairline dividers, italic serif quotes).
    - **Button Standardization**: Always prefer the shared `<Button>` component (`src/components/Button.tsx`) for primary and secondary actions. All buttons must conform to luxury stationery typography: tracked uppercase (`text-control font-medium uppercase tracking-[0.14em]`). Avoid authoring ad-hoc `<button>` elements with untracked sentence-case styling.
    - **Control Alignment**: Companion controls, icon buttons, and action buttons in the same container (e.g. navbar logout, hamburger, RSVP) must share identical height tokens (`size-11` / `min-h-11` = 44px on the 4px grid). On the admin page, a desktop with a mouse gets 36px controls (`h-9` / `size-9`) through the `admin-fine:` variant: use the constants in `src/components/admin/controlStyles.ts` (`controlHeightClass`, `iconControlClass`, `controlMinWidthClass`, `controlPadYClass`) instead of a bare `min-h-11` / `size-11`. Touch keeps 44px.
 
 3. **Typography & Readability Standards**:
-   - **Hero Headline**: The couple's names (*"Yi Jia & Rachel"*) in the hero use elegant cursive calligraphy (`font-script` / Pinyon Script) with `leading-tight` to avoid clipping flourishes.
-   - **Headings & Titles**: Use high-contrast serif (`font-display` / Cormorant Garamond).
+   - **Script**: Alex Brush (`font-script`) is for the greeting, the couple's names, "Will you join us?" and short section titles of about three words, with `leading-tight` to avoid clipping flourishes. Never use it for all capitals, guest names or long titles. The couple's names stay larger than section titles.
+   - **Everything else on guest pages**: Alice (`font-display` / `font-serif`, also the page default) for event names, questions, labels, dates, guest names and body text. Alice has one weight and no italic, so `font-semibold` and `italic` do nothing there: show emphasis with size or colour.
+   - **Buttons, admin and check-in**: DM Sans (`font-sans`). `:root[data-admin]` and `.admin-fonts` in `src/styles.css` switch the serif tokens to DM Sans; `.stationery-fonts` switches them back for guest-facing print.
+   - **Changing a typeface**: edit the `--font-*` tokens in `src/styles.css` and the font links in `index.html` and `invite.html`.
    - **Body Text Standard**: All narrative body paragraphs, card details, FAQ answers, and Q&A text must be standardized to **16px (`text-base`)** with `leading-relaxed`.
-   - **Text Contrast**: Maintain strong legibility against ivory/cream backgrounds using deep charcoal (`text-ink/80` or `text-ink`) rather than light/muted taupe.
+   - **Text Contrast**: Maintain strong legibility against the paper backgrounds using deep charcoal (`text-ink/80` or `text-ink`) rather than light/muted taupe.
 
 4. **Admin & Dashboard Stationery Suite**:
-   - **Visual Language**: Administrative dashboards and management suites must match the wedding stationery aesthetic: high-contrast Cormorant Garamond serif headings, double-hairline matting frames (`before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10`), micro-radii (`rounded-xs`), and subtle cream hover highlights.
+   - **Visual Language**: Administrative dashboards and management suites must match the wedding stationery aesthetic: DM Sans headings, double-hairline matting frames (`before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10`), micro-radii (`rounded-xs`), and subtle linen hover highlights.
    - **Editorial Ledger Tables**: Names are 16px semibold in full ink (`text-base font-semibold text-ink`); other cells are 14px (`text-table`). Column headers are 14px medium, sentence case, no tracking, darker than taupe (`text-table font-medium text-ink/80`). Numeric columns are right-aligned with `tabular-nums`. Keep hairline dividers and the pale dash for empty cells. Phone cards use 16px names, 14px sentence-case labels and 16px values. Tags are 14px sentence case and statuses carry a dot (colour is never the only cue). Use the shared pieces in `src/components/admin/sections/tableStyles.ts` and `inviteEditorParts.tsx` (`tableHeadClass`, `TableTag`, `SlotTag`, `StatusLabel`, `CardField`) instead of repeating class strings.
-   - **Stationery Form Controls**: Inputs, selects, textareas, and modal cards use micro-radii (`rounded-xs`), hairline borders (`border-taupe/20`), and subtle cream matting (`bg-cream/30 border border-taupe/15`).
+   - **Stationery Form Controls**: Inputs, selects, textareas, and modal cards use micro-radii (`rounded-xs`), hairline borders (`border-taupe/20`), and subtle linen matting (`bg-linen/30 border border-taupe/15`).
 
 5. **Gallery & Media**:
    - All preview images in the gallery must be full-bleed `object-cover` without borders or background letterboxing.

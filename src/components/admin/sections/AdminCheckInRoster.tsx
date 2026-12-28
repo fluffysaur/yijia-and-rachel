@@ -216,8 +216,8 @@ export function AdminCheckInRoster({
                         </div>
                     ) : null}
 
-                    <div className={`inline-flex ${controlHeightClass} items-center gap-2 rounded-xs border border-sage/40 bg-sage/10 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-ink`}>
-                        <Check size={16} className="text-sage-text" />
+                    <div className={`inline-flex ${controlHeightClass} items-center gap-2 rounded-xs border border-olive/40 bg-olive/5 px-4 text-xs font-semibold uppercase tracking-[0.16em] text-ink`}>
+                        <Check size={16} className="text-olive" />
                         <span>
                             {checkedInCount} of {allAttendees.length} arrived
                         </span>
@@ -237,7 +237,7 @@ export function AdminCheckInRoster({
                         className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 text-sm font-medium transition ${
                             isFullscreen
                                 ? "border-ink bg-ink text-white shadow-xs hover:bg-ink/90"
-                                : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-cream"
+                                : "border-taupe/20 bg-white/85 text-ink hover:border-ink hover:bg-linen"
                         }`}
                         type="button"
                         onClick={() => setIsFullscreen((prev) => !prev)}
@@ -316,7 +316,7 @@ export function AdminCheckInRoster({
                                 <li
                                     key={guest.id}
                                     className={`rounded-xs border p-4 shadow-xs transition-colors ${
-                                        checked ? "border-sage/50 bg-sage/10" : "border-taupe/20 bg-cream/30"
+                                        checked ? "border-olive/50 bg-olive/5" : "border-taupe/20 bg-linen/30"
                                     }`}
                                 >
                                     <div className="flex items-center justify-between gap-3 border-b border-taupe/15 pb-3">
@@ -332,7 +332,7 @@ export function AdminCheckInRoster({
                                                 <span
                                                     className={`flex size-5 items-center justify-center rounded-xs border transition ${
                                                         checked
-                                                            ? "border-sage bg-sage text-white shadow-xs"
+                                                            ? "border-olive bg-olive text-white shadow-xs"
                                                             : "border-taupe/40 bg-white group-hover:border-ink"
                                                     }`}
                                                 >
@@ -347,7 +347,7 @@ export function AdminCheckInRoster({
                                                 <p className={cardSubClass}>{getInviteName(row)}</p>
                                             </div>
                                         </div>
-                                        <TableTag tone={checked ? "sage" : "neutral"}>{checked ? "Arrived" : "Pending"}</TableTag>
+                                        <TableTag tone={checked ? "olive" : "neutral"}>{checked ? "Arrived" : "Pending"}</TableTag>
                                     </div>
 
                                     {activeEvent === "dinner" || guest.dietaryPreference ? (
@@ -377,7 +377,7 @@ export function AdminCheckInRoster({
                         )}
                     </ul>
                 ) : (
-                    <div className="rounded-xs border border-taupe/15 bg-cream/30 px-4 py-8 text-center italic text-ink/70">
+                    <div className="rounded-xs border border-taupe/15 bg-linen/30 px-4 py-8 text-center italic text-ink/70">
                         No matching attendees for this check-in view.
                     </div>
                 )}
@@ -435,7 +435,7 @@ export function AdminCheckInRoster({
                                     <tr
                                         key={guest.id}
                                         className={`transition-colors ${
-                                            checked ? "bg-sage/10 hover:bg-sage/15" : "hover:bg-cream/25"
+                                            checked ? "bg-olive/5 hover:bg-olive/10" : "hover:bg-linen/25"
                                         }`}
                                     >
                                         <td className="py-2 pl-4 pr-4">
@@ -450,7 +450,7 @@ export function AdminCheckInRoster({
                                                 <span
                                                     className={`flex size-5 items-center justify-center rounded-xs border transition ${
                                                         checked
-                                                            ? "border-sage-text bg-sage-text text-white shadow-xs"
+                                                            ? "border-olive bg-olive text-white shadow-xs"
                                                             : "border-taupe/40 bg-white group-hover:border-ink"
                                                     }`}
                                                 >

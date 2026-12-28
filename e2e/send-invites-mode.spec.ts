@@ -61,17 +61,17 @@ test.describe("Send invites mode", () => {
             /^https:\/\/t\.me\/share\/url\?url=.+&text=/,
         );
 
-        // Sent is always enabled and turns sage only after an app was opened.
+        // Sent is always enabled and turns olive only after an app was opened.
         const sent = mode.getByRole("button", { name: "Sent" });
         await expect(sent).toBeEnabled();
-        await expect(sent).not.toHaveClass(/bg-sage-text/);
+        await expect(sent).not.toHaveClass(/(^|\s)bg-olive(!|\s|$)/);
         const popup = page.waitForEvent("popup").catch(() => null);
         await mode.getByRole("link", { name: "WhatsApp" }).evaluate((link) => {
             link.addEventListener("click", (event) => event.preventDefault());
             (link as HTMLElement).click();
         });
         void popup;
-        await expect(sent).toHaveClass(/bg-sage-text/);
+        await expect(sent).toHaveClass(/(^|\s)bg-olive(!|\s|$)/);
 
         // Skip moves to the next card.
         await mode.getByRole("button", { name: "Skip" }).click();

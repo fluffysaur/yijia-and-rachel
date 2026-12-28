@@ -113,7 +113,7 @@ export function AdminCheckInQrCard({
               variant="secondary"
               onClick={handleCopyLink}
             >
-              {copied ? <Check size={16} className="text-sage-text" /> : <Copy size={16} />}
+              {copied ? <Check size={16} className="text-olive" /> : <Copy size={16} />}
               {copied ? "Copied" : "Copy Link"}
             </Button>
 

@@ -14,8 +14,8 @@ export function AdminInlineStatus({
             role={isError ? "alert" : "status"}
             className={`rounded-xs border px-3 py-2 text-base ${
                 isError
-                    ? "border-rose/30 bg-rose/10 font-medium text-rose-text"
-                    : "border-sage/40 bg-sage/10 text-sage-text"
+                    ? "border-plum/30 bg-bloom-blush font-medium text-plum"
+                    : "border-olive/40 bg-olive/5 text-olive"
             } ${className}`.trim()}
         >
             {children}

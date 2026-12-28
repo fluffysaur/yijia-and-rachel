@@ -222,9 +222,9 @@ function InviteMessageContent({
                 {loadError ? (
                     <div
                         role="alert"
-                        className="mt-4 rounded-xs border border-rose/30 bg-rose/10 p-4"
+                        className="mt-4 rounded-xs border border-plum/30 bg-bloom-blush p-4"
                     >
-                        <p className="text-base font-medium text-rose-text">Couldn&apos;t load the message.</p>
+                        <p className="text-base font-medium text-plum">Couldn&apos;t load the message.</p>
                         <p className="mt-1 text-sm text-ink/80">{loadError}</p>
                         <Button
                             type="button"
@@ -310,9 +310,9 @@ function InviteMessageContent({
                     {copyFailed ? (
                         <div
                             role="alert"
-                            className="mt-4 rounded-xs border border-rose/30 bg-rose/10 p-4"
+                            className="mt-4 rounded-xs border border-plum/30 bg-bloom-blush p-4"
                         >
-                            <p className="text-sm font-medium text-rose-text">
+                            <p className="text-sm font-medium text-plum">
                                 Couldn&apos;t copy the message. Select the text and copy it yourself.
                             </p>
                             {showText ? (
@@ -347,7 +347,7 @@ function InviteMessageContent({
                                     {blockers.map((blocker) => (
                                         <li
                                             key={blocker.code}
-                                            className="flex flex-wrap items-center gap-x-3 text-sm font-medium text-rose-text"
+                                            className="flex flex-wrap items-center gap-x-3 text-sm font-medium text-plum"
                                         >
                                             <span>{blocker.message}</span>
                                             {blocker.code === "deadline" ? (
@@ -413,7 +413,7 @@ function InviteMessageContent({
                         <div
                             ref={panelRef}
                             tabIndex={-1}
-                            className="mt-4 rounded-xs border border-taupe/20 bg-cream/40 p-4 outline-none"
+                            className="mt-4 rounded-xs border border-taupe/20 bg-linen/40 p-4 outline-none"
                             role="group"
                             aria-labelledby="invite-choose-heading"
                         >
@@ -450,7 +450,7 @@ function InviteMessageContent({
                         <div
                             ref={panelRef}
                             tabIndex={-1}
-                            className="mt-4 rounded-xs border border-taupe/20 bg-cream/40 p-4 outline-none"
+                            className="mt-4 rounded-xs border border-taupe/20 bg-linen/40 p-4 outline-none"
                             role="group"
                             aria-labelledby="invite-confirm-heading"
                         >
@@ -491,10 +491,10 @@ function InviteMessageContent({
                         <div
                             ref={panelRef}
                             tabIndex={-1}
-                            className="mt-4 rounded-xs border border-rose/30 bg-rose/10 p-4 outline-none"
+                            className="mt-4 rounded-xs border border-plum/30 bg-bloom-blush p-4 outline-none"
                             role="alert"
                         >
-                            <p className="text-sm font-medium text-rose-text">
+                            <p className="text-sm font-medium text-plum">
                                 Couldn&apos;t mark this group as invited. Your invite may already be sent, so only save
                                 again.
                             </p>
@@ -529,7 +529,7 @@ function InviteMessageContent({
                     {clearError ? (
                         <p
                             role="alert"
-                            className="mt-3 text-sm font-medium text-rose-text"
+                            className="mt-3 text-sm font-medium text-plum"
                         >
                             {clearError}
                         </p>

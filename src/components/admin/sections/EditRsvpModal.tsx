@@ -81,8 +81,8 @@ function AttendToggle({
             className={clsx(
                 `inline-flex ${controlHeightClass} flex-1 cursor-pointer items-center justify-center gap-2 rounded-xs border px-3 ${controlPadYClass} text-sm font-medium text-ink transition disabled:cursor-not-allowed disabled:opacity-50`,
                 pressed
-                    ? "border-sage bg-sage/15"
-                    : "border-taupe/20 bg-white text-ink/70 hover:border-ink hover:bg-cream/60",
+                    ? "border-olive/60 bg-olive/10"
+                    : "border-taupe/20 bg-white text-ink/70 hover:border-ink hover:bg-linen/60",
             )}
         >
             <span aria-hidden="true" className="inline-flex size-4 items-center justify-center">
@@ -146,7 +146,7 @@ function KidsNamesField({
                     }}
                 />
             </label>
-            <p id={hintId} className={`mt-2 text-sm ${tooMany ? "text-rose-text" : "text-ink/70"}`}>
+            <p id={hintId} className={`mt-2 text-sm ${tooMany ? "text-plum" : "text-ink/70"}`}>
                 {tooMany
                     ? `There are more names than children on this invite (${count}). Add a child or remove a name.`
                     : `${count} on this invite. Separate names with commas.`}
@@ -254,7 +254,7 @@ function InviteStructure({
             </div>
 
             <div className="rounded-xs border border-taupe/15">
-                <div className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/15 bg-cream/30 pl-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
+                <div className="grid grid-cols-[1fr_auto_auto_2.75rem] items-center border-b border-taupe/15 bg-linen/30 pl-4 text-xs font-semibold uppercase tracking-[0.16em] text-taupe">
                     <span>Person</span>
                     <span className="flex size-11 items-center justify-center" title="Church" role="img" aria-label="Church">
                         <Church size={16} aria-hidden="true" />
@@ -319,7 +319,7 @@ function InviteStructure({
                 <div className="grid grid-cols-2 divide-x divide-dashed divide-taupe/40 border-t border-dashed border-taupe/40">
                     <button
                         type="button"
-                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60`}
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-linen/60`}
                         onClick={() => addSlot("plus_one")}
                     >
                         <UserPlus size={16} aria-hidden="true" />
@@ -327,7 +327,7 @@ function InviteStructure({
                     </button>
                     <button
                         type="button"
-                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-cream/60`}
+                        className={`inline-flex ${controlHeightClass} cursor-pointer items-center justify-center gap-2 text-sm font-medium text-ink transition hover:bg-linen/60`}
                         onClick={() => addSlot("child")}
                     >
                         <Baby size={16} aria-hidden="true" />
@@ -455,7 +455,7 @@ function GuestCard({
     updateGuest: (guestId: string, changes: Partial<EditableGuestRow>) => void;
 }) {
     return (
-        <div className="space-y-3 rounded-xs border border-taupe/15 bg-cream/30 p-4">
+        <div className="space-y-3 rounded-xs border border-taupe/15 bg-linen/30 p-4">
             <div className="grid gap-3 md:grid-cols-2 md:items-end">
                 <div>
                     <p className="font-medium text-ink">{guestLabel(guest)}</p>
@@ -710,14 +710,14 @@ export function EditRsvpModal({
                 {saveError ? (
                     <div
                         role="alert"
-                        className="mb-3 rounded-xs border border-rose/30 bg-rose/10 p-4 text-base leading-relaxed text-ink"
+                        className="mb-3 rounded-xs border border-plum/30 bg-bloom-blush p-4 text-base leading-relaxed text-ink"
                     >
                         {saveError}
                     </div>
                 ) : null}
 
                 {confirmingRemove ? (
-                    <div className="rounded-xs border border-rose/30 bg-rose/10 p-4" role="status">
+                    <div className="rounded-xs border border-plum/30 bg-bloom-blush p-4" role="status">
                         <p className="font-display text-xl text-ink">Remove this invite?</p>
                         <p className="mt-1 text-base leading-relaxed text-ink/80">
                             Notion pages are archived and can be restored for 30 days.
@@ -732,7 +732,7 @@ export function EditRsvpModal({
                         </div>
                     </div>
                 ) : showDeleteConfirmation ? (
-                    <div className="rounded-xs border border-rose/20 bg-rose/5 p-4" role="status">
+                    <div className="rounded-xs border border-plum/20 bg-bloom-blush p-4" role="status">
                         <p className="font-display text-xl text-ink">Delete existing RSVP?</p>
                         <p className="mt-1 text-base leading-relaxed text-ink/80">
                             {`Saving this invite as Awaiting RSVP will delete the guest's reply${
@@ -852,7 +852,7 @@ export function EditRsvpModal({
                 <h3 ref={headingRef} tabIndex={-1} className={`mb-4 ${headingClass}`}>
                     Review invite
                 </h3>
-                <div className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-cream/30 p-4">
+                <div className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-linen/30 p-4">
                     <div className="min-w-0">
                         <p className="font-display text-xl text-ink">{getInviteName(row)}</p>
                         <p className="mt-1 text-sm text-ink/70">{submitted ? "RSVPed" : "Awaiting RSVP"}</p>
@@ -877,7 +877,7 @@ export function EditRsvpModal({
                     {guests.map((guest, index) => (
                         <li
                             key={guest.id}
-                            className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-cream/30 p-4"
+                            className="flex items-center justify-between gap-3 rounded-xs border border-taupe/15 bg-linen/30 p-4"
                         >
                             <div className="min-w-0">
                                 <p className="font-medium text-ink">{guestLabel(guest)}</p>

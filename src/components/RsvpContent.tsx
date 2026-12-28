@@ -187,7 +187,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     return (
         <div className={compact ? "" : "section-shell max-w-4xl"}>
             <div className="mb-8">
-                <p className="text-label uppercase tracking-[0.22em] text-rose-text">RSVP</p>
+                <p className="text-label uppercase tracking-[0.22em] text-apricot">RSVP</p>
                 <h1 className="mt-2 font-display text-5xl">Your Invite</h1>
             </div>
 
@@ -196,7 +196,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     <p
                         role="status"
                         aria-live="polite"
-                        className="rounded-xs border border-sage/30 bg-sage/10 p-3 text-small text-ink"
+                        className="rounded-xs border border-olive/30 bg-olive/5 p-3 text-small text-ink"
                     >
                         {feedback.text}
                     </p>
@@ -223,7 +223,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             ) : feedback?.tone === "error" ? (
                 <p
                     role="alert"
-                    className="rounded-xs border border-rose/30 bg-rose/10 p-3 text-small text-rose-text"
+                    className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum"
                 >
                     {feedback.text}
                 </p>
@@ -285,7 +285,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                             }
                         />
                     ) : (
-                        <section className="border border-rose/30 bg-rose/10 p-5 text-small text-rose-text">
+                        <section className="border border-plum/30 bg-bloom-blush p-5 text-small text-plum">
                             The RSVP deadline has passed. Please contact us for changes.
                         </section>
                     )

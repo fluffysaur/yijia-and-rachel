@@ -233,7 +233,7 @@ export function SendInvitesMode({
                         type="button"
                         onClick={onClose}
                         aria-label="Close send invites"
-                        className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+                        className={`inline-flex ${iconControlClass} shrink-0 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 text-ink transition hover:border-ink hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                     >
                         <X size={20} />
                     </button>
@@ -255,8 +255,8 @@ export function SendInvitesMode({
 
             <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-4">
                 {loadError ? (
-                    <div role="alert" className="rounded-xs border border-rose/30 bg-rose/10 p-4">
-                        <p className="text-base font-medium text-rose-text">Couldn&apos;t load the invite message.</p>
+                    <div role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                        <p className="text-base font-medium text-plum">Couldn&apos;t load the invite message.</p>
                         <p className="mt-1 text-sm text-ink/80">{loadError}</p>
                         <Button variant="secondary" className="mt-3" onClick={loadData}>
                             Try again
@@ -267,8 +267,8 @@ export function SendInvitesMode({
                         Loading invite message...
                     </p>
                 ) : blocked ? (
-                    <div role="alert" className="rounded-xs border border-rose/30 bg-rose/10 p-4">
-                        <p className="text-base font-medium text-rose-text">Fix this before you send</p>
+                    <div role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                        <p className="text-base font-medium text-plum">Fix this before you send</p>
                         <ul className="mt-2 space-y-1">
                             {siteBlockers.map((blocker) => (
                                 <li key={blocker.code} className="text-sm text-ink/80">
@@ -279,7 +279,7 @@ export function SendInvitesMode({
                         {siteBlockers.some((blocker) => blocker.code === "deadline") ? (
                             <Link
                                 to={rsvpDeadlinePath}
-                                className={`mt-1 inline-flex ${controlHeightClass} items-center text-sm font-medium text-rose-text underline underline-offset-4`}
+                                className={`mt-1 inline-flex ${controlHeightClass} items-center text-sm font-medium text-plum underline underline-offset-4`}
                             >
                                 Set deadline
                             </Link>
@@ -374,14 +374,14 @@ export function SendInvitesMode({
                                 </div>
                             </>
                         ) : (
-                            <div role="alert" className="mt-4 rounded-xs border border-rose/30 bg-rose/10 p-4">
-                                <p className="text-base font-medium text-rose-text">No password yet</p>
+                            <div role="alert" className="mt-4 rounded-xs border border-plum/30 bg-bloom-blush p-4">
+                                <p className="text-base font-medium text-plum">No password yet</p>
                                 <p className="mt-1 text-sm text-ink/80">
                                     Add a password to this invite before sending it. You can skip it for now.
                                 </p>
                                 <button
                                     type="button"
-                                    className={`${textLinkClass} mt-1 text-rose-text`}
+                                    className={`${textLinkClass} mt-1 text-plum`}
                                     onClick={() => onEditInvite(currentRow)}
                                 >
                                     Edit invite
@@ -399,7 +399,7 @@ export function SendInvitesMode({
                 ) : null}
 
                 {error ? (
-                    <p role="alert" className="mt-3 text-sm font-medium text-rose-text">
+                    <p role="alert" className="mt-3 text-sm font-medium text-plum">
                         {error}
                     </p>
                 ) : null}
@@ -424,7 +424,7 @@ export function SendInvitesMode({
                                 <Button
                                     variant={appOpened ? "primary" : "secondary"}
                                     className={`size-16 rounded-full! ${
-                                        appOpened ? "border-sage-text! bg-sage-text! hover:border-sage-deep! hover:bg-sage-deep!" : ""
+                                        appOpened ? "border-olive! bg-olive! hover:border-olive-mid! hover:bg-olive-mid!" : ""
                                     }`}
                                     aria-label="Sent"
                                     disabled={!canSend}
@@ -562,8 +562,8 @@ function SwipeCard({
                     style={{ opacity: strength }}
                     className={`pointer-events-none absolute top-4 z-10 rounded-xs border-2 px-3 py-1 font-display text-2xl font-semibold uppercase tracking-[0.14em] ${
                         stampSide === "sent"
-                            ? "left-4 -rotate-12 border-sage-text text-sage-text"
-                            : "right-4 rotate-12 border-rose-text text-rose-text"
+                            ? "left-4 -rotate-12 border-olive text-olive"
+                            : "right-4 rotate-12 border-plum text-plum"
                     }`}
                 >
                     {stampSide === "sent" ? stampSent : stampSkip}

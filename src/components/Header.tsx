@@ -95,10 +95,10 @@ export function Header() {
     const activeSection = location.pathname === "/" ? observedSection : "";
     const navLinkClass = (isActive: boolean) =>
         clsx(
-            "underline-offset-8 decoration-rose/70 transition hover:text-ink hover:underline",
+            "underline-offset-8 decoration-apricot/70 transition hover:text-olive hover:underline",
             isActive
-                ? "font-semibold text-ink underline"
-                : "font-medium text-ink/80 hover:text-ink",
+                ? "font-semibold text-olive underline"
+                : "font-medium text-ink/80",
         );
 
     const handleSectionClick = (
@@ -169,19 +169,19 @@ export function Header() {
                 backgroundProgress > 0 && "backdrop-blur-md",
             )}
             style={{
-                backgroundColor: `rgba(255, 255, 255, ${backgroundProgress})`,
-                borderColor: `rgba(118, 107, 98, ${backgroundProgress * 0.12})`,
+                backgroundColor: `rgba(255, 252, 243, ${backgroundProgress})`,
+                borderColor: `rgba(75, 82, 34, ${backgroundProgress * 0.16})`,
             }}
         >
             <div className="section-shell flex min-h-16 items-center justify-between gap-4">
                 <Link
                     to={isAdmin ? "/admin" : "/"}
                     aria-label={brandLabel}
-                    className="inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-ink sm:gap-3 sm:text-3xl"
+                    className="inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-olive sm:gap-3 sm:text-3xl"
                     onClick={handleBrandClick}
                 >
                     <MonogramMark
-                        className="h-9 w-auto text-sage-deep sm:h-10"
+                        className="h-9 w-auto text-olive sm:h-10"
                         strokeWidth={5}
                     />
                     {/* Phones show only the monogram (plus "Admin" on /admin) so the menu button always fits. */}
@@ -242,7 +242,7 @@ export function Header() {
                     )}
                     {session ? (
                         <button
-                            className={`hidden ${iconControlClass} cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-taupe transition duration-300 hover:border-ink hover:bg-cream hover:text-ink lg:inline-flex`}
+                            className={`hidden ${iconControlClass} cursor-pointer items-center justify-center rounded-xs border border-olive/30 bg-ivory/85 text-olive transition duration-300 hover:border-olive hover:bg-linen lg:inline-flex`}
                             aria-label="Sign out"
                             onClick={signOut}
                         >
@@ -250,7 +250,7 @@ export function Header() {
                         </button>
                     ) : null}
                     <button
-                        className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/20 bg-white/85 text-ink transition duration-300 hover:border-ink hover:bg-cream lg:hidden"
+                        className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive/30 bg-ivory/85 text-olive transition duration-300 hover:border-olive hover:bg-linen lg:hidden"
                         aria-label={
                             menuOpen ? "Close navigation" : "Open navigation"
                         }
@@ -284,7 +284,7 @@ export function Header() {
                 aria-hidden={!menuOpen}
                 inert={!menuOpen}
                 className={clsx(
-                    "overflow-hidden border-t border-taupe/10 bg-white/95 shadow-sm transition-all duration-500 ease-out lg:hidden",
+                    "overflow-hidden border-t border-olive/15 bg-ivory/95 shadow-sm transition-all duration-500 ease-out lg:hidden",
                     menuOpen
                         ? "visible max-h-96 opacity-100"
                         : "invisible pointer-events-none max-h-0 opacity-0",
@@ -335,7 +335,7 @@ export function Header() {
                     ) : null}
                     {session ? (
                         <button
-                            className="mt-2 cursor-pointer rounded-xs px-2 py-2 text-left font-semibold text-rose-text transition hover:bg-rose/10"
+                            className="mt-2 cursor-pointer rounded-xs px-2 py-2 text-left font-semibold text-plum transition hover:bg-bloom-blush"
                             type="button"
                             onClick={() => {
                                 setMenuOpen(false);

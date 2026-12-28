@@ -76,7 +76,7 @@ export function ReviewChangesDialog({
                     autoComplete="name"
                     value={savedBy}
                     onChange={(event) => onSavedByChange(event.target.value)}
-                    className={`mt-2 block ${controlHeightClass} w-full rounded-xs border border-taupe/20 bg-cream/30 px-3 ${controlPadYClass} text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
+                    className={`mt-2 block ${controlHeightClass} w-full rounded-xs border border-taupe/20 bg-linen/30 px-3 ${controlPadYClass} text-base text-ink focus:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink`}
                 />
                 <p className="mt-2 text-sm text-ink/80">Shown to other admins as who last edited this section.</p>
             </div>

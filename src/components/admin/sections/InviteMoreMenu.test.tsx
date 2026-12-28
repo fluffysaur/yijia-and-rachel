@@ -5,8 +5,8 @@ import { CloudDownload, CloudUpload, Download, RefreshCw } from "lucide-react";
 import { InviteMoreMenu, type InviteMenuItem } from "./InviteMoreMenu";
 
 const items: InviteMenuItem[] = [
-    { label: "Update Notion", icon: CloudUpload, group: "Notion", chip: { text: "2 to send", tone: "cream" } },
-    { label: "Review Notion edits", icon: CloudDownload, group: "Notion", chip: { text: "3", tone: "rose" } },
+    { label: "Update Notion", icon: CloudUpload, group: "Notion", chip: { text: "2 to send", tone: "linen" } },
+    { label: "Review Notion edits", icon: CloudDownload, group: "Notion", chip: { text: "3", tone: "apricot" } },
     { label: "Refresh", icon: RefreshCw },
     { label: "Export CSV", icon: Download, onSelect: vi.fn() },
 ];
@@ -41,7 +41,7 @@ describe("InviteMoreMenu", () => {
 
     it("shows trailing chips in their tone", () => {
         open();
-        expect(screen.getByText("2 to send").className).toContain("bg-cream");
-        expect(screen.getByText("3").className).toContain("bg-rose-text");
+        expect(screen.getByText("2 to send").className).toContain("bg-linen");
+        expect(screen.getByText("3").className).toContain("bg-apricot");
     });
 });
