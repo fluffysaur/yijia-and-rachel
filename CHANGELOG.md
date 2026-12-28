@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.11.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.10.0...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* **admin:** view the wedding site from the dashboard ([#152](https://github.com/fluffysaur/yijia-and-rachel/issues/152)) ([bfe9bd7](https://github.com/fluffysaur/yijia-and-rachel/commit/bfe9bd77ab9b091fd27d96850807105a67a36855))
+* **invite:** ask for the password on a bare /invite, then open the envelope ([#150](https://github.com/fluffysaur/yijia-and-rachel/issues/150)) ([a51e24b](https://github.com/fluffysaur/yijia-and-rachel/commit/a51e24bd0fbc27e6dcd963ca28eadc13add37299))
+* **rsvp:** add kids' names, and keep the Notion category on synced invites ([#155](https://github.com/fluffysaur/yijia-and-rachel/issues/155)) ([1ff4412](https://github.com/fluffysaur/yijia-and-rachel/commit/1ff44123b1aa2288f7354346d2287a6c77965fe3))
+* **rsvp:** store general links and turn replies into invites ([#185](https://github.com/fluffysaur/yijia-and-rachel/issues/185)) ([a7aa901](https://github.com/fluffysaur/yijia-and-rachel/commit/a7aa9014bc0418e956081fe2645e85481e5b79a2))
+
+
+### Bug Fixes
+
+* **admin:** keep a held invite's drop place under the pointer ([#161](https://github.com/fluffysaur/yijia-and-rachel/issues/161)) ([5b1391b](https://github.com/fluffysaur/yijia-and-rachel/commit/5b1391b1a8ccbf0bdbf1cb451954aff0c0edc248))
+* **admin:** place a dropped invite by the rows on screen ([#159](https://github.com/fluffysaur/yijia-and-rachel/issues/159)) ([038cdae](https://github.com/fluffysaur/yijia-and-rachel/commit/038cdae85da253051fbe2bdcdc255042f769fd23)), closes [#158](https://github.com/fluffysaur/yijia-and-rachel/issues/158)
+* **admin:** stop Undo and quick moves acting on an outdated invite list ([#157](https://github.com/fluffysaur/yijia-and-rachel/issues/157)) ([a231df6](https://github.com/fluffysaur/yijia-and-rachel/commit/a231df6dc928e2404ee6dd8427d54d55ab152df7)), closes [#154](https://github.com/fluffysaur/yijia-and-rachel/issues/154)
+* **home:** keep event cards on screen on phones narrower than 345px ([#156](https://github.com/fluffysaur/yijia-and-rachel/issues/156)) ([468027a](https://github.com/fluffysaur/yijia-and-rachel/commit/468027a8bd4a95db94b79312ac48409fe4ed581a))
+* **invite:** keep the password when the Telegram preview is tapped ([#149](https://github.com/fluffysaur/yijia-and-rachel/issues/149)) ([d3f68ab](https://github.com/fluffysaur/yijia-and-rachel/commit/d3f68abb84afe78c5ae219acc7930c050eacfdb2))
+
 ## [0.10.0](https://github.com/fluffysaur/yijia-and-rachel/compare/v0.9.0...v0.10.0) (2026-12-18)
 
 
