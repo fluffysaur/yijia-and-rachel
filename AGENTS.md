@@ -25,7 +25,7 @@ Full design invariants are in [GEMINI.md](GEMINI.md). Read it before touching UI
 - **Stationery geometry:** micro-radii (`rounded-xs` / `rounded-none`), fine hairlines (`border-taupe/15` to `border-taupe/20`), subtle double-hairline matting frames. Avoid `rounded-lg`/`rounded-xl`/`rounded-2xl`.
 - **Shared `<Button>`:** always use `src/components/Button.tsx` with tracked uppercase styling (`text-control font-medium uppercase tracking-[0.14em]`). Match companion control heights (`size-11` / `min-h-11`, 44px). Admin controls use the constants in `src/components/admin/controlStyles.ts`, which drop to 36px on a desktop with a mouse (`admin-fine:`); touch keeps 44px.
 - **Typography & contrast:** Alice (`font-display`) for guest headings and body text, Alex Brush (`font-script`) for the couple's names and short titles only, DM Sans (`font-sans`) for buttons, admin and check-in. `text-base leading-relaxed` body text, charcoal (`text-ink` / `text-ink/80`) over the paper colours. Olive for actions, apricot for labels, plum for errors.
-- **Hero-scoped ambient animations:** keep particle/canvas effects inside Hero only (exceptions: a single petal fall on the `/invite` envelope, and the small winged-letter loader) and respect `prefers-reduced-motion`.
+- **Hero-scoped ambient animations:** keep particle/canvas effects inside Hero only (exceptions: a single petal fall on the `/invite` envelope, and the monogram-ring loader) and respect `prefers-reduced-motion`.
 
 ## Formatting & Code Style
 

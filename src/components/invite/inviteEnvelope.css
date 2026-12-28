@@ -3,8 +3,8 @@
  * apricot wax seal and a folded note card.
  * Step times follow `openingTimeline` in src/lib/inviteOpening.ts (6300ms in all); keep them in sync.
  * Every move is transform or opacity, so phones run it on the compositor.
- * Before the opening, the same stage holds the loader: the winged letter flies (useLetterFlight) and lands
- * as the sealed envelope. The landing lasts `flight.landMs` (src/lib/letterFlight.ts); keep them in sync.
+ * Before the opening, the same stage holds the loader: a monogram ring where the seal will be, which gives
+ * way to the envelope. That fade ends within `inviteSettleMs` (InviteOpening.tsx); keep them in sync.
  */
 
 .invite-stage {
@@ -41,15 +41,6 @@ html:has(.invite-leave) {
     overflow: clip;
 }
 
-.invite-monogram {
-    mask-size: contain;
-    mask-repeat: no-repeat;
-    mask-position: center;
-    -webkit-mask-size: contain;
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-}
-
 /* The card and its buttons. Until it opens, the unit sits lower so the envelope is centred. */
 .invite-unit {
     position: relative;
@@ -69,10 +60,6 @@ html:has(.invite-leave) {
 /* Envelope: drawn around the card's folded upper half. */
 .invite-envelope {
     --env-w: calc(var(--card-w) * 1.12);
-    /* The winged letter's wings (wingedLetter.css) are sized from the envelope. */
-    --wing-w: calc(var(--env-w) * 0.665);
-    --wing-top: calc(var(--env-w) * -0.145);
-    --wing-in: calc(var(--env-w) * 0.064);
     /* The lining: the drawing sits on white, so multiply it onto a pale blue paper. */
     --invite-toile: url("../../assets/art-toile.webp") 50% 40% / 80% auto #eef2f6;
     position: absolute;
@@ -83,98 +70,70 @@ html:has(.invite-leave) {
 }
 
 /*
- * The letter: the envelope's parts and the wings in one box, so the loader's small flying letter and the
- * sealed envelope are the same drawing. While loading it is scaled down and flown by useLetterFlight;
- * once it has landed it has no transform at all.
+ * The envelope's parts in one box, so they fade in together. The fade only runs while settling: a lasting
+ * opacity animation would layer the parts as one and stop the card rising between them.
  */
-.invite-flyer {
-    --flap: 420ms;
+.invite-letter {
     position: absolute;
     inset: 0;
 }
 
-.invite-stage:is([data-phase="loading"], [data-phase="landing"], [data-phase="error"]) .invite-flyer {
-    will-change: transform;
-}
-
-.invite-stage[data-phase="landing"] .invite-flyer {
-    --flap: 340ms;
-}
-
-/* Wings: flapping while the letter flies, gone once it has landed, folded while it rests. */
-.invite-stage:is([data-phase="landing"], [data-phase="sealed"], [data-phase="opening"]) .winged-wing {
+.invite-stage:is([data-phase="loading"], [data-phase="error"]) .invite-letter {
     opacity: 0;
 }
 
-.invite-stage:is([data-phase="sealed"], [data-phase="opening"]) .winged-wing svg,
-.invite-stage[data-reduced] .winged-wing svg {
-    animation: none;
+.invite-stage[data-phase="settling"] .invite-letter {
+    animation: invite-fade-in 900ms ease-in-out both;
 }
 
-.invite-stage[data-reduced] .winged-wing svg {
-    transform: rotate(4deg);
-}
-
-.invite-stage[data-phase="error"] .winged-wing svg {
-    animation: none;
-    transform: rotate(58deg) scaleY(0.6);
-}
-
-/* The apricot dotted trail; useLetterFlight moves and fades the dots. */
-.invite-trail {
+/* The loader's ring sits exactly where the seal will be, and fades as the seal comes up through it. */
+.invite-ring {
     position: absolute;
-    top: 50%;
     left: 50%;
-    width: 0;
-    height: 0;
-    pointer-events: none;
+    top: 60%;
+    margin: -2.5rem 0 0 -2.5rem;
+    opacity: 0;
+    transition: opacity 700ms ease-in-out;
 }
 
-.invite-trail-dot {
-    position: absolute;
-    top: -0.125rem;
-    left: -0.125rem;
-    width: 0.25rem;
-    height: 0.25rem;
-    border-radius: 50%;
-    background: var(--invite-wax);
+.invite-stage[data-waited][data-phase="loading"] .invite-ring {
+    opacity: 1;
+}
+
+.invite-stage[data-phase="error"] .invite-ring {
+    opacity: 0.5;
+}
+
+.invite-stage[data-phase="error"] .monogram-ring-draw {
+    animation: none;
     opacity: 0;
 }
 
-.invite-stage:is([data-phase="sealed"], [data-phase="opening"]) .invite-trail {
-    display: none;
+.invite-stage[data-reduced][data-phase="settling"] :is(.invite-letter, .invite-ring) {
+    animation-duration: 500ms;
+    transition-duration: 500ms;
 }
 
-/* Reduced motion: a still small letter (resting low when it failed), then a fade to the full envelope. */
-.invite-stage[data-reduced][data-flew]:is([data-phase="loading"], [data-phase="error"]) .invite-flyer {
-    transform: scale(0.3);
-}
-
-.invite-stage[data-reduced][data-flew][data-phase="error"] .invite-flyer {
-    transform: translateY(4.5rem) scale(0.3);
-}
-
-.invite-stage[data-reduced][data-flew][data-phase="landing"] .invite-flyer {
-    animation: invite-fade-in 500ms ease-out both;
-}
-
-/* Until the letter has landed, the envelope's message waits and the folded card stays out of sight. */
-.invite-stage:is([data-phase="loading"], [data-phase="error"], [data-phase="landing"]) .invite-sheet {
+/* Until the envelope has settled, the folded card stays out of sight. */
+.invite-stage:is([data-phase="loading"], [data-phase="error"], [data-phase="settling"]) .invite-sheet {
     visibility: hidden;
 }
 
+/* The words sit just under the ring, inside the space the envelope will fill. */
 .invite-status {
     position: absolute;
-    top: 100%;
+    top: calc(60% + 2.5rem);
     left: 6%;
     right: 6%;
-    margin-top: 2rem;
+    margin-top: 1.5rem;
     text-align: center;
+    opacity: 0;
     transition: opacity 300ms ease-out;
 }
 
-.invite-stage[data-phase="landing"] .invite-status {
-    opacity: 0;
+.invite-stage[data-waited][data-phase="loading"] .invite-status,
+.invite-status-error {
+    opacity: 1;
 }
 
 .invite-status-slow {
@@ -188,17 +147,7 @@ html:has(.invite-leave) {
 }
 
 .invite-stage[data-phase="error"] .invite-unit {
-    transform: none;
-}
-
-/* The seal's landing: one bounce and one apricot ripple, as the letter touches down. */
-.invite-ripple {
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--invite-wax);
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: none;
+    transform: translateY(4rem);
 }
 
 .invite-kicker,
@@ -221,7 +170,7 @@ html:has(.invite-leave) {
     transition: opacity 800ms ease-out 1200ms;
 }
 
-/* Hidden while the letter is still on its way; they fade in once it lands. */
+/* Hidden while the invitation loads; they fade in with the envelope. */
 .invite-stage:is([data-phase="loading"], [data-phase="error"]) .invite-kicker {
     opacity: 0;
     transform: translateY(0.5rem);
@@ -242,11 +191,6 @@ html:has(.invite-leave) {
     background-blend-mode: multiply;
     box-shadow: 0 0 0 1px var(--invite-line), 0 20px 40px rgba(58, 52, 42, 0.16), 0 2px 8px rgba(58, 52, 42, 0.08);
     transition: box-shadow 600ms ease-in-out;
-}
-
-/* The small flying letter is drawn at 0.3 scale: a heavier outline keeps it a clear hairline. */
-.invite-stage:is([data-phase="loading"], [data-phase="error"]) .invite-env-back {
-    box-shadow: 0 0 0 4px var(--color-olive-mid), 0 20px 40px rgba(58, 52, 42, 0.16);
 }
 
 .invite-env-pocket {
@@ -501,44 +445,6 @@ html:has(.invite-leave) {
     }
     50% {
         filter: drop-shadow(0 0 14px rgba(206, 123, 85, 0.6));
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .invite-stage[data-flew]:not([data-reduced]):is([data-phase="landing"], [data-phase="sealed"]) .invite-seal {
-        animation:
-            invite-seal-stamp 600ms cubic-bezier(0.3, 1.4, 0.5, 1) 800ms both,
-            invite-seal-glow 2400ms ease-in-out 1600ms infinite;
-    }
-
-    .invite-stage[data-flew]:not([data-reduced]):is([data-phase="landing"], [data-phase="sealed"]) .invite-ripple {
-        animation: invite-ripple 1100ms ease-out 850ms both;
-    }
-}
-
-@keyframes invite-seal-stamp {
-    0% {
-        transform: none;
-    }
-    35% {
-        transform: scale(1.14, 0.95);
-    }
-    65% {
-        transform: scale(0.96, 1.03);
-    }
-    100% {
-        transform: none;
-    }
-}
-
-@keyframes invite-ripple {
-    from {
-        opacity: 0.9;
-        transform: none;
-    }
-    to {
-        opacity: 0;
-        transform: scale(2.3);
     }
 }
 

@@ -41,7 +41,7 @@ test.describe("Personal invite link", () => {
         expect(page.url()).not.toContain("daniel-tan-maple");
     });
 
-    test("flies the winged letter while signing in, then lands as the sealed envelope", async ({ page }) => {
+    test("shows the monogram ring while signing in, then the sealed envelope", async ({ page }) => {
         let release: () => void = () => undefined;
         const held = new Promise<void>((resolve) => (release = resolve));
         await page.route("**/api/auth/login", async (route) => {
@@ -51,16 +51,20 @@ test.describe("Personal invite link", () => {
         await page.goto("/invite#held-in-the-post");
 
         await expect(page.getByRole("status")).toHaveText("Your invitation is on its way…");
+        await expect(page.locator(".invite-ring")).toHaveCSS("opacity", "1");
+        await expect(page.locator(".invite-letter")).toHaveCSS("opacity", "0");
         await expect(page.getByRole("button", { name: "Open your invitation" })).toHaveCount(0);
 
         release();
         const seal = page.getByRole("button", { name: "Open your invitation" });
         await expect(seal).toBeEnabled();
         await expect(page.getByText("You’re invited")).toBeVisible();
+        await expect(page.locator(".invite-letter")).toHaveCSS("opacity", "1");
+        await expect(page.locator(".invite-ring")).toHaveCount(0);
         await expect(page.getByRole("status")).toHaveCount(0);
     });
 
-    test("rests the letter on a failed sign-in and flies again on Try again", async ({ page }) => {
+    test("keeps the ring on a failed sign-in and loads again on Try again", async ({ page }) => {
         let fail = true;
         await page.route("**/api/auth/login", (route) => (fail ? route.abort() : route.fulfill(signInReply())));
         await page.goto("/invite#lost-in-the-post");

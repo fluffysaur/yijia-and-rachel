@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../Button";
-import { LetterWings } from "../WingedLetter";
+import { MonogramRing } from "../MonogramRing";
 import { BotanicalFallingLeaves } from "../effects/BotanicalFallingLeaves";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
 import {
@@ -13,18 +13,16 @@ import {
     type InviteSound,
     type InviteSoundPlayer,
 } from "../../lib/inviteSounds";
-import { flight, poseTransform } from "../../lib/letterFlight";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 import { InviteCard } from "./InviteCard";
 import { Monogram } from "./Monogram";
-import { useLetterFlight, type FlightStage } from "./useLetterFlight";
 import "./inviteEnvelope.css";
 
 /**
- * "loading" and "error" are the stage before the invitation arrives (the winged letter still flies or
- * rests); "landing" is the swoop into the sealed envelope. The seal can be pressed from "sealed" on.
+ * "loading" and "error" are the stage before the invitation arrives (the monogram ring draws or stands
+ * still); "settling" is the fade into the sealed envelope. The seal can be pressed from "sealed" on.
  */
-type Phase = "loading" | "error" | "landing" | "sealed" | "opening" | "open";
+type Phase = "loading" | "error" | "settling" | "sealed" | "opening" | "open";
 
 /** What the stage shows when the invitation could not be loaded. */
 export type InviteLoadError = {
@@ -43,11 +41,15 @@ type InviteOpeningProps = {
     onViewSite: () => void;
 };
 
-/** How long the loader waits before it adds the "scenic route" line. */
+/** The ring and its words stay hidden this long, so a fast load goes straight to the envelope. */
+export const inviteLoaderDelayMs = 500;
+
+/** How long the loader waits before it says that loading is slow. */
 export const inviteSlowMs = 6000;
 
-/** The swoop to the centre takes `flight.landMs`; with reduced motion the envelope just fades in. */
-const reducedLandMs = 500;
+/** The ring turning into the seal as the envelope fades in; shorter with reduced motion. */
+export const inviteSettleMs = 1200;
+const reducedSettleMs = 500;
 
 /** True once `active` has lasted `ms`; starts over each time `active` turns on again. */
 function useElapsed(active: boolean, ms: number) {
@@ -69,25 +71,25 @@ export const inviteLeaveFadeMs = 1100;
 const petalCount = { mobile: 6, desktop: 10 };
 
 /**
- * The stage a personal invite link opens on. While the guest signs in it shows a winged letter flying in
- * loops; once the invitation is ready the letter swoops to the centre and becomes the sealed envelope (the
- * same drawing, so nothing jumps). Tapping the seal plays the opening: the folded note card rises out,
+ * The stage a personal invite link opens on. While the guest signs in it shows the monogram in a slowly
+ * drawn ring; once the invitation is ready the ring becomes the wax seal, in the same spot and at the same
+ * size, as the envelope fades in around it. Tapping the seal plays the opening: the folded note card rises out,
  * the envelope glides away and the card unfolds. The first opening on a device always plays through, so a
  * stray tap can't skip it; once it has, later opens show a Skip button from the moment the invitation is ready.
- * Reduced motion shows a still letter, fades to the envelope and opens straight to the card.
+ * Reduced motion shows a still ring, fades to the envelope and opens straight to the card.
  */
 export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite }: InviteOpeningProps) {
     const [reducedMotion] = useState(prefersReducedMotion);
     // "waiting" until the invitation arrives; mounted with one, the stage starts sealed.
-    const [stage, setPhase] = useState<"waiting" | "landing" | "sealed" | "opening" | "open">(invitation ? "sealed" : "waiting");
-    if (invitation && stage === "waiting") setPhase("landing");
+    const [stage, setPhase] = useState<"waiting" | "settling" | "sealed" | "opening" | "open">(invitation ? "sealed" : "waiting");
+    if (invitation && stage === "waiting") setPhase("settling");
     const phase: Phase = stage === "waiting" ? (loadError ? "error" : "loading") : stage;
-    // Where the letter starts, so the first frame already has it small and off to the side.
-    const [cameFromLoader] = useState(() => !invitation);
-    const flyerRef = useRef<HTMLDivElement | null>(null);
-    const trailRef = useRef<HTMLDivElement | null>(null);
     const alertRef = useRef<HTMLParagraphElement | null>(null);
     const slow = useElapsed(phase === "loading", inviteSlowMs);
+    // Once the ring has shown it stays, so trying again after a failure does not hide it for another moment.
+    const delayOver = useElapsed(phase === "loading", inviteLoaderDelayMs);
+    const [waited, setWaited] = useState(false);
+    if (!waited && (delayOver || phase === "error")) setWaited(true);
     // "sequence" when the opening ran; "fade" when motion is reduced.
     const [arrival, setArrival] = useState<"sequence" | "fade">("sequence");
     const [petals, setPetals] = useState(false);
@@ -131,27 +133,16 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         if (phase === "open" && arrival === "sequence" && !reducedMotion && groupKey) markInviteSeen(groupKey);
     }, [phase, arrival, reducedMotion, groupKey]);
 
-    // The seal wakes once the letter has landed. A timer, not `animationend`, so it can't be missed.
+    // The seal wakes once the envelope has settled. A timer, not `animationend`, so it can't be missed.
     useEffect(() => {
-        if (phase !== "landing") return;
-        const timer = window.setTimeout(() => setPhase("sealed"), reducedMotion ? reducedLandMs : flight.landMs);
+        if (phase !== "settling") return;
+        const timer = window.setTimeout(() => setPhase("sealed"), reducedMotion ? reducedSettleMs : inviteSettleMs);
         return () => window.clearTimeout(timer);
     }, [phase, reducedMotion]);
 
     useEffect(() => {
         if (phase === "error") alertRef.current?.focus();
     }, [phase, loadError?.message]);
-
-    const flightStage: FlightStage = reducedMotion
-        ? "off"
-        : phase === "loading"
-          ? "loop"
-          : phase === "landing"
-            ? "land"
-            : phase === "error"
-              ? "rest"
-              : "done";
-    useLetterFlight(flightStage, flyerRef, trailRef);
 
     const sound = useCallback(
         (name: InviteSound) => {
@@ -227,7 +218,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
             data-phase={phase}
             data-arrival={arrival}
             data-reduced={reducedMotion ? "" : undefined}
-            data-flew={cameFromLoader ? "" : undefined}
+            data-waited={waited ? "" : undefined}
         >
             {!reducedMotion && seenBefore && phase !== "open" && phase !== "loading" && phase !== "error" && (
                 <button
@@ -270,24 +261,9 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                     {phase !== "open" && (
                         <div className="invite-envelope">
                             <div
-                                ref={trailRef}
-                                className="invite-trail"
-                                aria-hidden="true"
-                            >
-                                {Array.from({ length: flight.dots }, (_, index) => (
-                                    <i
-                                        key={index}
-                                        className="invite-trail-dot"
-                                    />
-                                ))}
-                            </div>
-                            <div
-                                ref={flyerRef}
-                                className="invite-flyer"
+                                className="invite-letter"
                                 aria-hidden={phase === "sealed" ? undefined : true}
-                                style={cameFromLoader && !reducedMotion ? { transform: poseTransform(flight.start) } : undefined}
                             >
-                                <LetterWings />
                                 <div className="invite-env-part invite-env-back" />
                                 <div className="invite-env-part invite-env-pocket">
                                     <div className="invite-env-pocket-paper" />
@@ -337,7 +313,6 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                     </div>
                                 </div>
                                 <div className="invite-env-part invite-seal-slot">
-                                    <i className="invite-ripple" />
                                     <button
                                         type="button"
                                         className="invite-seal"
@@ -351,6 +326,12 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                     </button>
                                 </div>
                             </div>
+                            {(phase === "loading" || phase === "error" || phase === "settling") && (
+                                <MonogramRing
+                                    size="lg"
+                                    className="invite-ring"
+                                />
+                            )}
                             <p
                                 className="invite-kicker font-script text-5xl leading-tight text-olive-mid"
                                 aria-hidden={phase === "sealed" ? undefined : true}
@@ -363,21 +344,21 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                             >
                                 Tap the seal to open
                             </p>
-                            {(phase === "loading" || phase === "landing") && (
+                            {(phase === "loading" || phase === "settling") && (
                                 <div
                                     role="status"
                                     className="invite-status"
                                 >
-                                    <p className="font-display text-2xl text-olive">Your invitation is on its way…</p>
+                                    <p className="font-display text-xl text-olive min-[24rem]:text-2xl">Your invitation is on its way…</p>
                                     {slow && (
-                                        <p className="invite-status-slow text-base leading-relaxed text-taupe">
-                                            It’s taking the scenic route. Nearly there.
+                                        <p className="invite-status-slow text-balance text-base leading-relaxed text-taupe">
+                                            This is taking a little longer than usual.
                                         </p>
                                     )}
                                 </div>
                             )}
                             {phase === "error" && loadError && (
-                                <div className="invite-status grid gap-4">
+                                <div className="invite-status invite-status-error grid gap-4">
                                     <p
                                         ref={alertRef}
                                         role="alert"

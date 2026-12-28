@@ -15,11 +15,11 @@ describe("ContentGate", () => {
         expect(screen.queryByText("Page")).toBeNull();
     });
 
-    it("shows a small winged letter beside the status line while loading", () => {
+    it("shows the monogram ring above the status line while loading", () => {
         content.state = { status: "loading", retry: vi.fn() };
         render(<ContentGate><p>Page</p></ContentGate>);
         expect(screen.getByRole("status")).toHaveTextContent("Loading…");
-        expect(document.querySelector(".winged-letter")).toHaveAttribute("aria-hidden", "true");
+        expect(document.querySelector(".monogram-ring")).toHaveAttribute("aria-hidden", "true");
         expect(screen.getByRole("main").closest("[aria-hidden='true']")).toBeNull();
     });
 

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { RsvpDetail } from "./RsvpDetail";
-import { WingedLetter } from "./WingedLetter";
+import { MonogramRing } from "./MonogramRing";
 import { RsvpForm } from "./RsvpForm";
 import { Link } from "react-router";
 import {
@@ -228,14 +228,11 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     {feedback.text}
                 </p>
             ) : !feedback && loading ? (
-                <div className="flex items-center gap-2 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
-                    <WingedLetter
-                        size="xs"
-                        motion="hover"
-                    />
+                <div className="flex items-center gap-3 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
+                    <MonogramRing size="sm" />
                     <span
                         role="status"
-                        className="font-display text-lg italic"
+                        className="font-display text-lg"
                     >
                         Loading your invite…
                     </span>

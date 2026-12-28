@@ -160,7 +160,7 @@ function SignedInInvite() {
     );
 }
 
-/** One stage throughout: the winged letter flies while the invite loads, then lands as the sealed envelope. */
+/** One stage throughout: the monogram ring draws while the invite loads, then becomes the seal of the envelope. */
 function InviteStage({ invite, signInError }: { invite: InviteWithRsvp | null; signInError: InviteLoadError | null }) {
     const { role } = useAuth();
     const { openRsvp } = useRsvpModal();
