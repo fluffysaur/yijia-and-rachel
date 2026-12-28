@@ -63,7 +63,7 @@ function useElapsed(active: boolean, ms: number) {
     return elapsed;
 }
 
-/** How long the page fades to white before the home page shows (the home page then fades in as long). */
+/** How long the page fades to ivory before the home page shows (the home page then fades in as long). */
 export const inviteLeaveFadeMs = 1100;
 
 const petalCount = { mobile: 6, desktop: 10 };
@@ -207,7 +207,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         setPhase("open");
     };
 
-    /** Fade to white, then continue with the page scrolled back to the top. */
+    /** Fade to ivory, then continue with the page scrolled back to the top. */
     const leave = (next: () => void) => {
         const go = () => {
             window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -232,7 +232,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
             {!reducedMotion && seenBefore && phase !== "open" && phase !== "loading" && phase !== "error" && (
                 <button
                     type="button"
-                    className="absolute right-16 top-4 z-40 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-ivory/30 px-4 text-label uppercase tracking-[0.14em] text-ivory transition-colors duration-300 hover:bg-ivory/10"
+                    className="absolute right-16 top-4 z-40 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-olive/50 bg-ivory/80 px-4 text-label uppercase tracking-[0.14em] text-olive transition-colors duration-300 hover:bg-linen"
                     onClick={skip}
                 >
                     Skip
@@ -248,7 +248,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                     type="button"
                     aria-label={muted ? "Turn sound on" : "Turn sound off"}
                     aria-pressed={muted}
-                    className="absolute right-4 top-4 z-40 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-ivory/30 text-ivory transition-colors duration-300 hover:bg-ivory/10"
+                    className="absolute right-4 top-4 z-40 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive/50 bg-ivory/80 text-olive transition-colors duration-300 hover:bg-linen"
                     onClick={toggleMuted}
                 >
                     {muted ? (
@@ -310,25 +310,25 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                                 >
                                                     <stop
                                                         offset="0"
-                                                        stopColor="#f6ecdc"
+                                                        stopColor="#fffcf3"
                                                     />
                                                     <stop
                                                         offset="1"
-                                                        stopColor="#ead9c2"
+                                                        stopColor="#f3e9d8"
                                                     />
                                                 </linearGradient>
                                             </defs>
                                             <path
                                                 d="M0 0H540L270 212Z"
                                                 fill="url(#invite-flap-paper)"
-                                                stroke="rgba(192,164,107,.9)"
+                                                stroke="var(--invite-line-strong)"
                                                 strokeWidth="1.5"
                                                 vectorEffect="non-scaling-stroke"
                                             />
                                             <path
                                                 d="M20 3L270 194L520 3"
                                                 fill="none"
-                                                stroke="rgba(192,164,107,.35)"
+                                                stroke="var(--invite-line-faint)"
                                                 strokeWidth="1"
                                                 vectorEffect="non-scaling-stroke"
                                             />
@@ -352,13 +352,13 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                 </div>
                             </div>
                             <p
-                                className="invite-kicker font-script text-5xl leading-tight text-ivory"
+                                className="invite-kicker font-script text-5xl leading-tight text-olive-mid"
                                 aria-hidden={phase === "sealed" ? undefined : true}
                             >
                                 You&rsquo;re invited
                             </p>
                             <p
-                                className="invite-hint text-label uppercase tracking-[0.24em] text-bloom-coral"
+                                className="invite-hint font-display text-lg text-olive"
                                 aria-hidden={phase === "sealed" ? undefined : true}
                             >
                                 Tap the seal to open
@@ -368,9 +368,9 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                     role="status"
                                     className="invite-status"
                                 >
-                                    <p className="font-display text-2xl italic text-ivory">Your invitation is on its way…</p>
+                                    <p className="font-display text-2xl text-olive">Your invitation is on its way…</p>
                                     {slow && (
-                                        <p className="invite-status-slow text-base leading-relaxed text-ivory/80">
+                                        <p className="invite-status-slow text-base leading-relaxed text-taupe">
                                             It’s taking the scenic route. Nearly there.
                                         </p>
                                     )}
@@ -382,13 +382,12 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                         ref={alertRef}
                                         role="alert"
                                         tabIndex={-1}
-                                        className="font-display text-xl italic text-ivory outline-none"
+                                        className="rounded-xs border border-plum/30 bg-bloom-blush px-4 py-3 text-base leading-relaxed text-plum outline-none"
                                     >
                                         {loadError.message}
                                     </p>
                                     <Button
                                         type="button"
-                                        variant="light"
                                         onClick={loadError.onRetry}
                                     >
                                         Try again
@@ -396,7 +395,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                                     {loadError.onPassword ? (
                                         <Button
                                             type="button"
-                                            variant="inverse"
+                                            variant="secondary"
                                             onClick={loadError.onPassword}
                                         >
                                             Enter your password instead
@@ -422,14 +421,13 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                 >
                     <Button
                         type="button"
-                        variant="light"
                         onClick={() => leave(onRsvp)}
                     >
                         {invitation?.replied ? "View your RSVP" : "RSVP"}
                     </Button>
                     <Button
                         type="button"
-                        variant="inverse"
+                        variant="secondary"
                         onClick={() => leave(onViewSite)}
                     >
                         View site
@@ -449,7 +447,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
             {leaving && (
                 <div
                     aria-hidden="true"
-                    className="invite-leave fixed inset-0 z-50 bg-white"
+                    className="invite-leave fixed inset-0 z-50 bg-ivory"
                 />
             )}
         </main>

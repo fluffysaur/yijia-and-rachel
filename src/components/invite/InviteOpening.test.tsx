@@ -70,6 +70,21 @@ describe("InviteOpening", () => {
         localStorage.clear();
     });
 
+    it("prints the drawing and both names in one line on the card, with no corner sprigs", () => {
+        renderOpening();
+        const top = document.querySelector<HTMLElement>(".invite-card-top")!;
+        expect(top.querySelector("img")).toHaveAttribute("src", expect.stringContaining("art-tablescape"));
+        expect(screen.getByText("Yi Jia & Rachel")).toHaveClass("font-script", "whitespace-nowrap");
+        expect(document.querySelectorAll(".invite-sheet svg")).toHaveLength(0);
+    });
+
+    it("writes guest names in the serif, never the script", () => {
+        renderOpening({ ...lunchOnly, addressee: "Christopher & Alexandrina-Genevieve Tan-O’Sullivan" });
+        const name = screen.getByText("Christopher & Alexandrina-Genevieve Tan-O’Sullivan");
+        expect(name).toHaveClass("font-display");
+        expect(name).not.toHaveClass("font-script");
+    });
+
     it("shows a sealed envelope with the folded card addressed to the guests", () => {
         renderOpening();
         expect(screen.getByText("You’re invited")).toBeVisible();
@@ -273,7 +288,7 @@ describe("InviteOpening", () => {
         expect(screen.getByRole("button", { name: "View your RSVP", hidden: true })).toBeInTheDocument();
     });
 
-    it("fades to white, then shows the site from the top", () => {
+    it("fades to ivory, then shows the site from the top", () => {
         const { onViewSite } = renderOpening();
         fireEvent.click(seal());
         advance(openingTimeline.done);

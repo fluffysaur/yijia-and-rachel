@@ -1,5 +1,6 @@
 /*
- * The personal invite: an evening stage, envelope E1, the S2 sage wax seal and a folded note card.
+ * The personal invite: a sunlit stage, an ivory envelope lined with toile, an
+ * apricot wax seal and a folded note card.
  * Step times follow `openingTimeline` in src/lib/inviteOpening.ts (6300ms in all); keep them in sync.
  * Every move is transform or opacity, so phones run it on the compositor.
  * Before the opening, the same stage holds the loader: the winged letter flies (useLetterFlight) and lands
@@ -8,23 +9,30 @@
 
 .invite-stage {
     --card-w: min(86vw, 22rem);
-    background: radial-gradient(ellipse 80% 70% at 50% 44%, #6a574f 0, #2b221f 62%, #1a1412 100%);
+    --invite-line-strong: color-mix(in srgb, var(--color-olive) 45%, transparent);
+    --invite-line: color-mix(in srgb, var(--color-olive) 30%, transparent);
+    --invite-line-faint: color-mix(in srgb, var(--color-olive) 15%, transparent);
+    --invite-wax: #ce7b55;
+    /* Pulled in at the sides and top, so the card never shades its own fold or the buttons. */
+    --invite-shadow: 0 20px 28px -12px rgba(58, 52, 42, 0.24);
+    /* Sunlight falls across from the top left. */
+    background:
+        linear-gradient(128deg, rgba(255, 255, 255, 0.6) 0, transparent 45%),
+        radial-gradient(circle at 50% 36%, var(--color-ivory) 0, #f8f0e3 70%, #f0e6d6 100%);
     animation: invite-fade-in 800ms ease-out both;
 }
 
 /*
- * `html` keeps a stable scrollbar gutter, which shows the root background. While the stage is up,
- * darken the root and its scrollbar so no ivory strip runs down the edge; fade back as the page leaves.
+ * `html` keeps a stable scrollbar gutter, which shows the root background. While the stage is up, match
+ * the root to the stage's edge so no paler strip runs down the side; fade back as the page leaves.
  */
 html:has(.invite-stage) {
-    background-color: #1a1412;
-    color-scheme: dark;
+    background-color: #f4ebdd;
     transition: background-color 800ms ease-out;
 }
 
 html:has(.invite-leave) {
     background-color: var(--color-ivory);
-    color-scheme: light;
     transition: background-color 1100ms ease-in-out;
 }
 
@@ -65,6 +73,8 @@ html:has(.invite-leave) {
     --wing-w: calc(var(--env-w) * 0.665);
     --wing-top: calc(var(--env-w) * -0.145);
     --wing-in: calc(var(--env-w) * 0.064);
+    /* The lining: the drawing sits on white, so multiply it onto a pale blue paper. */
+    --invite-toile: url("../../assets/art-toile.webp") 50% 40% / 80% auto #eef2f6;
     position: absolute;
     left: -6%;
     width: 112%;
@@ -110,7 +120,7 @@ html:has(.invite-leave) {
     transform: rotate(58deg) scaleY(0.6);
 }
 
-/* The gold dotted trail; useLetterFlight moves and fades the dots. */
+/* The apricot dotted trail; useLetterFlight moves and fades the dots. */
 .invite-trail {
     position: absolute;
     top: 50%;
@@ -127,7 +137,7 @@ html:has(.invite-leave) {
     width: 0.25rem;
     height: 0.25rem;
     border-radius: 50%;
-    background: var(--color-bloom-coral);
+    background: var(--invite-wax);
     opacity: 0;
 }
 
@@ -181,11 +191,11 @@ html:has(.invite-leave) {
     transform: none;
 }
 
-/* The seal's landing: one bounce and one gold ripple, as the letter touches down. */
+/* The seal's landing: one bounce and one apricot ripple, as the letter touches down. */
 .invite-ripple {
     position: absolute;
     inset: 0;
-    border: 1px solid var(--color-bloom-coral);
+    border: 1px solid var(--invite-wax);
     border-radius: 50%;
     opacity: 0;
     pointer-events: none;
@@ -228,23 +238,29 @@ html:has(.invite-leave) {
 .invite-env-back {
     inset: 0;
     z-index: 1;
-    border: 1px solid rgba(118, 107, 98, 0.25);
-    background: #f4e8d6 repeating-linear-gradient(0deg, transparent 0 5px, rgba(118, 107, 98, 0.05) 5px 6px);
-    box-shadow: 0 0 110px 14px rgba(245, 201, 172, 0.26), 0 24px 48px rgba(0, 0, 0, 0.5);
+    background: var(--invite-toile);
+    background-blend-mode: multiply;
+    box-shadow: 0 0 0 1px var(--invite-line), 0 20px 40px rgba(58, 52, 42, 0.16), 0 2px 8px rgba(58, 52, 42, 0.08);
+    transition: box-shadow 600ms ease-in-out;
+}
+
+/* The small flying letter is drawn at 0.3 scale: a heavier outline keeps it a clear hairline. */
+.invite-stage:is([data-phase="loading"], [data-phase="error"]) .invite-env-back {
+    box-shadow: 0 0 0 4px var(--color-olive-mid), 0 20px 40px rgba(58, 52, 42, 0.16);
 }
 
 .invite-env-pocket {
     inset: 0;
     z-index: 3;
-    filter: drop-shadow(0 -1.5px 0 rgba(192, 164, 107, 0.85));
+    filter: drop-shadow(0 -1px 0 var(--invite-line));
 }
 
 .invite-env-pocket-paper {
     position: absolute;
     inset: 0;
-    background: linear-gradient(160deg, #fbf4ea, #efe2cf);
-    /* Bottom pocket and side flaps in one piece, so a sealed envelope hides the card. */
-    clip-path: polygon(0 2%, 50% 58%, 100% 2%, 100% 100%, 0 100%);
+    background: linear-gradient(160deg, #fffcf3, #f7eedf);
+    /* Bottom pocket and side flaps in one piece, so a sealed envelope hides the card and the lining. */
+    clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
 }
 
 .invite-env-flap {
@@ -276,20 +292,18 @@ html:has(.invite-leave) {
 }
 
 .invite-env-flap-front {
-    filter: drop-shadow(0 5px 5px rgba(51, 43, 39, 0.2));
+    filter: drop-shadow(0 5px 5px rgba(58, 52, 42, 0.14));
 }
 
 /*
- * The inside of the flap: a sage liner, seen once the flap has turned up over the top edge.
+ * The inside of the flap: the toile lining, seen once the flap has turned up over the top edge.
  * It is drawn upside down so that, turned, its point stands up above the envelope.
  */
 .invite-env-flap-liner {
     transform: rotateX(180deg);
     clip-path: polygon(0 100%, 100% 100%, 50% 0);
-    background:
-        repeating-linear-gradient(45deg, rgba(255, 253, 249, 0.14) 0 1px, transparent 1px 8px),
-        repeating-linear-gradient(-45deg, rgba(255, 253, 249, 0.14) 0 1px, transparent 1px 8px),
-        linear-gradient(0deg, #aebba3, #8f9f80);
+    background: var(--invite-toile);
+    background-blend-mode: multiply;
 }
 
 .invite-seal-slot {
@@ -311,9 +325,9 @@ html:has(.invite-leave) {
     border: 0;
     border-radius: 50%;
     padding: 0;
-    color: #d8bd7e;
-    background: radial-gradient(circle at 36% 30%, #a9b89c 0, #8a9a78 32%, #768662 58%, #5a6849 100%);
-    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.12), inset 0 -4px 8px rgba(40, 48, 32, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45), -2px 1px 0 -1px #6f7f5c, 2px -1px 0 -1px #7d8d69, 1px 3px 0 -1px #687857;
+    color: #f6ead0;
+    background: radial-gradient(circle at 34% 28%, #efb08f 0, var(--invite-wax) 52%, #9a4a2a 100%);
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.12), inset 0 -4px 8px rgba(110, 48, 24, 0.35), 0 6px 14px rgba(154, 74, 42, 0.32), -2px 1px 0 -1px #b9653f, 2px -1px 0 -1px #c4714b, 1px 3px 0 -1px #a95733;
 }
 
 .invite-seal:disabled {
@@ -321,7 +335,7 @@ html:has(.invite-leave) {
 }
 
 .invite-seal:focus-visible {
-    outline: 2px solid var(--color-ivory);
+    outline: 2px solid var(--color-olive);
     outline-offset: 4px;
 }
 
@@ -329,12 +343,12 @@ html:has(.invite-leave) {
     position: absolute;
     inset: 0.5rem;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(214, 190, 130, 0.55), inset 0 2px 3px rgba(40, 48, 32, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(246, 234, 208, 0.5), inset 0 2px 3px rgba(110, 48, 24, 0.35);
 }
 
 .invite-seal-monogram {
     background-color: currentColor;
-    filter: drop-shadow(0 1px 0 rgba(60, 50, 25, 0.55));
+    filter: drop-shadow(0 1px 0 rgba(110, 48, 24, 0.55));
 }
 
 /* The note card: a 9:14 sheet folded on its middle crease. */
@@ -349,7 +363,7 @@ html:has(.invite-leave) {
 
 .invite-paper {
     background: var(--color-ivory) repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.025) 3px 4px);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 1px var(--invite-line-faint), var(--invite-shadow);
 }
 
 .invite-card-top,
@@ -366,7 +380,9 @@ html:has(.invite-leave) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 2rem 2.25rem 1.75rem;
+    padding: 1rem 1rem 0.5rem;
+    /* Its own layer, so the drawing blends into this paper only. */
+    isolation: isolate;
 }
 
 .invite-card-panel {
@@ -389,15 +405,15 @@ html:has(.invite-leave) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 1.75rem 2.25rem 2rem;
+    padding: 1.5rem 2rem 1.75rem;
 }
 
 /* The faint line of the crease once the card lies open. */
 .invite-card-bottom {
-    background-image: linear-gradient(180deg, rgba(118, 107, 98, 0.12), transparent 0.5rem);
+    background-image: linear-gradient(180deg, rgba(75, 82, 34, 0.12), transparent 0.5rem);
 }
 
-/* Double gold hairlines framing the open card, split across the two halves. */
+/* Double olive hairlines framing the open card, split across the two halves. */
 .invite-card-top::before,
 .invite-card-top::after,
 .invite-card-bottom::before,
@@ -405,7 +421,7 @@ html:has(.invite-leave) {
     content: "";
     position: absolute;
     pointer-events: none;
-    border: 1px solid rgba(192, 164, 107, 0.45);
+    border: 1px solid var(--invite-line);
 }
 
 .invite-card-top::before {
@@ -416,7 +432,7 @@ html:has(.invite-leave) {
 .invite-card-top::after {
     inset: 0.5rem 0.5rem 0;
     border-bottom: 0;
-    border-color: rgba(192, 164, 107, 0.22);
+    border-color: var(--invite-line-faint);
 }
 
 .invite-card-bottom::before {
@@ -427,7 +443,7 @@ html:has(.invite-leave) {
 .invite-card-bottom::after {
     inset: 0 0.5rem 0.5rem;
     border-top: 0;
-    border-color: rgba(192, 164, 107, 0.22);
+    border-color: var(--invite-line-faint);
 }
 
 /* The cover is the lower panel's outside: upright once the panel is folded up. */
@@ -438,8 +454,8 @@ html:has(.invite-leave) {
     justify-content: center;
     padding: 2rem;
     transform: rotateX(180deg);
-    background: #f7efe2 repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.035) 3px 4px);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    background: var(--color-ivory) repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.035) 3px 4px);
+    box-shadow: 0 0 0 1px var(--invite-line-faint), var(--invite-shadow);
 }
 
 .invite-card-cover::before {
@@ -447,7 +463,7 @@ html:has(.invite-leave) {
     position: absolute;
     inset: 0.25rem;
     pointer-events: none;
-    border: 1px solid rgba(192, 164, 107, 0.55);
+    border: 1px solid var(--invite-line);
 }
 
 .invite-card-cover::after {
@@ -455,7 +471,7 @@ html:has(.invite-leave) {
     position: absolute;
     inset: 0.5rem;
     pointer-events: none;
-    border: 1px solid rgba(192, 164, 107, 0.22);
+    border: 1px solid var(--invite-line-faint);
 }
 
 /* Sealed and opening: the card is folded and tucked in the envelope; the buttons wait. */
@@ -481,10 +497,10 @@ html:has(.invite-leave) {
 @keyframes invite-seal-glow {
     0%,
     100% {
-        filter: drop-shadow(0 0 0 rgba(216, 189, 126, 0));
+        filter: drop-shadow(0 0 0 rgba(206, 123, 85, 0));
     }
     50% {
-        filter: drop-shadow(0 0 14px rgba(216, 189, 126, 0.55));
+        filter: drop-shadow(0 0 14px rgba(206, 123, 85, 0.6));
     }
 }
 
