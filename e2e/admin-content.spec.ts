@@ -40,7 +40,7 @@ test.describe("Admin Content tab", { tag: "@chromium-only" }, () => {
         await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
         await expect(page.getByText("Garden Ceremony")).toBeAttached();
-        await expect(page.getByText("11:00 AM - 3:30 PM")).toBeAttached();
+        await expect(page.getByText("11:00 AM – 3:30 PM")).toBeAttached();
     });
 
     test("shows the end-before-start error and warns about a kept map link", async ({ page }) => {

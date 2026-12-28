@@ -76,3 +76,22 @@ describe("EventCard calendar menu", () => {
         expect(screen.getByRole("link", { name: /directions/i })).toHaveAttribute("href", event.mapUrl);
     });
 });
+
+describe("EventCard map", () => {
+    it("loads no map until Show map is pressed, and removes it again", () => {
+        const { container } = render(<EventCard event={event} />);
+        expect(container.querySelector("iframe")).toBeNull();
+
+        const toggle = screen.getByRole("button", { name: "Show map" });
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(toggle);
+
+        expect(screen.getByTitle(`${event.title} map`)).toHaveAttribute("src", event.mapEmbedUrl);
+        const hide = screen.getByRole("button", { name: "Hide map" });
+        expect(hide).toHaveAttribute("aria-expanded", "true");
+        expect(document.getElementById(hide.getAttribute("aria-controls")!)).not.toBeNull();
+
+        fireEvent.click(hide);
+        expect(container.querySelector("iframe")).toBeNull();
+    });
+});
