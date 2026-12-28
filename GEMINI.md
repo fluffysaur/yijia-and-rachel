@@ -40,7 +40,7 @@ This project follows specific design system invariants and verification rules.
 6. **Hero-Scoped Ambient Animations**:
    - Particle/canvas ambient animations (falling petals) are confined to the Hero section to keep reading sections legible.
    - One exception: the personal invite envelope (`/invite`) lets a few petals fall once as the card lifts, then stops (`BotanicalFallingLeaves` with `once`).
-   - One more exception: the loader (`MonogramRing`), a fine line slowly drawing a ring around the couple's monogram. It is used on the `/invite` stage (where the ring becomes the wax seal), the full-page loader and beside "Loading your invite…". Keep loaders this quiet: nothing flies, bounces or spins.
+   - One more exception: the loader (`MonogramRing`), a fine line slowly drawing a ring around the couple's monogram. It is used on the `/invite` stage (where the ring becomes the wax seal), the full-page loader, beside "Loading your invite…" and in the gallery viewer while a photo loads. Keep loaders this quiet: nothing flies, bounces or spins.
    - Must respect `prefers-reduced-motion`: the ring stays still and complete, and the stage fades instead.
 
 7. **Verification & Workflow**:

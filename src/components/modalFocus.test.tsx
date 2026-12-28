@@ -256,7 +256,7 @@ describe("Modal focus management", () => {
             const nextButton = screen.getByRole("button", { name: "Next image" });
             nextButton.focus();
             fireEvent.click(nextButton);
-            expect(screen.getByText("2 / 3")).toBeInTheDocument();
+            expect(screen.getByText("2 of 3")).toBeInTheDocument();
             expect(document.activeElement).toBe(nextButton);
 
             // Escape unmounts gallery and restores focus to trigger.
