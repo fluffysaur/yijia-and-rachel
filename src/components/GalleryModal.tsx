@@ -1,7 +1,71 @@
+import { clsx } from "clsx";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import type { GalleryImage } from "../types/wedding";
+import { Button } from "./Button";
+import { MonogramRing } from "./MonogramRing";
+
+const arrowClass =
+  "inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive bg-ivory text-olive transition hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-apricot";
+
+/** The open photo in its mat, with a placeholder while it loads and a way to try again if it fails. */
+function ViewerPhoto({ image, fallbackFocusRef }: { image: GalleryImage; fallbackFocusRef: RefObject<HTMLButtonElement | null> }) {
+  const [photo, setPhoto] = useState({ src: image.src, status: "loading", attempt: 0 });
+  const previousStatus = useRef(photo.status);
+
+  // A new photo starts over. Setting state during render avoids a frame with the old photo's status.
+  if (photo.src !== image.src) setPhoto({ src: image.src, status: "loading", attempt: 0 });
+
+  const setStatus = (status: string) =>
+    setPhoto((current) => (current.status === status ? current : { ...current, status }));
+
+  // "Try again" leaves the page when it is used or the photo changes: focus must stay in the dialog.
+  useLayoutEffect(() => {
+    if (previousStatus.current === "failed" && photo.status !== "failed" && document.activeElement === document.body) {
+      fallbackFocusRef.current?.focus();
+    }
+    previousStatus.current = photo.status;
+  }, [photo.status, fallbackFocusRef]);
+
+  const loaded = photo.status === "loaded";
+  const failed = photo.status === "failed";
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-center [container-type:size]">
+      {!failed ? (
+        <div className={loaded ? "flex border border-olive/20 bg-linen p-2" : "absolute opacity-0"}>
+          <img
+            key={`${image.src}-${photo.attempt}`}
+            // A cached photo can be complete before React is listening for its load.
+            ref={(element) => {
+              if (element?.complete && element.naturalWidth > 0) setStatus("loaded");
+            }}
+            src={image.src}
+            alt={image.alt}
+            onLoad={() => setStatus("loaded")}
+            onError={() => setStatus("failed")}
+            className="block max-h-[calc(100cqh-var(--spacing)*4-2px)] max-w-[calc(100cqw-var(--spacing)*4-2px)] object-contain"
+          />
+        </div>
+      ) : null}
+      {photo.status === "loading" ? <MonogramRing className="content-loading-spinner" /> : null}
+      {/* Out of the flow once loaded, so its gap does not take height from the photo. */}
+      <p role="status" className={clsx(photo.status === "loading" && "content-loading-spinner", loaded && "sr-only")}>
+        {failed ? "This photo did not load." : loaded ? "" : "Loading photo"}
+      </p>
+      {failed ? (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setPhoto((current) => ({ ...current, status: "loading", attempt: current.attempt + 1 }))}
+        >
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 export function GalleryModal({
   images,
@@ -18,6 +82,7 @@ export function GalleryModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const thumbnailListRef = useRef<HTMLDivElement>(null);
   const activeThumbRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
@@ -91,18 +156,20 @@ export function GalleryModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-ink/95 text-white backdrop-blur-sm select-none focus:outline-none"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-ivory text-ink select-none focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Photo Gallery"
     >
       {/* Top bar with counter and close button */}
-      <div className="relative z-10 flex items-center justify-between px-6 py-4">
-        <div className="font-serif text-base tracking-[0.2em] text-white/75">
-          {activeIndex + 1} / {images.length}
+      <div className="flex items-center justify-between px-4 py-3 md:px-6">
+        <div className="text-base">
+          {activeIndex + 1} of {images.length}
         </div>
         <button
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-white/20 bg-white/10 text-white transition duration-200 hover:border-white/50 hover:bg-white/20"
+          ref={closeRef}
+          type="button"
+          className={arrowClass}
           aria-label="Close gallery"
           onClick={onClose}
         >
@@ -110,44 +177,47 @@ export function GalleryModal({
         </button>
       </div>
 
-      {/* Main image presentation area with swipe support */}
+      {/* The photo and its arrows, with swipe support */}
       <div
-        className="relative flex flex-1 items-center justify-center px-4 md:px-16"
+        className="flex min-h-0 flex-1 flex-col"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        <button
-          className="absolute left-4 top-1/2 z-10 hidden size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xs border border-white/20 bg-white/10 text-white transition hover:border-white/50 hover:bg-white/20 md:inline-flex"
-          aria-label="Previous image"
-          onClick={showPrevious}
-        >
-          <ChevronLeft size={24} />
-        </button>
+        <div className="relative min-h-0 flex-1 px-4 py-2 md:px-16">
+          {activeImage ? (
+            <ViewerPhoto
+              image={activeImage}
+              fallbackFocusRef={closeRef}
+            />
+          ) : null}
+        </div>
 
-        <button
-          className="absolute right-4 top-1/2 z-10 hidden size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xs border border-white/20 bg-white/10 text-white transition hover:border-white/50 hover:bg-white/20 md:inline-flex"
-          aria-label="Next image"
-          onClick={showNext}
-        >
-          <ChevronRight size={24} />
-        </button>
-
-        {activeImage ? (
-          <img
-            key={activeImage.src}
-            src={activeImage.src}
-            alt={activeImage.alt}
-            className="max-h-[62vh] sm:max-h-[68vh] max-w-full rounded-none object-contain shadow-2xl transition-opacity duration-300"
-          />
-        ) : null}
+        <div className="flex justify-center gap-6 py-2">
+          <button
+            type="button"
+            className={arrowClass}
+            aria-label="Previous image"
+            onClick={showPrevious}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <button
+            type="button"
+            className={arrowClass}
+            aria-label="Next image"
+            onClick={showNext}
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
       </div>
 
       {/* Bottom Thumbnail Strip */}
-      <div className="relative z-10 w-full border-t border-white/10 bg-black/30 px-4 py-3 backdrop-blur-md">
+      <div className="w-full border-t border-olive/20 px-4 py-1">
         <div
           ref={thumbnailListRef}
-          className="mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto py-1 scroll-smooth"
+          className="mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto p-1 scroll-smooth"
           style={{ scrollbarWidth: "none" }}
         >
           {images.map((image, index) => {
@@ -159,17 +229,15 @@ export function GalleryModal({
                 type="button"
                 onClick={() => onChange(index)}
                 aria-label={`Go to photo ${index + 1}`}
-                className={`relative shrink-0 cursor-pointer overflow-hidden rounded-xs transition duration-200 ${
-                  isActive
-                    ? "ring-2 ring-white scale-105 opacity-100"
-                    : "opacity-45 hover:opacity-85"
+                className={`relative shrink-0 cursor-pointer rounded-xs transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-apricot ${
+                  isActive ? "ring-2 ring-olive opacity-100" : "opacity-65 hover:opacity-100"
                 }`}
               >
                 <img
                   src={image.src}
                   alt=""
                   loading="lazy"
-                  className="size-12 md:size-14 object-cover"
+                  className="size-12 rounded-xs object-cover md:size-14"
                 />
               </button>
             );
