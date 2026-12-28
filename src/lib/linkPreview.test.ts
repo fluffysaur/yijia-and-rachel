@@ -16,11 +16,17 @@ describe("invite link preview", () => {
     const invite = read("invite.html");
 
     it("gives /invite the closed-envelope preview", () => {
-        expect(decode(meta(invite, "og:title"))).toBe("You're invited · Yi Jia & Rachel");
-        expect(decode(meta(invite, "twitter:title"))).toBe("You're invited · Yi Jia & Rachel");
-        expect(meta(invite, "og:description")).toBe("19 June 2027 · Tap to open your invitation.");
+        expect(decode(meta(invite, "og:title"))).toBe("You're invited to Yi Jia & Rachel's wedding");
+        expect(decode(meta(invite, "twitter:title"))).toBe("You're invited to Yi Jia & Rachel's wedding");
+        expect(meta(invite, "og:description")).toBe("19 June 2027. Tap to open your invitation.");
         expect(meta(invite, "og:image")).toBe("__SITE_URL__/og-invite.jpg");
         expect(meta(invite, "twitter:image")).toBe("__SITE_URL__/og-invite.jpg");
+    });
+
+    it("uses no middle dots in either preview", () => {
+        const head = (html: string) => html.slice(0, html.indexOf("<body>"));
+        expect(head(invite)).not.toContain("·");
+        expect(head(index)).not.toContain("·");
     });
 
     it("sets no og:url, so tapping the preview keeps the #password", () => {
