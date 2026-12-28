@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarPlus, ChevronDown, MapPin } from "lucide-react";
 import { clsx } from "clsx";
+import cake from "../assets/art-cake.webp";
+import chapel from "../assets/art-chapel.webp";
 import type { EventDetails } from "../types/wedding";
 import { googleCalendarUrl, icsCalendarDataUrl } from "../lib/calendar";
 import { Button, LinkButton } from "./Button";
@@ -102,45 +104,52 @@ function CalendarMenu({ event }: { event: EventDetails }) {
     );
 }
 
+const artwork = {
+    ceremony: { src: chapel, width: 473, height: 593 },
+    dinner: { src: cake, width: 571, height: 522 },
+};
+
 export function EventCard({ event }: { event: EventDetails }) {
+    const [mapOpen, setMapOpen] = useState(false);
+    const mapId = useId();
+
     return (
-        <article className="reveal relative flex flex-col border border-taupe/20 bg-white shadow-xs before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/10 has-[[aria-expanded=true]]:z-10 lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="relative h-40 border-b border-taupe/15 bg-linen lg:order-last lg:h-auto lg:border-b-0 lg:border-l">
-                <iframe
-                    title={`${event.title} map`}
-                    src={event.mapEmbedUrl}
-                    className="absolute inset-0 size-full border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    allowFullScreen
-                />
-            </div>
-            <div className="p-6 md:p-10">
-                <div className="mb-6">
-                    <p className="text-label uppercase tracking-[0.24em] text-apricot font-medium">
-                        {event.label}
-                    </p>
-                    <h3 className="mt-2 font-display text-4xl text-ink">{event.title}</h3>
-                </div>
-                <p className="text-ink/80 leading-relaxed">{event.description}</p>
-                <dl className="mt-6 grid gap-4 text-small">
+        <article className="min-w-0 text-center not-first:border-t not-first:border-olive/15 not-first:pt-12 lg:not-first:border-t-0 lg:not-first:pt-0">
+            {/* A reveal or z-index on a parent would stop the drawing blending into the paper. */}
+            <img
+                {...artwork[event.id]}
+                alt=""
+                loading="lazy"
+                className="reveal mx-auto h-48 w-auto mix-blend-multiply"
+            />
+            {/* Raised while its calendar menu is open, so the menu covers what is below. */}
+            <div className="reveal reveal-delay-1 relative mx-auto mt-6 max-w-lg has-[[aria-expanded=true]]:z-10">
+                <p className="text-label uppercase tracking-[0.12em] text-apricot">{event.label}</p>
+                <h3 className="mt-2 wrap-break-word text-2xl text-olive md:text-3xl">{event.title}</h3>
+                <dl className="mt-4 grid gap-4 text-base leading-relaxed text-ink/80 *:min-w-0">
                     <div>
-                        <dt className="font-semibold text-ink">Time</dt>
-                        <dd className="text-ink/75 mt-0.5">
-                            {event.startTime} - {event.endTime}
+                        <dt className="sr-only">Time</dt>
+                        <dd className="text-body-lg text-olive">
+                            {event.startTime} – {event.endTime}
                         </dd>
                     </div>
                     <div>
-                        <dt className="font-semibold text-ink">Venue</dt>
-                        <dd className="text-ink/75 mt-0.5">{event.venueName}</dd>
-                        <dd className="text-ink/75">{event.address}</dd>
+                        <dt className="sr-only">Venue</dt>
+                        <dd data-testid="event-venue" className="wrap-break-word text-body-lg text-ink">
+                            {event.venueName}
+                        </dd>
+                        <dd className="wrap-break-word">{event.address}</dd>
                     </div>
                     <div>
-                        <dt className="font-semibold text-ink">Suggested attire</dt>
-                        <dd className="text-ink/75 mt-0.5">{event.attire}</dd>
+                        <dt className="sr-only">About</dt>
+                        <dd className="wrap-break-word">{event.description}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-label uppercase tracking-[0.12em] text-taupe">Attire</dt>
+                        <dd className="wrap-break-word">{event.attire}</dd>
                     </div>
                 </dl>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
                     <CalendarMenu event={event} />
                     <LinkButton
                         href={event.mapUrl}
@@ -152,6 +161,32 @@ export function EventCard({ event }: { event: EventDetails }) {
                         <MapPin size={16} />
                         Directions
                     </LinkButton>
+                </div>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="mt-3 w-full sm:w-auto"
+                    aria-expanded={mapOpen}
+                    aria-controls={mapId}
+                    onClick={() => setMapOpen((value) => !value)}
+                >
+                    {mapOpen ? "Hide map" : "Show map"}
+                    <ChevronDown
+                        size={16}
+                        className={clsx("shrink-0 transition-transform duration-300", mapOpen && "rotate-180")}
+                    />
+                </Button>
+                <div id={mapId}>
+                    {/* Google is contacted only once a guest asks for the map. */}
+                    {mapOpen && (
+                        <iframe
+                            title={`${event.title} map`}
+                            src={event.mapEmbedUrl}
+                            className="mt-3 h-64 w-full border border-olive/15 bg-linen p-2"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            allowFullScreen
+                        />
+                    )}
                 </div>
             </div>
         </article>
