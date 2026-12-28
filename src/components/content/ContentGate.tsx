@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../Button";
-import { WingedLetter } from "../WingedLetter";
+import { MonogramRing } from "../MonogramRing";
 import { useSiteContent } from "./ContentContext";
 
-/** Shows the page once the site copy has loaded: a neutral blank screen while loading, a retry if it fails. */
+/** Shows the page once the site copy has loaded: the monogram ring while loading, a retry if it fails. */
 export function ContentGate({ children }: { children: ReactNode }) {
     const { status, retry } = useSiteContent();
     const alertRef = useRef<HTMLParagraphElement | null>(null);
@@ -40,13 +40,13 @@ export function ContentGate({ children }: { children: ReactNode }) {
     return (
         <main
             aria-busy="true"
-            className="flex min-h-screen items-center justify-center bg-white text-ink/60"
+            className="flex min-h-screen items-center justify-center bg-ivory text-taupe"
         >
-            <div className="content-loading-spinner flex flex-col items-center gap-2">
-                <WingedLetter />
+            <div className="content-loading-spinner flex flex-col items-center gap-4">
+                <MonogramRing />
                 <p
                     role="status"
-                    className="font-display text-xl italic"
+                    className="font-display text-xl"
                 >
                     Loading…
                 </p>

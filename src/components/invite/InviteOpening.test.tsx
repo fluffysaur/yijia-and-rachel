@@ -4,8 +4,14 @@ import { demoContent } from "../../content/wedding";
 import { openingTimeline, type Invitation } from "../../lib/inviteOpening";
 import { inviteSoundMutedKey, markInviteSeen } from "../../lib/inviteSounds";
 import type { EventDetails } from "../../types/wedding";
-import { flight } from "../../lib/letterFlight";
-import { InviteOpening, inviteLeaveFadeMs, inviteSlowMs, type InviteLoadError } from "./InviteOpening";
+import {
+    InviteOpening,
+    inviteLeaveFadeMs,
+    inviteLoaderDelayMs,
+    inviteSettleMs,
+    inviteSlowMs,
+    type InviteLoadError,
+} from "./InviteOpening";
 
 const sounds = vi.hoisted(() => ({ play: vi.fn(), prime: vi.fn(), close: vi.fn(), create: vi.fn() }));
 
@@ -136,11 +142,11 @@ describe("InviteOpening", () => {
             expect(screen.queryByTestId("petals-once")).toBeNull();
         });
 
-        it("can skip while the envelope is still landing", () => {
+        it("can skip while the envelope is still settling", () => {
             markInviteSeen("group-maple");
             renderOpening();
             fireEvent.click(skipButton());
-            advance(flight.landMs);
+            advance(inviteSettleMs);
             expect(screen.getByRole("main")).toHaveAttribute("data-phase", "open");
         });
 
@@ -323,22 +329,23 @@ describe("InviteOpening", () => {
             return { ...view, update: (next: typeof props) => view.rerender(ui(next)) };
         };
 
-        it("shows the flying letter with a status line, the artwork hidden from screen readers", () => {
+        it("shows the monogram ring with a status line, the artwork hidden from screen readers", () => {
             renderLoader();
             expect(stage()).toHaveAttribute("data-phase", "loading");
             expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way…");
-            expect(screen.queryByText(/scenic route/)).toBeNull();
+            expect(screen.queryByText(/longer than usual/)).toBeNull();
+            expect(document.querySelector(".monogram-ring")).toHaveAttribute("aria-hidden", "true");
             expect(fakeSeal().closest("[aria-hidden='true']")).not.toBeNull();
             expect(fakeSeal()).toBeDisabled();
             expect(screen.queryByRole("button", { name: "Open your invitation" })).toBeNull();
         });
 
-        it("adds the scenic route line after 6 seconds", () => {
+        it("says so when loading takes longer than 6 seconds", () => {
             renderLoader();
             advance(inviteSlowMs - 1);
-            expect(screen.queryByText(/scenic route/)).toBeNull();
+            expect(screen.queryByText(/longer than usual/)).toBeNull();
             advance(1);
-            expect(screen.getByRole("status")).toHaveTextContent("It’s taking the scenic route. Nearly there.");
+            expect(screen.getByRole("status")).toHaveTextContent("This is taking a little longer than usual.");
         });
 
         it("clears its timers when it unmounts", () => {
@@ -352,7 +359,7 @@ describe("InviteOpening", () => {
             advance(inviteSlowMs - 1000);
             update({ invitation: lunchOnly });
             advance(inviteSlowMs);
-            expect(screen.queryByText(/scenic route/)).toBeNull();
+            expect(screen.queryByText(/longer than usual/)).toBeNull();
         });
 
         it("drops the slow timer when loading fails", () => {
@@ -360,24 +367,23 @@ describe("InviteOpening", () => {
             advance(inviteSlowMs - 1000);
             update({ loadError: loadError() });
             advance(inviteSlowMs);
-            expect(screen.queryByText(/scenic route/)).toBeNull();
+            expect(screen.queryByText(/longer than usual/)).toBeNull();
         });
 
-        it("goes straight into the landing when the invitation is ready, with no added wait", () => {
+        it("goes straight to the envelope when the invitation is ready, with no added wait", () => {
             const { update } = renderLoader();
             update({ invitation: lunchOnly });
-            expect(stage()).toHaveAttribute("data-phase", "landing");
-            expect(stage()).toHaveAttribute("data-flew");
+            expect(stage()).toHaveAttribute("data-phase", "settling");
         });
 
-        it("keeps the seal out of reach until the letter has landed, even if no animation event fires", () => {
+        it("keeps the seal out of reach until the envelope has settled, even if no animation event fires", () => {
             const { update } = renderLoader();
             update({ invitation: lunchOnly });
             expect(fakeSeal()).toBeDisabled();
             fireEvent.click(fakeSeal());
-            expect(stage()).toHaveAttribute("data-phase", "landing");
+            expect(stage()).toHaveAttribute("data-phase", "settling");
 
-            advance(flight.landMs - 1);
+            advance(inviteSettleMs - 1);
             expect(fakeSeal()).toBeDisabled();
             advance(1);
             expect(stage()).toHaveAttribute("data-phase", "sealed");
@@ -389,22 +395,23 @@ describe("InviteOpening", () => {
             expect(stage()).toHaveAttribute("data-phase", "opening");
         });
 
-        it("lets a seal that landed open the card as usual", () => {
+        it("lets a seal that settled open the card as usual", () => {
             const { update } = renderLoader();
             update({ invitation: lunchOnly });
-            advance(flight.landMs);
+            advance(inviteSettleMs);
             fireEvent.click(seal());
             advance(openingTimeline.done);
             expect(heading()).toHaveFocus();
         });
 
-        it("rests the letter with Try again and the password button, and focuses the message", () => {
+        it("keeps the ring above Try again and the password button, and focuses the message", () => {
             const error = loadError();
             renderLoader({ loadError: error });
             expect(stage()).toHaveAttribute("data-phase", "error");
             expect(screen.getByRole("alert")).toHaveTextContent("We couldn't reach the site.");
             expect(screen.getByRole("alert")).toHaveFocus();
             expect(screen.queryByRole("status")).toBeNull();
+            expect(document.querySelector(".monogram-ring")).not.toBeNull();
 
             fireEvent.click(screen.getByRole("button", { name: "Try again" }));
             expect(error.onRetry).toHaveBeenCalledTimes(1);
@@ -424,32 +431,49 @@ describe("InviteOpening", () => {
             expect(stage()).toHaveAttribute("data-phase", "loading");
             expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way…");
             expect(screen.queryByRole("alert")).toBeNull();
-            expect(screen.queryByText(/scenic route/)).toBeNull();
+            expect(screen.queryByText(/longer than usual/)).toBeNull();
 
             advance(inviteSlowMs);
-            expect(screen.getByText(/scenic route/)).toBeInTheDocument();
+            expect(screen.getByText(/longer than usual/)).toBeInTheDocument();
         });
 
-        it("shows a still letter and fades to the envelope when motion is reduced", () => {
+        it("waits half a second before showing the ring, but announces loading at once", () => {
+            renderLoader();
+            expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way…");
+            advance(inviteLoaderDelayMs - 1);
+            expect(stage()).not.toHaveAttribute("data-waited");
+            advance(1);
+            expect(stage()).toHaveAttribute("data-waited");
+        });
+
+        it("never shows the ring when the invitation arrives within half a second", () => {
+            const { update } = renderLoader();
+            advance(inviteLoaderDelayMs - 1);
+            update({ invitation: lunchOnly });
+            advance(inviteSettleMs);
+            expect(stage()).toHaveAttribute("data-phase", "sealed");
+            expect(stage()).not.toHaveAttribute("data-waited");
+        });
+
+        it("keeps the ring in view when trying again after a failure", () => {
+            const { update } = renderLoader({ loadError: loadError() });
+            update({ loadError: null });
+            expect(stage()).toHaveAttribute("data-phase", "loading");
+            expect(stage()).toHaveAttribute("data-waited");
+        });
+
+        it("fades to the envelope sooner when motion is reduced", () => {
             stubReducedMotion(true);
             const { update } = renderLoader();
             expect(stage()).toHaveAttribute("data-reduced");
             expect(screen.getByRole("status")).toHaveTextContent("Your invitation is on its way…");
-            // The flight is left to CSS: nothing writes a transform onto the letter.
-            expect(document.querySelector<HTMLElement>(".invite-flyer")?.style.transform).toBe("");
 
             update({ invitation: lunchOnly });
             expect(fakeSeal()).toBeDisabled();
             advance(499);
-            expect(stage()).toHaveAttribute("data-phase", "landing");
+            expect(stage()).toHaveAttribute("data-phase", "settling");
             advance(1);
             expect(seal()).toBeEnabled();
-            expect(document.querySelector<HTMLElement>(".invite-flyer")?.style.transform).toBe("");
-        });
-
-        it("starts the letter small and off to the side on the first frame, so the envelope never flashes", () => {
-            renderLoader();
-            expect(document.querySelector<HTMLElement>(".invite-flyer")?.style.transform).toContain("scale(0.300)");
         });
     });
 });
