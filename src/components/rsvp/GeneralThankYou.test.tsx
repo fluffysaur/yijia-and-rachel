@@ -4,6 +4,7 @@ import type { InviteGroup, InviteGuest } from "../../types/rsvp";
 import { GeneralThankYou } from "./GeneralThankYou";
 
 const promise = "We can’t wait to celebrate with you.";
+const hashFixture = "harbour-teo-maple";
 
 function reply(places: Partial<InviteGuest>): InviteGroup {
     const guest = {
@@ -21,7 +22,7 @@ function reply(places: Partial<InviteGuest>): InviteGroup {
 }
 
 const show = (places: Partial<InviteGuest>, mobile: string | null = null) =>
-    render(<GeneralThankYou inviteGroup={reply(places)} invitePassword="harbour-teo-0000" mobile={mobile} />);
+    render(<GeneralThankYou inviteGroup={reply(places)} invitePassword={hashFixture} mobile={mobile} />);
 
 describe("GeneralThankYou", () => {
     it("looks forward to celebrating once a place is confirmed", () => {
@@ -45,7 +46,7 @@ describe("GeneralThankYou", () => {
         show({ churchAttending: true }, mobile);
         const link = screen.getByRole("link", { name: "Send to my WhatsApp" });
         expect(link.getAttribute("href")).toContain(start);
-        expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain("/invite#harbour-teo-0000");
+        expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(`/invite#${hashFixture}`);
         expect(link).toHaveAttribute("target", "_blank");
         expect(link).toHaveAttribute("rel", "noreferrer");
     });
