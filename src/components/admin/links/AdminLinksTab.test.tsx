@@ -23,7 +23,7 @@ function Harness() {
         void refresh();
     }, [refresh]);
     const links = useGeneralLinks(rows, refresh);
-    return <AdminLinksTab links={links} rows={rows} loading={loading} rowsLoaded={!loading} onRemoveInvite={onRemove} />;
+    return <AdminLinksTab links={links} rows={rows} loading={loading} rowsLoaded={!loading} removalPending={false} onRemoveInvite={onRemove} />;
 }
 
 const adult = (name: string): GeneralReplyPerson => ({ kind: "adult", name, churchAttending: true, dinnerAttending: true });
@@ -174,8 +174,17 @@ describe("AdminLinksTab", () => {
         expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ groupName: "Farah Idris" }), "the general reply");
     });
 
+    it("shows the server's message when the database has not been updated", async () => {
+        vi.spyOn(api, "getGeneralInvitesOverview").mockRejectedValueOnce(
+            new Error("General links need a database update first."),
+        );
+        render(<Harness />);
+        expect(await screen.findByRole("alert")).toHaveTextContent("General links need a database update first.");
+        expect(screen.queryByText(/Check your connection/)).not.toBeInTheDocument();
+    });
+
     it("says when the links can't be loaded and tries again", async () => {
-        const load = vi.spyOn(api, "getGeneralInvitesOverview").mockRejectedValueOnce(new Error("offline"));
+        const load = vi.spyOn(api, "getGeneralInvitesOverview").mockRejectedValueOnce(new TypeError("Failed to fetch"));
         render(<Harness />);
         expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t load the general links.");
         fireEvent.click(screen.getByRole("button", { name: "Try again" }));

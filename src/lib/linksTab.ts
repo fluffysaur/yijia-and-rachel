@@ -2,6 +2,7 @@
 import { siteConfig } from "../content/siteConfig";
 import type { GeneralEventKey, GeneralInvitesOverview } from "../types/generalInvite";
 import { getGuestDisplayName, type InviteGroup, type InviteGuest, type RsvpResponse } from "../types/rsvp";
+import { nameKey } from "./generalReply";
 import { buildInviteLink } from "./inviteLink";
 import { formatRsvpDeadline } from "./inviteMessage";
 
@@ -20,6 +21,9 @@ const fields = {
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const isChild = (guest: InviteGuest) => guest.slotType === "child";
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "A", "A and B" or "A, B and C". */
+const listed = (items: string[]) =>
+    items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 const eventList = (events: GeneralEventKey[]) => events.map((event) => eventWords[event]).join(" and ");
 
 /** "2 adults and 1 child" */
@@ -107,10 +111,10 @@ export function decisionMessage(request: OverviewRequest, row: LinkRow, approved
     });
     if (approved) {
         const saved = parts.map((part) => `${part.events} for ${part.who}`).join(", and ");
-        return `Hi ${request.name}, good news: we've saved ${saved}. We look forward to seeing you!`;
+        return `Hi ${request.name}, good news: we’ve saved ${saved}. We look forward to seeing you!`;
     }
     const full = parts.map((part) => `${part.who} at ${part.events}`).join(", or ");
-    return `Hi ${request.name}, thank you for your reply. We're sorry, we can't fit ${full}.`;
+    return `Hi ${request.name}, thank you for your reply. We’re sorry, we can’t fit ${full}.`;
 }
 
 export type LinkStatus = { kind: "open" | "full" | "closed"; label: string };
@@ -185,17 +189,49 @@ function sameWhat({ sameName, sameMobile }: OverviewDuplicate) {
     return sameName ? "name" : "mobile number";
 }
 
+/** The adults' names as typed, the ones the duplicate check compares (children are left out, as there). */
+const adultNames = (row: LinkRow) =>
+    row.guests
+        .filter((guest) => !isChild(guest))
+        .map((guest) => ((guest.isPlusOne ? guest.customName : guest.name) ?? "").trim())
+        .filter((name) => nameKey(name));
+
+/** The reply's adults who are also on the other invite, matched as the duplicate check matches them. */
+export function sharedNames(reply: LinkRow, other: LinkRow): string[] {
+    const theirs = new Set(adultNames(other).map(nameKey));
+    return [...new Map(adultNames(reply).map((name) => [nameKey(name), name])).values()].filter((name) =>
+        theirs.has(nameKey(name)),
+    );
+}
+
+/** Whether the one shared name is the main guest's, on the reply or on both. */
+function isMain(row: LinkRow, shared: string[]) {
+    return shared.length === 1 && nameKey(row.groupName) === nameKey(shared[0]);
+}
+
+/** What the compare sheet says the two invites have in common. */
+export function duplicateIntro(duplicate: OverviewDuplicate, reply: LinkRow, other: LinkRow): string {
+    const shared = duplicate.sameName ? sharedNames(reply, other) : [];
+    if (!shared.length) return "These two invites share a mobile number.";
+    if (isMain(reply, shared) && isMain(other, shared)) return `Both invites are for ${reply.groupName}.`;
+    return `${listed(shared)} ${shared.length === 1 ? "is" : "are"} on both invites.`;
+}
+
 /** The card for a reply that may be the same person as another invite. */
-export function duplicateLines(duplicate: OverviewDuplicate, other: LinkRow, links: OverviewLink[]) {
+export function duplicateLines(duplicate: OverviewDuplicate, reply: LinkRow, other: LinkRow, links: OverviewLink[]) {
+    // Named when it isn't the person heading the card, such as a guest they are bringing.
+    const shared = duplicate.sameName ? sharedNames(reply, other) : [];
+    const who = shared.length && !isMain(reply, shared) ? listed(shared) : "";
+    const what = (text: string) => (who ? `${who} ${text}` : capitalise(text));
     const linkName = links.find((link) => link.id === other.generalInviteId)?.name;
     if (other.generalInviteId) {
         return {
-            what: "May have replied twice",
+            what: what(who ? "may be on two replies" : "may have replied twice"),
             party: `Same ${sameWhat(duplicate)} as a reply on ${linkName ?? "a general link"}`,
         };
     }
     return {
-        what: "May already have a personal invite",
+        what: what("may already have a personal invite"),
         party: `Same ${sameWhat(duplicate)} as ${other.category ? `an invite in ${other.category}` : "another invite"}`,
     };
 }
@@ -211,26 +247,26 @@ export function inviteSource(row: LinkRow, links: OverviewLink[]): string {
 
 export function inviteStanding(row: LinkRow): string {
     const others = row.guests.filter((guest) => guest.isPlusOne);
-    const adults = others.filter((guest) => !isChild(guest));
-    const children = others.length - adults.length;
-    const companions = (names: boolean) => {
-        const parts = [
-            ...adults.map((guest) => (names && guest.customName?.trim() ? guest.customName.trim() : "a guest")),
-            ...(children ? [plural(children, "child", "children")] : []),
-        ];
-        return parts.length ? `, with ${parts.join(" and ")}` : "";
-    };
+    const named = others.map((guest) => guest.customName?.trim() ?? "");
+    const unnamed = (child: boolean) => others.filter((guest, index) => isChild(guest) === child && !named[index]).length;
+    const [guests, children] = [unnamed(false), unnamed(true)];
+    const companions = [
+        ...named.filter(Boolean),
+        ...(guests ? [guests === 1 ? "a guest" : `${guests} guests`] : []),
+        ...(children ? [plural(children, "child", "children")] : []),
+    ];
+    const withThem = companions.length ? `, with ${listed(companions)}` : "";
     const events = (field: "invited" | "attending" | "request") =>
         eventKeys.filter((event) => row.guests.some((guest) => guest[fields[event][field]]));
 
     if (!row.rsvp) {
         const invited = events("invited");
         const scope = invited.length === 1 ? `${capitalise(eventList(invited))} only` : capitalise(eventList(invited));
-        return `No reply yet. ${scope || "Not invited to an event"}${companions(false)}`;
+        return `No reply yet. ${scope || "Not invited to an event"}${withThem}`;
     }
     const coming = events("attending");
     const asked = eventKeys.filter((event) => row.guests.some((guest) => guest[fields[event].request] === "requested"));
     const waiting = asked.length ? `Waiting for you: ${eventList(asked)}` : "";
-    if (!coming.length) return waiting || "Can’t make it";
-    return [`Coming to ${eventList(coming)}${companions(true)}`, waiting].filter(Boolean).join(". ");
+    if (!coming.length) return `${waiting || "Can’t make it"}${withThem}`;
+    return [`Coming to ${eventList(coming)}${withThem}`, waiting].filter(Boolean).join(". ");
 }

@@ -334,6 +334,89 @@ describe("AdminPage summary line", () => {
     });
 });
 
+describe("AdminPage quiet refresh on a tab switch", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const rowIn = (id: string, name: string, category: string, sortOrder: number): AdminInviteRow => ({
+        ...makeRow(),
+        id,
+        groupName: name,
+        category,
+        sortOrder,
+        guests: [{ ...makeRow().guests[0], id: `${id}-g` }],
+    });
+    const oldRows = [rowIn("a", "Alpha", "Family", 0), rowIn("b", "Bravo", "Family", 1), rowIn("c", "Charlie", "Friends", 0)];
+    const movedRows = [oldRows[0], { ...oldRows[1], category: "Friends" }, oldRows[2]];
+
+    function setup() {
+        setupAdminLoad();
+        const list = vi.mocked(repository.listAdminInvites);
+        list.mockResolvedValue(oldRows);
+        return list;
+    }
+    /** The next fetch of the invites waits until released, then returns what was there before. */
+    function delayNextFetch(list: ReturnType<typeof setup>) {
+        let release = () => {};
+        list.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    release = () => resolve(oldRows);
+                }),
+        );
+        return () => release();
+    }
+    const openTab = (name: string) => fireEvent.click(screen.getAllByRole("button", { name, hidden: true })[0]);
+    const inFriends = () =>
+        within(document.querySelector<HTMLElement>("tbody[data-drop-category='Friends']") as HTMLElement).queryByLabelText(
+            "Expand Bravo",
+        );
+
+    it("keeps a move made while the fetch was on its way, then fetches again", async () => {
+        const list = setup();
+        const update = vi.spyOn(repository, "updateAdminInviteGroup").mockResolvedValue({ ...movedRows[1] });
+        renderAdmin();
+        await screen.findByLabelText("Expand Bravo");
+
+        openTab("Settings");
+        const release = delayNextFetch(list);
+        list.mockResolvedValue(movedRows);
+        openTab("Overview");
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+
+        fireEvent.keyDown(screen.getByLabelText("Expand Bravo"), { key: "ArrowDown" });
+        await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+        release();
+
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+        expect(inFriends()).toBeInTheDocument();
+    });
+
+    it("waits for a save still on its way before fetching", async () => {
+        const list = setup();
+        let finishSave = () => {};
+        vi.spyOn(repository, "updateAdminInviteGroup").mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    finishSave = () => resolve({ ...movedRows[1] });
+                }),
+        );
+        renderAdmin();
+        fireEvent.keyDown(await screen.findByLabelText("Expand Bravo"), { key: "ArrowDown" });
+
+        openTab("Settings");
+        openTab("Overview");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(list).toHaveBeenCalledTimes(1);
+
+        list.mockResolvedValue(movedRows);
+        finishSave();
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+        expect(inFriends()).toBeInTheDocument();
+    });
+});
+
 describe("AdminPage moving an invite", () => {
     afterEach(() => {
         vi.restoreAllMocks();

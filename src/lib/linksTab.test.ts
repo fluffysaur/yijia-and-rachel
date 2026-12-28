@@ -4,6 +4,7 @@ import { buildWhatsAppChatUrl } from "./inviteSend";
 import {
     decisionMessage,
     defaultLinkMessage,
+    duplicateIntro,
     duplicateLines,
     forwardMessage,
     inviteStanding,
@@ -12,6 +13,7 @@ import {
     partyLine,
     requestLines,
     seatsLeftLines,
+    sharedNames,
     type LinkRow,
     type OverviewLink,
     type OverviewRequest,
@@ -120,10 +122,10 @@ describe("request wording", () => {
 
     it("writes the WhatsApp message without any link", () => {
         expect(decisionMessage(request([["c", "dinner"]]), family, true)).toBe(
-            "Hi Priya Nair, good news: we've saved dinner for Noah. We look forward to seeing you!",
+            "Hi Priya Nair, good news: we’ve saved dinner for Noah. We look forward to seeing you!",
         );
         expect(decisionMessage(request([["a", "dinner"], ["b", "dinner"]]), couple, false)).toBe(
-            "Hi Priya Nair, thank you for your reply. We're sorry, we can't fit 2 adults at dinner.",
+            "Hi Priya Nair, thank you for your reply. We’re sorry, we can’t fit 2 adults at dinner.",
         );
         expect(buildWhatsAppChatUrl("+6580000000", "Hi there")).toBe("https://wa.me/6580000000?text=Hi%20there");
     });
@@ -174,16 +176,49 @@ describe("duplicates", () => {
 
     it("says what matched and where each invite stands", () => {
         const pair = { inviteGroupId: "reply", otherInviteGroupId: "x", sameName: true, sameMobile: false };
-        expect(duplicateLines(pair, invited, [link()])).toEqual({
+        expect(duplicateLines(pair, row([guest("a", "Marcus Lee")]), invited, [link()])).toEqual({
             what: "May already have a personal invite",
             party: "Same name as an invite in Friends",
         });
-        expect(duplicateLines({ ...pair, sameMobile: true }, family, [link()]).party).toBe(
+        expect(duplicateLines({ ...pair, sameMobile: true }, family, family, [link()]).party).toBe(
             "Same name and mobile number as a reply on Demo circle",
         );
         expect(inviteStanding(invited)).toBe("No reply yet. Lunch only, with a guest");
         expect(inviteStanding(family)).toBe(
-            "Coming to lunch and dinner, with Sam Lee and 1 child. Waiting for you: dinner",
+            "Coming to lunch and dinner, with Sam Lee and Noah. Waiting for you: dinner",
         );
+    });
+});
+
+describe("duplicates through a companion", () => {
+    const pair = { inviteGroupId: "reply", otherInviteGroupId: "x", sameName: true, sameMobile: false };
+    const personal = (name: string, extra: InviteGuest[] = []) =>
+        row([guest("x", name, { churchInvited: true }), ...extra], { generalInviteId: null, category: "Friends", rsvp: null });
+
+    it("names the person on both, not the one replying", () => {
+        const reply = row([guest("a", "Alice Tan", lunch), plusOne("b", "Marcus Lee", lunch)]);
+        const other = personal("Marcus Lee");
+        expect(sharedNames(reply, other)).toEqual(["Marcus Lee"]);
+        expect(duplicateIntro(pair, reply, other)).toBe("Marcus Lee is on both invites.");
+        expect(duplicateLines(pair, reply, other, []).what).toBe("Marcus Lee may already have a personal invite");
+        expect(inviteStanding(reply)).toBe("Coming to lunch, with Marcus Lee");
+    });
+
+    it("says both are for one person only when they head both invites", () => {
+        const reply = row([guest("a", "Marcus Lee", lunch)]);
+        expect(duplicateIntro(pair, reply, personal("lee, marcus"))).toBe("Both invites are for Marcus Lee.");
+        expect(duplicateIntro(pair, reply, personal("Alice Tan", [plusOne("b", "Marcus Lee")]))).toBe(
+            "Marcus Lee is on both invites.",
+        );
+        expect(duplicateIntro({ ...pair, sameName: false, sameMobile: true }, reply, personal("Alice Tan"))).toBe(
+            "These two invites share a mobile number.",
+        );
+    });
+
+    it("matches as the duplicate check does, and ignores children", () => {
+        const reply = row([guest("a", "Zoë Lim", lunch), plusOne("b", "王 小明", lunch), kid("c", "Ben Ong", 4, lunch)]);
+        const other = personal("Lim Zoe", [plusOne("d", "小明 王"), kid("e", "Ben Ong", 4)]);
+        expect(sharedNames(reply, other)).toEqual(["Zoë Lim", "王 小明"]);
+        expect(duplicateIntro(pair, reply, other)).toBe("Zoë Lim and 王 小明 are on both invites.");
     });
 });

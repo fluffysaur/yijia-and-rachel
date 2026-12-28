@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedAdminSession } from "./support/adminSession";
-import { seedGeneralLinks } from "./support/generalLinks";
+import { demoInvites, demoLinks, seedGeneralLinks } from "./support/generalLinks";
 
 const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied);
 
@@ -58,7 +58,7 @@ test.describe("General links", () => {
         await compare.click();
         const sheet = page.getByRole("dialog", { name: "Same person?" });
         await expect(sheet.getByText("Personal invite, in Friends")).toBeVisible();
-        await sheet.getByRole("button", { name: "Remove this one: Marcus Lee, Personal invite, in Friends" }).click();
+        await sheet.getByRole("button", { name: /^Remove this one: Marcus Lee, Personal invite, in Friends/ }).click();
         const removed = page.getByRole("status").filter({ hasText: "Removed the personal invite" });
         await expect(removed).toBeVisible();
         await expect(compare).toBeHidden();
@@ -73,6 +73,29 @@ test.describe("General links", () => {
         await page.reload();
         await expect(page.getByRole("button", { name: "Approve Goh Mei Ling" })).toBeVisible();
         await expect(compare).toBeHidden();
+    });
+
+    test("keeps both Undo bars usable at once", async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 780 });
+        // A second pair: Jasmine replied on a link and also has a personal invite.
+        const jasmine = demoInvites.find((item) => item.id === "jasmine")!;
+        const personal = { ...jasmine, id: "jasmine-personal", category: "Friends", generalInviteId: null };
+        await open(page, { links: demoLinks, invites: [...demoInvites, personal] });
+
+        await page.getByRole("button", { name: "Compare Marcus Lee" }).click();
+        await page.getByRole("button", { name: /^Remove this one: Marcus Lee, Personal invite/ }).click();
+        const removed = page.getByRole("status").filter({ hasText: "Removed the personal invite" });
+        await page.getByRole("button", { name: "Compare Jasmine Teo" }).click();
+        await page.getByRole("button", { name: "Different people" }).click();
+        const kept = page.getByRole("status").filter({ hasText: "Kept both" });
+
+        const above = (await kept.boundingBox())!;
+        const below = (await removed.boundingBox())!;
+        expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+        await kept.getByRole("button", { name: "Undo" }).click();
+        await removed.getByRole("button", { name: "Undo" }).click();
+        await expect(page.getByRole("button", { name: "Compare Jasmine Teo" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Compare Marcus Lee" })).toBeVisible();
     });
 
     test("closes and reopens a link", async ({ page }) => {

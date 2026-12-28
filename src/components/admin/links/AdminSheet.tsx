@@ -35,7 +35,7 @@ export function AdminSheet({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 focus:outline-none sm:items-center sm:p-6"
+            className="fixed inset-0 z-70 flex items-end justify-center bg-ink/30 focus:outline-none sm:items-center sm:p-6"
             onClick={(event) => {
                 if (event.target === event.currentTarget && !closeDisabled) onClose();
             }}

@@ -6,7 +6,16 @@ import type { LinksToastState } from "./useGeneralLinks";
 const actionClass = `inline-flex ${controlHeightClass} shrink-0 cursor-pointer items-center px-3 text-control font-medium uppercase tracking-[0.14em] text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`;
 
 /** The dark bar after a change, styled like InviteRemovedBar. It stays until the next change or Dismiss. */
-export function LinksToast({ toast, onDismiss }: { toast: LinksToastState | null; onDismiss: () => void }) {
+export function LinksToast({
+    toast,
+    raised,
+    onDismiss,
+}: {
+    toast: LinksToastState | null;
+    /** Moves it above the "Removed …" bar, so both Undo buttons stay usable. */
+    raised: boolean;
+    onDismiss: () => void;
+}) {
     const barRef = useRef<HTMLDivElement>(null);
 
     // The button just pressed is often gone with its card: Tab then starts at this bar.
@@ -15,7 +24,7 @@ export function LinksToast({ toast, onDismiss }: { toast: LinksToastState | null
     }, [toast]);
 
     return (
-        <div role="status" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg">
+        <div role="status" className={`fixed inset-x-4 z-40 mx-auto max-w-lg ${raised ? "bottom-20" : "bottom-4"}`}>
             {toast ? (
                 <div
                     ref={barRef}

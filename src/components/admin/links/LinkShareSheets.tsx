@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { copyInviteText } from "../../../lib/inviteSend";
-import { inviteSource, inviteStanding, type LinkRow, type OverviewLink } from "../../../lib/linksTab";
+import {
+    duplicateIntro,
+    inviteSource,
+    inviteStanding,
+    type LinkRow,
+    type OverviewDuplicate,
+    type OverviewLink,
+} from "../../../lib/linksTab";
 import { Button } from "../../Button";
 import { AdminSheet } from "./AdminSheet";
 
@@ -43,11 +50,11 @@ function PairCard({
         <div className="mt-3 rounded-xs border border-taupe/15 p-4">
             <h3 className="text-base font-semibold wrap-anywhere text-ink">{row.groupName}</h3>
             <p className="text-table text-ink/70">{source}</p>
-            <p className="text-table text-ink/70">{inviteStanding(row)}</p>
+            <p className="text-table wrap-anywhere text-ink/70">{inviteStanding(row)}</p>
             <Button
                 variant="secondary"
                 className="mt-3 w-full"
-                aria-label={`Remove this one: ${row.groupName}, ${source}`}
+                aria-label={`Remove this one: ${row.groupName}, ${source}. ${inviteStanding(row)}`}
                 onClick={onRemove}
             >
                 Remove this one
@@ -59,7 +66,7 @@ function PairCard({
 export function DuplicateSheet({
     reply,
     other,
-    sameName,
+    pair,
     links,
     onRemove,
     onKeepBoth,
@@ -67,7 +74,7 @@ export function DuplicateSheet({
 }: {
     reply: LinkRow;
     other: LinkRow;
-    sameName: boolean;
+    pair: OverviewDuplicate;
     links: OverviewLink[];
     onRemove: (row: LinkRow) => void;
     onKeepBoth: () => void;
@@ -76,8 +83,7 @@ export function DuplicateSheet({
     return (
         <AdminSheet title="Same person?" onClose={onClose}>
             <p className="mt-3 text-base wrap-anywhere text-ink">
-                {sameName ? `Both invites are for ${reply.groupName}.` : "These two invites share a mobile number."} Remove
-                one, or keep both if they are different people.
+                {duplicateIntro(pair, reply, other)} Remove one, or keep both if they are different people.
             </p>
             <PairCard row={other} links={links} onRemove={() => onRemove(other)} />
             <PairCard row={reply} links={links} onRemove={() => onRemove(reply)} />

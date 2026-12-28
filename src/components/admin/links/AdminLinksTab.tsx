@@ -84,6 +84,7 @@ export function AdminLinksTab({
     rows,
     loading,
     rowsLoaded,
+    removalPending,
     onRemoveInvite,
 }: {
     links: GeneralLinks;
@@ -93,6 +94,8 @@ export function AdminLinksTab({
     loading: boolean;
     /** False when the page's invites never loaded: requests can't be shown without them. */
     rowsLoaded: boolean;
+    /** True while the page's "Removed …" bar is up, so the toast sits above it. */
+    removalPending: boolean;
     /** Removes an invite after the page's Undo window; `label` is what the bar says was removed. */
     onRemoveInvite: (row: LinkRow, label: string) => void;
 }) {
@@ -153,7 +156,9 @@ export function AdminLinksTab({
         if (!loading && (links.loadFailed || !rowsLoaded)) {
             return (
                 <div className="mt-8 max-w-lg">
-                    <Alert>We couldn’t load the general links. Check your connection and try again.</Alert>
+                    <Alert>
+                        {links.notReady ?? "We couldn’t load the general links. Check your connection and try again."}
+                    </Alert>
                     <Button className="w-full" onClick={links.retry}>
                         Try again
                     </Button>
@@ -186,7 +191,7 @@ export function AdminLinksTab({
             {links.error ? <Alert>{links.error}</Alert> : null}
             {links.loadFailed ? (
                 <Alert>
-                    <p>We couldn’t refresh this page, so it may be out of date.</p>
+                    <p>{links.notReady ?? "We couldn’t refresh this page, so it may be out of date."}</p>
                     <Button variant="secondary" className="mt-2" onClick={links.retry}>
                         Try again
                     </Button>
@@ -261,7 +266,7 @@ export function AdminLinksTab({
                                         const reply = rowById.get(duplicate.inviteGroupId);
                                         const other = rowById.get(duplicate.otherInviteGroupId);
                                         if (!reply || !other) return null;
-                                        const { what, party } = duplicateLines(duplicate, other, overview.links);
+                                        const { what, party } = duplicateLines(duplicate, reply, other, overview.links);
                                         return (
                                             <li
                                                 key={`${duplicate.inviteGroupId}:${duplicate.otherInviteGroupId}`}
@@ -270,7 +275,7 @@ export function AdminLinksTab({
                                                 <h3 className="text-base font-semibold wrap-anywhere text-ink">
                                                     {reply.groupName}
                                                 </h3>
-                                                <p className="text-base text-apricot">{what}</p>
+                                                <p className="text-base wrap-anywhere text-apricot">{what}</p>
                                                 <p className={subClass}>{party}</p>
                                                 <p className={subClass}>{linkById.get(reply.generalInviteId ?? "")?.name}</p>
                                                 <Button
@@ -358,7 +363,7 @@ export function AdminLinksTab({
                 <DuplicateSheet
                     reply={pairReply}
                     other={pairOther}
-                    sameName={pair.sameName}
+                    pair={pair}
                     links={overview.links}
                     onRemove={(row) => {
                         closeSheet();
@@ -372,7 +377,7 @@ export function AdminLinksTab({
                     onClose={closeSheet}
                 />
             ) : null}
-            <LinksToast toast={links.toast} onDismiss={() => links.setToast(null)} />
+            <LinksToast toast={links.toast} raised={removalPending} onDismiss={() => links.setToast(null)} />
         </div>
     );
 }

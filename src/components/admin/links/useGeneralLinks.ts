@@ -13,6 +13,9 @@ export type LinksToastState = {
     keptKey?: string;
 };
 
+/** What /api/admin/settings/general-invites answers before the general links migration has run. */
+const notReadyMessage = "General links need a database update first.";
+
 const pairKey = (pair: OverviewDuplicate) => `${pair.inviteGroupId}:${pair.otherInviteGroupId}`;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "That did not save. Please try again.");
 
@@ -23,6 +26,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export function useGeneralLinks(rows: LinkRow[], refreshPage: () => Promise<void>) {
     const [overview, setOverview] = useState<GeneralInvitesOverview | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
+    const [notReady, setNotReady] = useState<string | null>(null);
     const [rsvpDeadline, setRsvpDeadline] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -45,8 +49,12 @@ export function useGeneralLinks(rows: LinkRow[], refreshPage: () => Promise<void
             setOverview(next);
             if (settings) setRsvpDeadline(settings.rsvpDeadline);
             setLoadFailed(false);
-        } catch {
-            if (load === latestLoad.current) setLoadFailed(true);
+            setNotReady(null);
+        } catch (failure) {
+            if (load !== latestLoad.current) return;
+            setLoadFailed(true);
+            // Only the server's "run the database update" answer is shown as is; anything else reads as offline.
+            setNotReady(failure instanceof Error && failure.message === notReadyMessage ? failure.message : null);
         }
     }, []);
 
@@ -166,6 +174,7 @@ export function useGeneralLinks(rows: LinkRow[], refreshPage: () => Promise<void
     return {
         overview,
         loadFailed,
+        notReady,
         rsvpDeadline,
         busy,
         error,
