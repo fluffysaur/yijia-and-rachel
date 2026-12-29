@@ -2,6 +2,9 @@ import { getGuestDisplayName, getInviteName, type InviteGroup, type RsvpResponse
 import { useState } from "react";
 import { Button } from "./Button";
 import { NameFixButton, NameFixTag } from "./NameFixSheet";
+import { EventStatusList } from "./rsvp/EventStatusList";
+import { eventStatuses } from "../lib/generalReplyForm";
+import { foodSummary } from "../lib/rsvpFlow";
 
 export function RsvpDetail({
     inviteGroup,
@@ -24,7 +27,19 @@ export function RsvpDetail({
     const churchAttendees = inviteGroup.guests.filter((guest) => guest.churchAttending);
     const dinnerAttendees = inviteGroup.guests.filter((guest) => guest.dinnerAttending);
     const hasDinnerInvite = inviteGroup.guests.some((guest) => guest.dinnerInvited);
-    const isDeclined = churchAttendees.length === 0 && dinnerAttendees.length === 0;
+    // A reply to a general link can hold requests, shown as each person's standing.
+    const general = Boolean(inviteGroup.generalInviteId);
+    const statuses = general ? inviteGroup.guests.flatMap(eventStatuses) : [];
+    const isDeclined = general
+        ? statuses.length === 0
+        : churchAttendees.length === 0 && dinnerAttendees.length === 0;
+    const eyebrow = isDeclined
+        ? "Declined"
+        : !general || statuses.some((item) => item.status === "Confirmed")
+          ? "RSVPed"
+          : statuses.some((item) => item.status === "Requested")
+            ? "Requested"
+            : "Unable to host";
 
     return (
         <section
@@ -39,7 +54,7 @@ export function RsvpDetail({
                     isDeclined ? "text-taupe" : "text-olive"
                 }`}
             >
-                {isDeclined ? "Declined" : "RSVPed"}
+                {eyebrow}
             </p>
             <h2 className="mt-1 font-display text-3xl text-ink">{getInviteName(inviteGroup)}</h2>
             <p className="mt-2 text-small text-ink/80">
@@ -52,6 +67,22 @@ export function RsvpDetail({
                     We&apos;re sorry you won&apos;t be able to join us. Thank you for letting us
                     know.
                 </div>
+            ) : general ? (
+                <ul className="mt-6 divide-y divide-taupe/20 border-y border-taupe/20">
+                    {inviteGroup.guests.map((guest) => {
+                        const food =
+                            guest.churchAttending || guest.dinnerAttending
+                                ? foodSummary(guest.dinnerAttending ? guest.dinnerMeal : null, guest.dietaryPreference)
+                                : "";
+                        return (
+                            <li key={guest.id} className="py-3">
+                                <h3 className="font-display text-xl break-words text-ink">{getGuestDisplayName(guest)}</h3>
+                                <EventStatusList guest={guest} />
+                                {food ? <p className="text-base break-words text-taupe">{food}</p> : null}
+                            </li>
+                        );
+                    })}
+                </ul>
             ) : (
                 <div className="mt-6 grid gap-5 md:grid-cols-2">
                     <div>

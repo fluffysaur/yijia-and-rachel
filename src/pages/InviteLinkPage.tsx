@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../components/auth/AuthContext";
 import { EntryGate } from "../components/auth/EntryGate";
@@ -19,6 +19,9 @@ const fromInviteState = { fromInvite: true } as const;
 
 /** The password page's line on a bare `/invite`, where the guest lost the link's password rather than mistyped it. */
 const bareLinkIntro = "Enter the password from your invitation to open it.";
+
+/** What the envelope is opened for: an invite, or a general link not replied to yet. */
+type OpenedInvite = InviteWithRsvp | { generalInviteId: string };
 
 /**
  * Landing page for a personal invite link (`/invite#<password>`): signs the guest in without typing,
@@ -71,7 +74,7 @@ function LinkSignIn({ password }: { password: string }) {
     const location = useLocation();
     const navigate = useNavigate();
     const [failure, setFailure] = useState<string | null>(null);
-    const [invite, setInvite] = useState<InviteWithRsvp | null>(null);
+    const [invite, setInvite] = useState<OpenedInvite | null>(null);
     const [attempt, setAttempt] = useState(0);
 
     // Wipe the password from the address and history.
@@ -85,6 +88,11 @@ function LinkSignIn({ password }: { password: string }) {
         let active = true;
         signIn(password, { via: "link" })
             .then(async (session) => {
+                // A general link's guest has no invite until they reply.
+                if (!session.inviteGroupId && session.generalInviteId) {
+                    if (active) setInvite({ generalInviteId: session.generalInviteId });
+                    return;
+                }
                 // Signed in either way: if the envelope's details will not load, the site still opens.
                 const found = await getInviteWithRsvp(session.inviteGroupId ?? "").catch(() => null);
                 if (!active) return;
@@ -132,9 +140,11 @@ function SignedInInvite() {
     const { session } = useAuth();
     const navigate = useNavigate();
     const groupId = session?.inviteGroupId ?? null;
-    const [invite, setInvite] = useState<InviteWithRsvp | null>(null);
+    const [invite, setInvite] = useState<OpenedInvite | null>(null);
+    const generalInviteId = groupId ? null : (session?.generalInviteId ?? null);
 
     useEffect(() => {
+        if (generalInviteId) return;
         let active = true;
         // If the envelope's details will not load, the site still opens.
         const load = groupId ? getInviteWithRsvp(groupId).catch(() => null) : Promise.resolve(null);
@@ -150,18 +160,20 @@ function SignedInInvite() {
         return () => {
             active = false;
         };
-    }, [groupId, navigate]);
+    }, [generalInviteId, groupId, navigate]);
+
+    const opened = useMemo(() => (generalInviteId ? { generalInviteId } : invite), [generalInviteId, invite]);
 
     return (
         <InviteStage
-            invite={invite}
+            invite={opened}
             signInError={null}
         />
     );
 }
 
 /** One stage throughout: the monogram ring draws while the invite loads, then becomes the seal of the envelope. */
-function InviteStage({ invite, signInError }: { invite: InviteWithRsvp | null; signInError: InviteLoadError | null }) {
+function InviteStage({ invite, signInError }: { invite: OpenedInvite | null; signInError: InviteLoadError | null }) {
     const { role } = useAuth();
     const { openRsvp } = useRsvpModal();
     const { status: contentStatus, content, retry: retryContent } = useSiteContent();

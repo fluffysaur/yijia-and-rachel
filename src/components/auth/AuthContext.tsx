@@ -17,6 +17,8 @@ type AuthContextValue = {
   token: string | null;
   signIn: (password: string, options?: { via?: SignInSource }) => Promise<AccessSession>;
   signOut: () => void;
+  /** Switch to a session the server has just handed out, e.g. a guest's own after a general reply. */
+  adoptSession: (session: AccessSession) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -108,6 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return nextSession;
   }, []);
 
+  const adoptSession = useCallback((nextSession: AccessSession) => {
+    saveAccessSession(nextSession);
+    setSession(nextSession);
+  }, []);
+
   const signOut = useCallback(() => {
     clearAccessSession();
     setSession(null);
@@ -120,8 +127,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token: session?.token ?? null,
       signIn,
       signOut,
+      adoptSession,
     }),
-    [session, signIn, signOut],
+    [session, signIn, signOut, adoptSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

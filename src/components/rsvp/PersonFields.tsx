@@ -131,25 +131,42 @@ export function PersonNameField({
     value,
     onChange,
     error,
+    label,
+    placeholder,
+    readOnly = false,
+    autoComplete,
 }: {
-    slot: "plus_one" | "child";
+    slot: "guest" | "plus_one" | "child";
     value: string;
     onChange: (value: string) => void;
     error?: string;
+    /** Replaces the label and its required mark. */
+    label?: string;
+    placeholder?: string;
+    readOnly?: boolean;
+    autoComplete?: string;
 }) {
     const id = useId();
     const errorId = useId();
     return (
         <div className="mt-3">
             <label htmlFor={id} className={legendClass}>
-                {slot === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-plum">*</span>
+                {label ?? (
+                    <>
+                        {slot === "child" ? "Child's name" : "Guest name (+1)"} <span className="text-plum">*</span>
+                    </>
+                )}
             </label>
             <input
                 id={id}
                 className={inputClass}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                placeholder={slot === "child" ? "Enter your child's name" : "Enter your +1's full name"}
+                placeholder={placeholder ?? (label ? undefined : slot === "child" ? "Enter your child's name" : "Enter your +1's full name")}
+                readOnly={readOnly}
+                autoComplete={autoComplete}
+                // The longest name the server takes.
+                maxLength={120}
                 required
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}

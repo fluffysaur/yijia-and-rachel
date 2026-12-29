@@ -95,6 +95,15 @@ describe("InviteLinkPage", () => {
         expect(rsvp.getInviteWithRsvp).toHaveBeenCalledWith("g-1");
     });
 
+    it("shows a general link's guest an envelope with no name, without looking for an invite", async () => {
+        auth.signIn.mockResolvedValue({ ...guestSession, inviteGroupId: null, generalInviteId: "link-1" });
+        renderAt("/invite#harbourfriends00");
+
+        expect(await findSeal()).toBeVisible();
+        expect(screen.queryByText("To")).not.toBeInTheDocument();
+        expect(rsvp.getInviteWithRsvp).not.toHaveBeenCalled();
+    });
+
     it("keeps the opening screen until the wedding details have loaded", async () => {
         siteContent.state = { status: "loading", content: null, retry: vi.fn() };
         auth.signIn.mockResolvedValue(guestSession);

@@ -26,9 +26,9 @@ export const openingTimeline = {
 
 /** What the envelope and its card show for one invite. */
 export type Invitation = {
-    /** The invite group's id: what a device remembers an opening by. */
+    /** The invite group's id (or the general link's): what a device remembers an opening by. */
     groupKey: string;
-    /** "Alex", "Alex & Sam" or "Alex, Sam & family": written on the folded card's cover. */
+    /** "Alex", "Alex & Sam" or "Alex, Sam & family": written on the folded card's cover. Empty on a general link. */
     addressee: string;
     /** The lunch, then the dinner if this invite is asked to it. */
     events: EventDetails[];
@@ -39,8 +39,17 @@ export type Invitation = {
 export function buildInvitation(
     content: Pick<SiteContent, "ceremony" | "dinner">,
     role: AccessRole | null,
-    invite: InviteWithRsvp,
+    /** A guest on a general link who has not replied yet has no invite to name. */
+    invite: InviteWithRsvp | { generalInviteId: string },
 ): Invitation {
+    if ("generalInviteId" in invite) {
+        return {
+            groupKey: `general:${invite.generalInviteId}`,
+            addressee: "",
+            events: eventsForSession(content, role),
+            replied: false,
+        };
+    }
     return {
         groupKey: invite.inviteGroup.id,
         addressee: getInviteName(invite.inviteGroup),

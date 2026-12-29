@@ -2,6 +2,7 @@ import { forwardRef } from "react";
 import tablescape from "../../assets/art-tablescape.webp";
 import { siteConfig } from "../../content/siteConfig";
 import type { Invitation } from "../../lib/inviteOpening";
+import { Monogram } from "./Monogram";
 
 type InviteCardProps = Pick<Invitation, "addressee" | "events">;
 
@@ -76,8 +77,15 @@ export const InviteCard = forwardRef<HTMLHeadingElement, InviteCardProps>(functi
                     </ul>
                 </div>
                 <div className="invite-card-cover">
-                    <p className="font-display text-lg text-taupe">To</p>
-                    <p className="mt-1 max-w-full text-balance wrap-break-word font-display text-2xl leading-snug text-ink">{addressee}</p>
+                    {addressee ? (
+                        <>
+                            <p className="font-display text-lg text-taupe">To</p>
+                            <p className="mt-1 max-w-full text-balance wrap-break-word font-display text-2xl leading-snug text-ink">{addressee}</p>
+                        </>
+                    ) : (
+                        // A general link has no name to write on the card.
+                        <Monogram className="size-16 bg-olive" />
+                    )}
                 </div>
             </div>
         </div>
