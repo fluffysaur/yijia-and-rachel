@@ -40,7 +40,7 @@ export function summarySection(key: SiteSectionKey, content: SiteContent): strin
         case "qa":
             return content.qa.length === 0 ? "No entries yet" : `${content.qa.length} ${content.qa.length === 1 ? "entry" : "entries"}`;
         case "contact":
-            return content.contact.title;
+            return content.contact.body || "No note yet";
     }
 }
 

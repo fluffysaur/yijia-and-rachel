@@ -84,7 +84,7 @@ export function RsvpModalProvider({ children }: { children: ReactNode }) {
           ref={dialogRef}
           tabIndex={-1}
           className={clsx(
-            "fixed inset-0 z-50 bg-white/95 backdrop-blur-md transition-opacity duration-500 ease-out focus:outline-none",
+            "paper-grain fixed inset-0 z-50 transition-opacity duration-500 ease-out focus:outline-none",
             visible ? "opacity-100" : "pointer-events-none opacity-0"
           )}
           role="dialog"
@@ -94,7 +94,7 @@ export function RsvpModalProvider({ children }: { children: ReactNode }) {
           inert={!open}
         >
           <button
-            className="absolute right-4 top-4 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-taupe/25 bg-white text-ink shadow-xs transition hover:border-ink hover:bg-linen/60"
+            className="absolute right-4 top-4 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-ink transition hover:bg-linen/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
             aria-label="Close RSVP"
             onClick={closeRsvp}
           >

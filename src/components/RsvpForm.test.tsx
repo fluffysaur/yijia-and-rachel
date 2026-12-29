@@ -28,9 +28,9 @@ const main = "Alexandrina Montgomery-Featherstone";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
-const group = (who: string) => screen.getByRole("group", { name: `Response for ${who}` });
-const answer = (who: string, choice: "Accept" | "Decline") =>
-    fireEvent.click(within(group(who)).getByRole("button", { name: choice }));
+const group = (who: string) => screen.getByRole("radiogroup", { name: `Response for ${who}` });
+const answer = (who: string, choice: "Joining" | "Can't make it") =>
+    fireEvent.click(within(group(who)).getByRole("radio", { name: choice }));
 const person = (who: string) => within(screen.getByRole("group", { name: who }));
 const type = (label: string | RegExp, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -47,7 +47,7 @@ function renderForm(props: Partial<Parameters<typeof RsvpForm>[0]> = {}) {
 describe("RsvpForm payload", () => {
     it("sends the same draft as before for one guest", () => {
         const { onSubmit } = renderForm({ inviteGroup: soloInvite });
-        answer("Jordan Demo", "Accept");
+        answer("Jordan Demo", "Joining");
         fireEvent.change(screen.getByRole("combobox"), { target: { value: "Halal" } });
         fireEvent.click(screen.getByText("Vegan", { selector: "button" }));
         type("Other dietary needs", "no shellfish");
@@ -59,16 +59,16 @@ describe("RsvpForm payload", () => {
 
     it("sends the same draft as before for a family, without placeholder labels", () => {
         const { onSubmit } = renderForm({ inviteGroup: familyInvite });
-        answer("Casey Demo", "Accept");
-        answer("Your guest", "Accept");
-        answer("Child 1", "Accept");
-        answer("Child 2", "Decline");
+        answer("Casey Demo", "Joining");
+        answer("Your guest", "Joining");
+        answer("Child 1", "Joining");
+        answer("Child 2", "Can't make it");
         press("Next");
         fireEvent.click(person("Casey Demo").getByLabelText("Dinner Banquet"));
         fireEvent.change(person("Your guest").getByLabelText(/Guest name/), { target: { value: "Riley Demo" } });
         fireEvent.change(person("Child 1").getByLabelText(/Child's name/), { target: { value: "Millie Demo" } });
         press("Back");
-        answer("Riley Demo", "Decline");
+        answer("Riley Demo", "Can't make it");
         press("Next");
         press("Next");
         press("Next");
@@ -94,7 +94,7 @@ describe("RsvpForm steps", () => {
         renderForm({ inviteGroup: soloInvite });
         expect(step()).toBe("Step 1 of 2");
         expect(screen.queryByRole("alert")).toBeNull();
-        answer("Jordan Demo", "Accept");
+        answer("Jordan Demo", "Joining");
         expect(screen.getByLabelText("Church & Lunch")).toBeChecked();
         expect(screen.getByLabelText("Dinner Banquet")).toBeChecked();
         expect(screen.getByLabelText("Dinner meal")).toBeInTheDocument();
@@ -106,16 +106,16 @@ describe("RsvpForm steps", () => {
     it("prefills the only named guest, and leaves the name blank when there are two", () => {
         const two = { ...inviteGroup, guests: [inviteGroup.guests[0], makeGuest("g-3", "Sam Demo")] };
         renderForm({ inviteGroup: two });
-        answer(main, "Decline");
-        answer("Sam Demo", "Decline");
+        answer(main, "Can't make it");
+        answer("Sam Demo", "Can't make it");
         press("Next");
         expect(screen.getByLabelText("Responder name")).toHaveValue("");
     });
 
     it("prefills the main guest on an invite with places", () => {
         renderForm();
-        answer(main, "Decline");
-        answer("Your guest", "Decline");
+        answer(main, "Can't make it");
+        answer("Your guest", "Can't make it");
         expect(step()).toBe("Step 1 of 2");
         press("Next");
         expect(heading()).toHaveTextContent("Check your reply");
@@ -125,8 +125,8 @@ describe("RsvpForm steps", () => {
     it("walks a group through who, parts, food and check, keeping answers on the way back", () => {
         renderForm();
         expect(step()).toBe("Step 1 of 4");
-        answer(main, "Accept");
-        answer("Your guest", "Accept");
+        answer(main, "Joining");
+        answer("Your guest", "Joining");
         press("Next");
         expect(heading()).toHaveTextContent("Which parts can you join?");
         expect(heading()).toHaveFocus();
@@ -136,7 +136,7 @@ describe("RsvpForm steps", () => {
         fireEvent.click(person("Riley Demo").getByText("Vegan", { selector: "button" }));
         press("Back");
         press("Back");
-        expect(within(group("Riley Demo")).getByRole("button", { name: "Accept" })).toHaveAttribute("aria-pressed", "true");
+        expect(within(group("Riley Demo")).getByRole("radio", { name: "Joining" })).toBeChecked();
         press("Next");
         expect(screen.getByLabelText(/Guest name/)).toHaveValue("Riley Demo");
         press("Next");
@@ -147,14 +147,14 @@ describe("RsvpForm steps", () => {
         renderForm({ inviteGroup: familyInvite });
         press("Next");
         expect(step()).toBe("Step 1 of 4");
-        expect(person("Child 2").getByRole("alert")).toHaveTextContent("Please choose Accept or Decline for Child 2.");
-        expect(person("Your guest").getByRole("alert")).toHaveTextContent("Please choose Accept or Decline for your guest.");
-        expect(within(group("Casey Demo")).getByRole("button", { name: "Accept" })).toHaveFocus();
+        expect(person("Child 2").getByRole("alert")).toHaveTextContent("Please choose Joining or Can't make it for Child 2.");
+        expect(person("Your guest").getByRole("alert")).toHaveTextContent("Please choose Joining or Can't make it for your guest.");
+        expect(within(group("Casey Demo")).getByRole("radio", { name: "Joining" })).toHaveFocus();
 
-        answer("Casey Demo", "Accept");
-        answer("Your guest", "Accept");
-        answer("Child 1", "Accept");
-        answer("Child 2", "Decline");
+        answer("Casey Demo", "Joining");
+        answer("Your guest", "Joining");
+        answer("Child 1", "Joining");
+        answer("Child 2", "Can't make it");
         expect(alerts()).toEqual([]);
         press("Next");
         fireEvent.click(person("Casey Demo").getByLabelText("Church & Lunch"));
@@ -162,7 +162,7 @@ describe("RsvpForm steps", () => {
         press("Next");
         expect(heading()).toHaveTextContent("Which parts can you join?");
         expect(alerts()).toEqual([
-            "Please select at least one event for Casey Demo, or choose Decline.",
+            "Please select at least one event for Casey Demo, or choose Can't make it.",
             "Please enter a name for your guest.",
             "Please enter a name for Child 1.",
         ]);
@@ -171,18 +171,18 @@ describe("RsvpForm steps", () => {
 
     it("starts unanswered, ticks invited events on Accept and drops them on Decline", () => {
         const { onSubmit } = renderForm();
-        for (const name of ["Accept", "Decline"]) {
-            expect(within(group(main)).getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+        for (const name of ["Joining", "Can't make it"]) {
+            expect(within(group(main)).getByRole("radio", { name })).not.toBeChecked();
         }
         expect(screen.queryByText(/decline all/i)).toBeNull();
 
-        answer(main, "Accept");
-        answer("Your guest", "Decline");
+        answer(main, "Joining");
+        answer("Your guest", "Can't make it");
         press("Next");
         expect(screen.getByLabelText("Church & Lunch")).toBeChecked();
         expect(screen.getByLabelText("Dinner Banquet")).toBeChecked();
         press("Back");
-        answer(main, "Decline");
+        answer(main, "Can't make it");
         expect(screen.queryByLabelText("Church & Lunch")).toBeNull();
         press("Next");
         press("Submit RSVP");
@@ -196,7 +196,7 @@ describe("RsvpForm steps", () => {
         const child = { isPlusOne: true, slotType: "child" as const, dinnerInvited: false };
         const { onSubmit } = renderForm({ inviteGroup: { ...inviteGroup, guests: [makeGuest("k-1", "Child", child)] } });
         expect(screen.queryByText("+1")).toBeNull();
-        answer("Child", "Accept");
+        answer("Child", "Joining");
         press("Next");
         press("Next");
         expect(alerts()).toEqual(["Please enter a name for each child who is coming."]);
@@ -211,7 +211,7 @@ describe("RsvpForm steps", () => {
     it("never sends on Enter", () => {
         const { onSubmit, container } = renderForm({ inviteGroup: soloInvite });
         const form = container.querySelector("form")!;
-        answer("Jordan Demo", "Accept");
+        answer("Jordan Demo", "Joining");
         // fireEvent returns false when the key press was cancelled, so no implicit submission follows.
         expect(fireEvent.keyDown(screen.getByLabelText("Other dietary needs"), { key: "Enter" })).toBe(false);
         fireEvent.submit(form);
@@ -236,7 +236,7 @@ describe("RsvpForm steps", () => {
 
     it("shows a missing responder name beside the field", () => {
         const { onSubmit } = renderForm({ inviteGroup: soloInvite });
-        answer("Jordan Demo", "Decline");
+        answer("Jordan Demo", "Can't make it");
         press("Next");
         type("Responder name", " ");
         press("Submit RSVP");
@@ -252,12 +252,12 @@ describe("RsvpForm steps", () => {
         expect(screen.getByText("Halal, no beef")).toBeInTheDocument();
         expect(screen.getByText("Vegetarian")).toBeInTheDocument();
         press("Change answers for Riley Demo");
-        expect(within(group("Riley Demo")).getByRole("button", { name: "Decline" })).toHaveAttribute("aria-pressed", "true");
+        expect(within(group("Riley Demo")).getByRole("radio", { name: "Can't make it" })).toBeChecked();
     });
 
     it("shows a send failure by the button and keeps the answers", () => {
         const { rerender, onSubmit } = renderForm({ inviteGroup: soloInvite });
-        answer("Jordan Demo", "Accept");
+        answer("Jordan Demo", "Joining");
         press("Next");
         type("Remarks", "See you");
         rerender(
@@ -280,8 +280,8 @@ describe("RsvpForm once RSVPs close", () => {
 
     it("keeps typed answers on screen but not sendable", () => {
         const { rerender, onSubmit } = renderForm({ closedFallback: fallback });
-        answer(main, "Accept");
-        answer("Your guest", "Accept");
+        answer(main, "Joining");
+        answer("Your guest", "Joining");
         press("Next");
         type(/Guest name/, "Riley Demo");
         rerender(<RsvpForm inviteGroup={inviteGroup} onSubmit={onSubmit} submitting={false} closed closedFallback={fallback} />);
@@ -356,7 +356,7 @@ describe("RsvpForm editing", () => {
         renderForm({ inviteGroup: existing, initialRsvp: rsvp });
         press(`Change answers for ${main}`);
 
-        expect(within(group(main)).getByRole("button", { name: "Decline" })).toHaveAttribute("aria-pressed", "true");
-        expect(within(group("Julian Vance")).getByRole("button", { name: "Accept" })).toHaveAttribute("aria-pressed", "true");
+        expect(within(group(main)).getByRole("radio", { name: "Can't make it" })).toBeChecked();
+        expect(within(group("Julian Vance")).getByRole("radio", { name: "Joining" })).toBeChecked();
     });
 });

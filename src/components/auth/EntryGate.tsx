@@ -98,7 +98,7 @@ export function EntryGate({
             />
             <div className="auth-overlay-fade absolute inset-0 bg-ink/20" />
             <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
-                <section className="auth-card-enter relative w-full max-w-md rounded-xs border border-olive/30 bg-ivory/94 px-6 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.12)] backdrop-blur-md before:pointer-events-none before:absolute before:inset-2 before:border before:border-olive/15 md:p-10">
+                <section className="auth-card-enter paper-grain relative w-full max-w-md rounded-xs px-6 py-10 shadow-[0_20px_60px_rgba(0,0,0,0.16)] md:p-10">
                     <div className="mb-6 text-center">
                         <p className="auth-rise-in text-label uppercase tracking-[0.12em] text-apricot">
                             {siteConfig.couple.dateLabel}
@@ -111,7 +111,7 @@ export function EntryGate({
                         </p>
                     </div>
                     <form
-                        className="auth-rise-in auth-delay-3 grid gap-4"
+                        className="auth-rise-in auth-delay-3 grid gap-6"
                         onSubmit={(event) => {
                             event.preventDefault();
                             void submit();
@@ -120,7 +120,7 @@ export function EntryGate({
                         <label>
                             <span className="sr-only">Password</span>
                             <input
-                                className="min-h-11 w-full rounded-xs border border-olive/50 bg-ivory px-4 py-2 text-ink transition-colors duration-200 placeholder:text-taupe focus:border-olive focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-olive"
+                                className="min-h-11 w-full rounded-none border-0 border-b border-olive bg-transparent px-0 py-2 text-lg text-ink transition-colors duration-200 placeholder:text-taupe focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
                                 placeholder="Password"
@@ -138,7 +138,7 @@ export function EntryGate({
                     {message ? (
                         <p
                             role="alert"
-                            className="auth-message-enter mt-4 rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum"
+                            className="auth-message-enter mt-4 rounded-xs bg-bloom-blush px-4 py-3 text-small text-plum"
                         >
                             {message}
                         </p>

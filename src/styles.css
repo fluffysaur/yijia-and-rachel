@@ -52,6 +52,8 @@
     --text-8xl--line-height: 1;
     --text-9xl: 8rem;
     --text-9xl--line-height: 1;
+    --text-section: 4.5rem;
+    --text-section--line-height: 5rem;
     --text-caption: 0.75rem;
     --text-caption--line-height: calc(1 / 0.75);
     --text-small: 1rem;
@@ -109,6 +111,100 @@
 /* Guest-facing stationery shown inside the admin, such as the printed reception sign. */
 .stationery-fonts {
     --font-display: "Alice", Georgia, serif;
+}
+
+.paper-grain {
+    background-color: var(--color-ivory);
+    background-image: url("./assets/paper-grain.png");
+    background-size: 320px;
+}
+
+/* Guest buttons use Alice in small caps; admin and check-in keep DM Sans tracked uppercase. */
+.btn {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 400;
+    font-synthesis: small-caps;
+    font-variant: small-caps;
+    text-transform: lowercase;
+    letter-spacing: 0.1em;
+}
+
+.btn-primary {
+    border: 1px solid var(--color-olive);
+    background-color: var(--color-olive);
+    color: var(--color-ivory);
+}
+
+.btn-primary:hover {
+    border-color: var(--color-olive-mid);
+    background-color: var(--color-olive-mid);
+}
+
+.btn-secondary {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--color-olive);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 8px;
+}
+
+.btn-secondary:hover {
+    text-decoration-thickness: 2px;
+}
+
+.btn-danger {
+    border: 1px solid var(--color-plum);
+    background-color: var(--color-plum);
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background-color: color-mix(in srgb, var(--color-plum) 85%, transparent);
+}
+
+.btn-ghost {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--color-olive);
+}
+
+.btn-ghost:hover {
+    text-decoration: underline;
+    text-underline-offset: 8px;
+}
+
+:where([data-admin], .admin-fonts) .btn {
+    font-family: var(--font-sans);
+    font-size: var(--text-control);
+    line-height: var(--text-control--line-height);
+    font-weight: 500;
+    font-synthesis: none;
+    font-variant: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+}
+
+:where([data-admin], .admin-fonts) .btn-secondary {
+    border-color: color-mix(in srgb, var(--color-olive) 50%, transparent);
+    background-color: color-mix(in srgb, var(--color-ivory) 90%, transparent);
+    text-decoration: none;
+}
+
+:where([data-admin], .admin-fonts) .btn-secondary:hover {
+    border-color: var(--color-olive);
+    background-color: var(--color-linen);
+}
+
+:where([data-admin], .admin-fonts) .btn-ghost {
+    text-decoration: none;
+}
+
+:where([data-admin], .admin-fonts) .btn-ghost:hover {
+    background-color: var(--color-linen);
+    text-decoration: none;
 }
 
 html {

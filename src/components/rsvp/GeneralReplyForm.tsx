@@ -231,7 +231,7 @@ export function GeneralReplyForm({
                 {blockedFallback ?? (
                     <p
                         role="alert"
-                        className="mx-auto max-w-xl rounded-xs border border-plum/30 bg-bloom-blush p-5 text-base leading-relaxed text-plum"
+                        className="mx-auto max-w-xl rounded-xs bg-bloom-blush p-5 text-base leading-relaxed text-plum"
                     >
                         {blockedMessages[blocked]}
                     </p>
@@ -444,7 +444,7 @@ export function GeneralReplyForm({
                     })}
                 </div>
                 {notes.map((text) => (
-                    <p key={text} className="rounded-xs border border-apricot/30 bg-butter p-3 text-base leading-relaxed text-ink">
+                    <p key={text} className="rounded-xs bg-linen/70 p-3 text-base leading-relaxed text-ink">
                         {text}
                     </p>
                 ))}
@@ -452,7 +452,7 @@ export function GeneralReplyForm({
                     <p
                         className={
                             children.asks
-                                ? "rounded-xs border border-apricot/30 bg-butter p-3 text-base leading-relaxed text-ink"
+                                ? "rounded-xs bg-linen/70 p-3 text-base leading-relaxed text-ink"
                                 : "text-base leading-relaxed text-taupe"
                         }
                     >
@@ -514,7 +514,7 @@ export function GeneralReplyForm({
         >
             {blocked ? (
                 <>
-                    <p role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                    <p role="alert" className="rounded-xs bg-bloom-blush p-3 text-small text-plum">
                         {blockedMessages[blocked]} These answers have not been sent.
                     </p>
                     {summary}
@@ -576,7 +576,7 @@ export function GeneralReplyForm({
                     {step === "join" ? null : (
                         <div className="space-y-2 pt-2">
                             {alert ? (
-                                <p role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                                <p role="alert" className="rounded-xs bg-bloom-blush p-3 text-small text-plum">
                                     {alert}
                                 </p>
                             ) : null}
@@ -611,7 +611,7 @@ function AgeField({ value, onChange, error }: { value: string; onChange: (value:
                 <span className={legendClass}>Age</span>
                 <span className="relative mt-2 block">
                     <select
-                        className="min-h-11 w-full appearance-none rounded-xs border border-olive/50 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
+                        className="min-h-11 w-full appearance-none rounded-none border-0 border-b border-olive bg-transparent py-2 pl-0 pr-8 text-ink focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
                         value={value}
                         onChange={(event) => onChange(event.target.value)}
                         aria-invalid={error ? true : undefined}

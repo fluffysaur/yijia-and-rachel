@@ -78,6 +78,11 @@ describe("WCAG AA color contrast tokens", () => {
         expect(contrastRatio(color("ivory"), color(name))).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio("#ffffff", color(name))).toBeGreaterThanOrEqual(4.5);
     });
+
+    it.each(textColors)("%s text meets 4.5:1 on the darkest pixel of the paper grain over ivory", (name) => {
+        const darkestGrain = blendOver("#78623c", 18 / 255, color("ivory"));
+        expect(contrastRatio(color(name), darkestGrain)).toBeGreaterThanOrEqual(4.5);
+    });
 });
 
 describe("retired color names", () => {

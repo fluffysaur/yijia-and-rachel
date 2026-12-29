@@ -40,7 +40,12 @@ const checks = {
   dinner: isTextRecord([...eventFields, "rsvpNote"]),
   faq: isQuestionList,
   qa: isQuestionList,
-  contact: isTextRecord(["title", "body"]),
+  contact: (value) => {
+    if (!isRecord(value) || !Object.hasOwn(value, "body") || !isText(value.body)) return false;
+    const keys = Object.keys(value);
+    if (keys.length === 1) return true;
+    return keys.length === 2 && Object.hasOwn(value, "title") && isText(value.title);
+  },
 };
 
 /** Checks one section's value. Returns { ok: true, value } or { ok: false, error }. */
@@ -181,8 +186,12 @@ export function prepareTextSectionForSave(key, value) {
         value: { title: value.title.trim(), paragraphs: value.paragraphs.map((text) => text.trim()).filter(Boolean) },
       };
     case "contact":
-      if (!value.title.trim()) return { ok: false, error: "The title cannot be empty." };
-      return { ok: true, value: { title: value.title.trim(), body: value.body.trim() } };
+      return {
+        ok: true,
+        value: Object.hasOwn(value, "title")
+          ? { title: value.title.trim(), body: value.body.trim() }
+          : { body: value.body.trim() },
+      };
     default: {
       const items = value.items.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() }));
       if (items.some((item) => !item.question || !item.answer)) {

@@ -35,7 +35,7 @@ export function AdminSiteView({ children }: { children: ReactNode }) {
 
     return (
         <AdminSiteViewContext.Provider value={guestView}>
-            <div role="region" aria-label="Admin view" className="fixed inset-x-0 top-0 z-40 h-11 bg-ink text-white">
+            <div role="region" aria-label="Admin view" className="admin-fonts fixed inset-x-0 top-0 z-40 h-11 bg-ink text-white">
                 <div className="section-shell flex items-center justify-between gap-2">
                     <div role="group" aria-label="View as" className="flex items-center">
                         <span aria-hidden="true" className="mr-1 hidden whitespace-nowrap min-[360px]:inline">

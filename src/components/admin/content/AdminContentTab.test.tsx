@@ -281,10 +281,10 @@ describe("AdminContentTab", () => {
     it("lists versions down to the original and loads one as unsaved edits that go through review", async () => {
         loadVersions.mockResolvedValue({
             versions: [
-                { id: "2", value: { title: "Contact now", body: demoContent.contact.body }, savedBy: "Rachel", savedAt: "2026-12-17T09:00:00.000Z" },
-                { id: "1", value: { title: "Contact mid", body: demoContent.contact.body }, savedBy: "Yi Jia", savedAt: "2026-12-17T08:30:00.000Z" },
+                { id: "2", value: { body: "Contact now" }, savedBy: "Rachel", savedAt: "2026-12-17T09:00:00.000Z" },
+                { id: "1", value: { body: "Contact mid" }, savedBy: "Yi Jia", savedAt: "2026-12-17T08:30:00.000Z" },
             ],
-            original: { title: "Contact first", body: demoContent.contact.body },
+            original: { title: "Contact first", body: "Original contact note" },
         });
         await openSection(/Contact/);
         fireEvent.click(await screen.findByRole("button", { name: /Versions/ }));
@@ -295,7 +295,7 @@ describe("AdminContentTab", () => {
         expect(within(panel).queryByRole("button", { name: /Load Current version/ })).not.toBeInTheDocument();
 
         fireEvent.click(within(panel).getByRole("button", { name: "Load Original text" }));
-        await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Contact first"));
+        await waitFor(() => expect(screen.getByLabelText("Note under Open RSVP")).toHaveValue("Original contact note"));
         expect(saveSection).not.toHaveBeenCalled();
         expect(screen.getByText("1 change")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Review changes" }));

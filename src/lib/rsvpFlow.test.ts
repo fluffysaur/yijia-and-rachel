@@ -54,9 +54,9 @@ describe("findProblems", () => {
             " ",
         );
         expect(problems.map(({ personId, field, message }) => [personId, field, message])).toEqual([
-            ["a", "events", "Please select at least one event for Casey Demo, or choose Decline."],
+            ["a", "events", "Please select at least one event for Casey Demo, or choose Can't make it."],
             ["b", "name", "Please enter a name for Child 1."],
-            ["c", "choice", "Please choose Accept or Decline for Child 2."],
+            ["c", "choice", "Please choose Joining or Can't make it for Child 2."],
             [null, "responder", "Please enter the name of the person submitting this RSVP."],
         ]);
     });

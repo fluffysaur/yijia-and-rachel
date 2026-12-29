@@ -34,10 +34,10 @@ export function DietaryField({
                             type="button"
                             aria-pressed={selected}
                             onClick={() => toggle(option)}
-                            className={`min-h-11 rounded-xs border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                            className={`min-h-11 cursor-pointer rounded-xs px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive ${
                                 selected
-                                    ? "border-ink bg-ink text-ivory"
-                                    : "border-taupe/20 bg-white text-ink hover:border-taupe/40"
+                                    ? "bg-olive text-ivory"
+                                    : "bg-linen text-ink hover:bg-olive/15"
                             }`}
                         >
                             {option}
@@ -49,7 +49,7 @@ export function DietaryField({
                 <span className="sr-only">Other dietary needs</span>
                 <input
                     id={`dietary-other-${guestId}`}
-                    className="w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-ink focus:border-ink focus:outline-none"
+                    className="min-h-11 w-full rounded-none border-0 border-b border-olive bg-transparent px-0 py-2 text-ink focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
                     value={other}
                     onChange={(event) => {
                         setOther(event.target.value);

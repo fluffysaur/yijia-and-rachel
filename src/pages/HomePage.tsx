@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { GalleryModal } from "../components/GalleryModal";
 import {
-    HomeContactSection,
     HomeEventsSection,
     HomeFaqSection,
     HomeGallerySection,
@@ -81,18 +80,17 @@ function HomeContent() {
                     className="page-arrive pointer-events-none fixed inset-0 z-[60] bg-white"
                 />
             )}
-            <main className="bg-ivory">
+            <main className="paper-grain">
                 <HomeHeroSection onOpenRsvp={openRsvp} />
                 <HomeStorySection />
                 <HomeEventsSection />
-                <HomeGallerySection onOpenImage={setActiveGalleryIndex} />
-                <HomeQaSection />
                 <HomeFaqSection
                     openFaqItems={openFaqItems}
                     onToggleFaq={toggleFaq}
                 />
+                <HomeGallerySection onOpenImage={setActiveGalleryIndex} />
+                <HomeQaSection />
                 <HomeRsvpCtaSection onOpenRsvp={openRsvp} />
-                <HomeContactSection />
 
                 {activeGalleryIndex !== null ? (
                     <GalleryModal

@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { FlowerDivider } from "../FlowerDivider";
 import { useReadyContent } from "../../content/ContentContext";
 
 export function HomeFaqSection({
@@ -14,24 +15,25 @@ export function HomeFaqSection({
     return (
         <section
             id="faq"
-            className="bg-ivory py-20"
+            className="py-16 md:py-20"
         >
-            <div className="section-shell grid gap-10 md:grid-cols-[0.8fr_1.2fr]">
-                <div className="reveal">
+            <FlowerDivider number={2} />
+            <div className="section-shell">
+                <div className="reveal mb-10 text-center md:mb-16">
                     <p className="text-label uppercase tracking-[0.12em] text-apricot">FAQ</p>
-                    <h2 className="mt-2 font-script text-4xl leading-tight md:text-6xl text-olive-mid">Good to know</h2>
+                    <h2 className="mt-2 font-script text-4xl leading-tight text-olive-mid md:text-section">Good to know</h2>
                 </div>
-                <div className="reveal reveal-delay-1 divide-y divide-olive/20 border-y border-olive/20">
+                <div className="reveal reveal-delay-1 mx-auto max-w-3xl divide-y divide-olive/20 border-y border-olive/20 text-left">
                     {content.faq.map((item, index) => {
                         const isOpen = openFaqItems.has(item.question);
 
                         return (
                             <div
                                 key={`${index}-${item.question}`}
-                                className="py-6"
+                                className="py-5"
                             >
                                 <button
-                                    className="flex w-full cursor-pointer items-center justify-between gap-4 text-left min-h-11 text-xl text-olive transition-colors hover:text-apricot"
+                                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 text-left text-xl text-olive transition-colors hover:text-apricot"
                                     type="button"
                                     aria-expanded={isOpen}
                                     onClick={() => onToggleFaq(item.question)}
@@ -49,7 +51,7 @@ export function HomeFaqSection({
                                     }`}
                                 >
                                     <div className="overflow-hidden">
-                                        <p className="pt-4 text-base text-ink/80 leading-relaxed">{item.answer}</p>
+                                        <p className="pt-3 text-base leading-relaxed text-ink/80">{item.answer}</p>
                                     </div>
                                 </div>
                             </div>

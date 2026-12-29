@@ -326,14 +326,14 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                     <p
                         role="status"
                         aria-live="polite"
-                        className="rounded-xs border border-olive/30 bg-olive/5 p-3 text-small text-ink"
+                        className="rounded-xs bg-olive/5 p-3 text-small text-ink"
                     >
                         {feedback.text}
                     </p>
                 ) : null}
             </div>
             {generalInviteId ? null : !directInviteGroupId ? (
-                <p className="border border-taupe/15 bg-white p-5 text-base leading-relaxed text-ink/80 shadow-xs">
+                <p className="p-5 text-center text-base leading-relaxed text-ink/80">
                     {role === "admin" ? (
                         <>
                             Admins manage RSVPs from the{" "}
@@ -353,12 +353,12 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             ) : feedback?.tone === "error" ? (
                 <p
                     role="alert"
-                    className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum"
+                    className="rounded-xs bg-bloom-blush p-3 text-small text-plum"
                 >
                     {feedback.text}
                 </p>
             ) : !feedback && loading && !thankYou ? (
-                <div className="flex items-center gap-3 border border-taupe/15 bg-white p-5 text-small text-taupe shadow-xs">
+                <div className="flex items-center justify-center gap-3 p-5 text-small text-taupe">
                     <MonogramRing size="sm" />
                     <span
                         role="status"
@@ -389,7 +389,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                         />
                     ) : linkError ? (
                         <div className="mx-auto grid max-w-xl gap-3">
-                            <p role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                            <p role="alert" className="rounded-xs bg-bloom-blush p-3 text-small text-plum">
                                 {linkError}
                             </p>
                             <Button
@@ -461,7 +461,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                         submitError={submitError}
                         closed={!isRsvpOpen}
                         closedFallback={
-                            <section className="mx-auto max-w-xl border border-plum/30 bg-bloom-blush p-5 text-small text-plum">
+                            <section className="mx-auto max-w-xl rounded-xs bg-bloom-blush p-5 text-small text-plum">
                                 The RSVP deadline has passed. Please contact us for changes.
                             </section>
                         }

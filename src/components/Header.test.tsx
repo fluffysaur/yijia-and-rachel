@@ -132,26 +132,24 @@ describe("Header brand link", () => {
         expect(monogram).not.toBeNull();
     });
 
-    it("hides the couple's names on phones so the menu button always fits", () => {
+    it("shows only the monogram in the guest header", () => {
         renderHeader("/");
 
         const brandLink = screen.getByRole("link", { name: "Yi Jia & Rachel" });
-        const name = brandLink.querySelector("[data-brand-name]");
-        expect(name).toHaveClass("hidden", "truncate", "sm:block");
+        expect(brandLink.querySelector("svg[data-monogram]")).not.toBeNull();
+        expect(brandLink.querySelector("[data-brand-name]")).toBeNull();
+        expect(brandLink.textContent).toBe("");
     });
 
-    it("keeps a short Admin label on phones on /admin", () => {
+    it("keeps a short Admin label beside the monogram on /admin", () => {
         renderHeader("/admin");
 
         const brandLink = screen.getByRole("link", {
             name: "Yi Jia & Rachel Admin",
         });
-        const name = brandLink.querySelector("[data-brand-name]");
-        expect(name).toHaveClass("hidden", "sm:block");
-        const mobileLabel = Array.from(brandLink.querySelectorAll("span")).find(
-            (span) => span.textContent === "Admin",
-        );
-        expect(mobileLabel).toHaveClass("sm:hidden");
+        expect(brandLink.querySelector("svg[data-monogram]")).not.toBeNull();
+        const label = brandLink.querySelector("[data-brand-name]");
+        expect(label).toHaveTextContent("Admin");
     });
 });
 

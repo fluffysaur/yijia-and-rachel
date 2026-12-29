@@ -379,7 +379,7 @@ export function RsvpForm({
             ) : null}
 
             {closed ? (
-                <p role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                <p role="alert" className="rounded-xs bg-bloom-blush p-3 text-small text-plum">
                     {closedMessage}
                 </p>
             ) : (
@@ -496,7 +496,7 @@ export function RsvpForm({
             {closed ? null : (
                 <div className="space-y-2 pt-2">
                     {screen === "check" && (submitError || otherErrors.length > 0) ? (
-                        <div role="alert" className="rounded-xs border border-plum/30 bg-bloom-blush p-3 text-small text-plum">
+                        <div role="alert" className="rounded-xs bg-bloom-blush p-3 text-small text-plum">
                             {[...(submitError ? [submitError] : []), ...otherErrors].map((error) => (
                                 <p key={error}>{error}</p>
                             ))}

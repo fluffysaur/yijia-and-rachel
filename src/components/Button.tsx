@@ -3,11 +3,11 @@ import { Link } from "react-router";
 import { clsx } from "clsx";
 
 const variants = {
-  primary: "border border-olive bg-olive text-ivory shadow-xs hover:bg-olive-mid hover:border-olive-mid transition-all duration-300 btn-shimmer",
-  secondary: "border border-olive/50 bg-ivory/90 text-olive hover:border-olive hover:bg-linen transition-all duration-300",
+  primary: "btn-primary",
+  secondary: "btn-secondary",
   // Destructive actions such as removing an invite.
-  danger: "border border-plum bg-plum text-white shadow-xs hover:bg-plum/85 transition-all duration-300",
-  ghost: "text-olive hover:bg-linen transition-colors duration-300"
+  danger: "btn-danger",
+  ghost: "btn-ghost"
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -26,7 +26,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
   return (
     <button
       className={clsx(
-        "inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 font-sans text-control font-medium uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-50",
+        "btn inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         className
       )}
@@ -37,7 +37,7 @@ export function Button({ className, variant = "primary", ...props }: ButtonProps
 
 export function LinkButton({ className, variant = "primary", to, href, children, ...props }: LinkButtonProps) {
   const classes = clsx(
-    "inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 font-sans text-control font-medium uppercase tracking-[0.14em] transition",
+    "btn inline-flex min-h-11 admin-fine:min-h-9 cursor-pointer items-center justify-center gap-2 rounded-xs px-6 py-2 admin-fine:px-4 admin-fine:py-1 transition-all duration-300",
     variants[variant],
     className
   );

@@ -36,6 +36,14 @@ describe("parseSiteContent", () => {
         expect(parseSiteContent(payload(false)).content.dinner).toBeNull();
     });
 
+    it("loads saved contact content with or without a title", () => {
+        const legacy = parseSiteContent(payload());
+        expect(legacy.content.contact).toEqual(demoContent.contact);
+        const withoutTitle = payload();
+        withoutTitle.sections.contact = stamp({ body: "Reach out anytime." });
+        expect(parseSiteContent(withoutTitle).content.contact).toEqual({ title: "", body: "Reach out anytime." });
+    });
+
     it("keeps who saved each section and when", () => {
         const { meta } = parseSiteContent(payload());
         expect(meta.hero).toEqual({ updatedAt: "2026-12-17T08:30:00+00:00", updatedBy: "Rachel" });

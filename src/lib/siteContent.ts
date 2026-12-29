@@ -88,7 +88,10 @@ export function parseSiteContent(payload: unknown): SiteContentResult {
         dinner: sections.dinner === undefined ? null : event("dinner", read("dinner")),
         faq: questions(read("faq")),
         qa: questions(read("qa")),
-        contact: { title: text(contact, "title"), body: text(contact, "body") },
+        contact: {
+            title: typeof contact.title === "string" ? contact.title : "",
+            body: text(contact, "body"),
+        },
     };
 
     const meta: SiteContentResult["meta"] = {};
@@ -137,7 +140,13 @@ export function applySection(content: SiteContent, key: SiteSectionKey, value: u
             }
             case "contact": {
                 const record = isRecord(value) ? value : {};
-                return { ...content, contact: { title: text(record, "title"), body: text(record, "body") } };
+                return {
+                    ...content,
+                    contact: {
+                        title: typeof record.title === "string" ? record.title : "",
+                        body: text(record, "body"),
+                    },
+                };
             }
             case "faq":
                 return { ...content, faq: questions(value) };

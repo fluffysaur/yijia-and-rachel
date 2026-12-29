@@ -11,7 +11,7 @@ import type { QuestionItem, SiteContent, SiteSectionKey } from "../types/wedding
 
 export type HeroDraft = { headline: string; body: string };
 export type StoryDraft = { title: string; text: string };
-export type ContactDraft = { title: string; body: string };
+export type ContactDraft = { body: string };
 export type QuestionDraftItem = { id: string; question: string; answer: string };
 export type QuestionsDraft = { items: QuestionDraftItem[] };
 export type SectionDraft = EventDraft | HeroDraft | StoryDraft | ContactDraft | QuestionsDraft;
@@ -92,17 +92,14 @@ const storyAdapter: SectionAdapter = {
 };
 
 const contactAdapter: SectionAdapter = {
-    draftFromContent: (content) => ({ title: content.contact.title, body: content.contact.body }),
-    draftFromValue: (value) => ({ title: str(asRecord(value).title), body: str(asRecord(value).body) }),
+    draftFromContent: (content) => ({ body: content.contact.body }),
+    draftFromValue: (value) => ({ body: str(asRecord(value).body) }),
     diff: (before, after) => {
         const [b, a] = [before as ContactDraft, after as ContactDraft];
-        return textDiff([
-            ["Title", b.title, a.title],
-            ["Body", b.body, a.body],
-        ]);
+        return textDiff([["Body", b.body, a.body]]);
     },
-    validate: (draft): DraftErrors => ((draft as ContactDraft).title.trim() ? {} : { title: "Add a title." }),
-    toValue: (draft) => ({ title: (draft as ContactDraft).title.trim(), body: (draft as ContactDraft).body.trim() }),
+    validate: () => ({}),
+    toValue: (draft) => ({ body: (draft as ContactDraft).body.trim() }),
 };
 
 const questionsFrom = (items: QuestionItem[]): QuestionsDraft => ({

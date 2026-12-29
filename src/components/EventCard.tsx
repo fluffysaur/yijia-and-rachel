@@ -48,7 +48,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
     return (
         <div
             ref={wrapperRef}
-            className="relative w-full sm:w-auto"
+            className="relative w-full max-w-72"
             onBlur={(blurEvent) => {
                 if (!isSheet && !wrapperRef.current?.contains(blurEvent.relatedTarget as Node | null)) setOpen(false);
             }}
@@ -57,7 +57,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                 ref={triggerRef}
                 type="button"
                 variant="primary"
-                className="w-full max-sm:px-4 sm:w-auto"
+                className="w-full max-sm:px-4"
                 aria-expanded={open}
                 aria-controls={menuId}
                 onClick={() => setOpen((value) => !value)}
@@ -74,7 +74,7 @@ function CalendarMenu({ event }: { event: EventDetails }) {
                 onClose={closeAndRefocus}
                 title="Add to calendar"
                 id={menuId}
-                popoverClassName="absolute left-0 top-full z-20 mt-1 w-full border border-taupe/20 bg-white shadow-xs sm:w-80"
+                popoverClassName="paper-grain absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2 shadow-[0_12px_32px_rgba(51,43,39,0.14)] sm:w-80"
             >
                 <ul>
                     <li>
@@ -109,85 +109,49 @@ const artwork = {
     dinner: { src: cake, width: 571, height: 522 },
 };
 
-export function EventCard({ event }: { event: EventDetails }) {
-    const [mapOpen, setMapOpen] = useState(false);
-    const mapId = useId();
-
+export function EventCard({ event, partLabel }: { event: EventDetails; partLabel?: string }) {
     return (
-        <article className="min-w-0 text-center not-first:border-t not-first:border-olive/15 not-first:pt-12 lg:not-first:border-t-0 lg:not-first:pt-0">
+        <article className="mx-auto flex w-full max-w-lg min-w-0 flex-col text-center lg:row-span-9 lg:grid lg:grid-rows-subgrid">
+            <p className="reveal text-label uppercase tracking-[0.12em] text-apricot">{partLabel ?? event.label}</p>
             {/* A reveal or z-index on a parent would stop the drawing blending into the paper. */}
             <img
                 {...artwork[event.id]}
                 alt=""
                 loading="lazy"
-                className="reveal mx-auto h-48 w-auto mix-blend-multiply"
+                className="reveal mx-auto mb-6 mt-3 h-48 w-auto mix-blend-multiply"
             />
+            <h3 className="reveal reveal-delay-1 wrap-break-word text-balance text-2xl text-olive md:text-3xl">
+                {event.title}
+            </h3>
+            <p className="reveal reveal-delay-1 mx-auto mt-4 w-full max-w-72 self-center border-y border-olive/25 px-5 py-2 text-2xl text-olive">
+                {event.startTime} – {event.endTime}
+            </p>
+            <p data-testid="event-venue" className="reveal reveal-delay-1 mt-4 wrap-break-word text-body-lg text-ink">
+                {event.venueName}
+            </p>
+            <p className="reveal reveal-delay-1 wrap-break-word text-base leading-relaxed text-ink/80">
+                {event.address}
+            </p>
+            <p className="reveal reveal-delay-1 mt-4 wrap-break-word text-balance text-base leading-relaxed text-ink/80">
+                {event.description}
+            </p>
+            <p className="reveal reveal-delay-1 mt-4 wrap-break-word text-base leading-relaxed text-ink/80">
+                <span className="block text-label uppercase tracking-[0.12em] text-taupe">Attire</span>
+                {event.attire}
+            </p>
             {/* Raised while its calendar menu is open, so the menu covers what is below. */}
-            <div className="reveal reveal-delay-1 relative mx-auto mt-6 max-w-lg has-[[aria-expanded=true]]:z-10">
-                <p className="text-label uppercase tracking-[0.12em] text-apricot">{event.label}</p>
-                <h3 className="mt-2 wrap-break-word text-2xl text-olive md:text-3xl">{event.title}</h3>
-                <dl className="mt-4 grid gap-4 text-base leading-relaxed text-ink/80 *:min-w-0">
-                    <div>
-                        <dt className="sr-only">Time</dt>
-                        <dd className="text-body-lg text-olive">
-                            {event.startTime} – {event.endTime}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt className="sr-only">Venue</dt>
-                        <dd data-testid="event-venue" className="wrap-break-word text-body-lg text-ink">
-                            {event.venueName}
-                        </dd>
-                        <dd className="wrap-break-word">{event.address}</dd>
-                    </div>
-                    <div>
-                        <dt className="sr-only">About</dt>
-                        <dd className="wrap-break-word">{event.description}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-label uppercase tracking-[0.12em] text-taupe">Attire</dt>
-                        <dd className="wrap-break-word">{event.attire}</dd>
-                    </div>
-                </dl>
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-                    <CalendarMenu event={event} />
-                    <LinkButton
-                        href={event.mapUrl}
-                        variant="secondary"
-                        className="w-full whitespace-nowrap sm:w-auto"
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        <MapPin size={16} />
-                        Directions
-                    </LinkButton>
-                </div>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    className="mt-3 w-full sm:w-auto"
-                    aria-expanded={mapOpen}
-                    aria-controls={mapId}
-                    onClick={() => setMapOpen((value) => !value)}
+            <div className="reveal reveal-delay-1 relative mt-6 flex flex-col items-center gap-2 has-[[aria-expanded=true]]:z-10">
+                <CalendarMenu event={event} />
+                <LinkButton
+                    href={event.mapUrl}
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    target="_blank"
+                    rel="noreferrer"
                 >
-                    {mapOpen ? "Hide map" : "Show map"}
-                    <ChevronDown
-                        size={16}
-                        className={clsx("shrink-0 transition-transform duration-300", mapOpen && "rotate-180")}
-                    />
-                </Button>
-                <div id={mapId}>
-                    {/* Google is contacted only once a guest asks for the map. */}
-                    {mapOpen && (
-                        <iframe
-                            title={`${event.title} map`}
-                            src={event.mapEmbedUrl}
-                            className="mt-3 h-64 w-full border border-olive/15 bg-linen p-2"
-                            referrerPolicy="no-referrer-when-downgrade"
-                            allowFullScreen
-                        />
-                    )}
-                </div>
+                    <MapPin size={16} />
+                    Directions
+                </LinkButton>
             </div>
         </article>
     );
