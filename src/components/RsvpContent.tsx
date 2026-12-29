@@ -28,7 +28,6 @@ import type { GeneralReply, GuestGeneralInvite } from "../types/generalInvite";
 /** A reply just sent through a general link, for the thank-you screen. */
 type Thanks = {
     result: InviteWithRsvp;
-    invitePassword?: string;
     mobile: string | null;
     alreadySaved?: boolean;
 };
@@ -49,8 +48,6 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
     const [thanks, setThanks] = useState<Thanks | null>(null);
     // The server has closed the link since the form was opened.
     const [serverLinkClosed, setServerLinkClosed] = useState(false);
-    // The thank-you screen's link, kept while this stays open so it survives a change of reply.
-    const [personalPassword, setPersonalPassword] = useState<string>();
     // Set at once on a tap, before the button can show itself disabled.
     const sendingRef = useRef(false);
     const [selected, setSelected] = useState<InviteWithRsvp | null>(null);
@@ -187,20 +184,14 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
             if (generalInviteId) {
                 const sent = await submitGeneralReply(readSubmissionKey(generalInviteId), reply);
                 clearSubmissionKey(generalInviteId);
-                setPersonalPassword(sent.invitePassword);
-                setThanks({
-                    result: sent,
-                    invitePassword: sent.invitePassword,
-                    mobile,
-                    alreadySaved: sent.alreadySaved,
-                });
+                setThanks({ result: sent, mobile, alreadySaved: sent.alreadySaved });
                 setSelected(sent);
                 adoptSession(sent.session);
             } else if (selected) {
                 const updated = await updateGeneralReply(selected.inviteGroup.id, reply);
                 setSelected(filterInviteWithRsvpForRole(updated, role));
                 setEditingRsvp(false);
-                setThanks({ result: updated, invitePassword: personalPassword, mobile });
+                setThanks({ result: updated, mobile });
             }
         } catch (error) {
             if (error instanceof SessionExpiredError) {
@@ -308,6 +299,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
         <RsvpDetail
             inviteGroup={selected.inviteGroup}
             rsvp={selected.rsvp}
+            invitePassword={selected.invitePassword}
             canEdit={canEditSelectedRsvp}
             lockedMessage={lockedMessage}
             onSuggestNameFix={(guestId, name) => suggestGuestNameFix(selected.inviteGroup.id, guestId, name)}
@@ -422,7 +414,7 @@ export function RsvpContent({ compact = false }: { compact?: boolean }) {
                 ) : thankYou ? (
                     <GeneralThankYou
                         inviteGroup={thankYou.result.inviteGroup}
-                        invitePassword={thankYou.invitePassword}
+                        invitePassword={thankYou.result.invitePassword}
                         mobile={thankYou.mobile}
                         alreadySaved={thankYou.alreadySaved}
                         onChangeReply={isRsvpOpen && selected?.generalInvite ? startEditing : undefined}

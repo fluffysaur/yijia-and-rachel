@@ -3,12 +3,14 @@ import { useState } from "react";
 import { Button } from "./Button";
 import { NameFixButton, NameFixTag } from "./NameFixSheet";
 import { EventStatusList } from "./rsvp/EventStatusList";
+import { PersonalLink } from "./rsvp/PersonalLink";
 import { eventStatuses } from "../lib/generalReplyForm";
 import { foodSummary } from "../lib/rsvpFlow";
 
 export function RsvpDetail({
     inviteGroup,
     rsvp,
+    invitePassword,
     canEdit = false,
     lockedMessage = "This RSVP is locked for guest editing. Please contact us for changes.",
     onEdit,
@@ -16,6 +18,8 @@ export function RsvpDetail({
 }: {
     inviteGroup: InviteGroup;
     rsvp: RsvpResponse;
+    /** For the personal link of a reply sent through a general link; left out for an ordinary invite. */
+    invitePassword?: string;
     canEdit?: boolean;
     lockedMessage?: string;
     onEdit?: () => void;
@@ -181,6 +185,11 @@ export function RsvpDetail({
                     {lockedMessage}
                 </p>
             </div>
+            {invitePassword ? (
+                <div className="mt-6">
+                    <PersonalLink invitePassword={invitePassword} canChange={canEdit} />
+                </div>
+            ) : null}
         </section>
     );
 }

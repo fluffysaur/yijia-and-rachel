@@ -86,6 +86,11 @@ test.describe("General invite link", () => {
         await expect(page.getByText("Pebble Teo")).toBeVisible();
         await expect(page.getByText("Requested", { exact: true }).first()).toBeVisible();
         await expect(button(page, "Edit RSVP")).toBeVisible();
+        // It still offers the personal link, after a reload too.
+        await expect(page.getByText(personal, { exact: true })).toBeVisible();
+        await expect(button(page, "Copy link")).toBeVisible();
+        await expect(whatsApp).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+        expect(await sidewaysOverflow(page)).toBe(0);
 
         // So does the personal link.
         await page.goto("/");
@@ -93,6 +98,7 @@ test.describe("General invite link", () => {
         await page.getByRole("button", { name: "Open your invitation" }).click();
         await button(page, "View your RSVP").click();
         await expect(page.getByText("Requested", { exact: true }).first()).toBeVisible();
+        await expect(page.getByText(personal, { exact: true })).toBeVisible();
     });
 
     test("asks only for a name and a note when someone can't make it", async ({ page }) => {

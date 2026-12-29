@@ -137,6 +137,8 @@ export type InviteWithRsvp = {
   rsvp: RsvpResponse | null;
   /** The rules for editing a reply that came through a general link. */
   generalInvite?: GuestGeneralInvite | null;
+  /** For the guest's personal link. Only sent for a reply that came through a general link. */
+  invitePassword?: string;
 };
 
 export type RsvpSettings = {

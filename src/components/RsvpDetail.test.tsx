@@ -79,6 +79,19 @@ describe("RsvpDetail", () => {
         expect(lockedNote.className).toContain("text-plum");
     });
 
+    it("shows the personal link only when it is given one", () => {
+        const group: InviteGroup = {
+            id: "invite-1",
+            groupName: "Harbour Teo",
+            guests: [makeGuest("g-1", "Harbour Teo", { churchAttending: true })],
+        };
+        const { rerender } = render(<RsvpDetail inviteGroup={group} rsvp={baseRsvp} />);
+        expect(screen.queryByText("Keep your personal link")).toBeNull();
+
+        rerender(<RsvpDetail inviteGroup={group} rsvp={baseRsvp} invitePassword="harbour-teo-maple" />);
+        expect(screen.getByText(/\/invite#harbour-teo-maple$/)).toBeInTheDocument();
+    });
+
     it("lets a guest suggest a name fix after replying, for main guests only", async () => {
         const group: InviteGroup = {
             id: "invite-1",

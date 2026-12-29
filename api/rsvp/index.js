@@ -63,9 +63,13 @@ async function readInviteWithRsvp(supabase, inviteGroupId) {
   if (!inviteRow) return null;
 
   return {
-    // The rules for changing a reply that came through a general link.
+    // A reply that came through a general link: the rules for changing it, and the guest's own password so
+    // they can find their personal link again. Ordinary invites never get theirs back.
     ...(inviteRow.general_invite_id
-      ? { generalInvite: await readGuestGeneralInvite(supabase, inviteRow.general_invite_id) }
+      ? {
+          generalInvite: await readGuestGeneralInvite(supabase, inviteRow.general_invite_id),
+          invitePassword: inviteRow.invite_password,
+        }
       : {}),
     inviteGroup: toGuestInvite(mapInviteGroup({ ...inviteRow, has_submitted: Boolean(rsvpRow) }, guestRows ?? [])),
     rsvp: rsvpRow ? mapResponse(rsvpRow) : null,
