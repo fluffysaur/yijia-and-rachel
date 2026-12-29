@@ -16,12 +16,13 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 const adminTabs = [
     { tab: "overview", label: "Overview" },
+    { tab: "links", label: "Links" },
     { tab: "check-in", label: "Check-in" },
     { tab: "content", label: "Content" },
     { tab: "settings", label: "Settings" },
 ] as const;
 
-export function Header() {
+export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const { openRsvp } = useRsvpModal();
@@ -37,7 +38,7 @@ export function Header() {
 
     const activeAdminTab = useMemo(() => {
         const param = searchParams.get("tab");
-        if (param === "check-in" || param === "content" || param === "settings")
+        if (param === "links" || param === "check-in" || param === "content" || param === "settings")
             return param;
         return "overview";
     }, [searchParams]);
@@ -137,6 +138,19 @@ export function Header() {
         else requestLeave(openTab);
     };
 
+    const adminTabLabel = ({ tab, label }: (typeof adminTabs)[number]) =>
+        tab === "links" && linksWaiting > 0 ? (
+            <>
+                {label}{" "}
+                <span className="ml-1 inline-flex h-6 min-w-6 items-center justify-center rounded-xs bg-apricot px-1 text-sm font-medium text-ivory tabular-nums">
+                    {linksWaiting}
+                </span>
+                <span className="sr-only"> waiting for you</span>
+            </>
+        ) : (
+            label
+        );
+
     const handleViewSite = () => {
         setMenuOpen(false);
         requestLeave(() => {
@@ -187,11 +201,17 @@ export function Header() {
                     {/* Phones show only the monogram (plus "Admin" on /admin) so the menu button always fits. */}
                     <span
                         data-brand-name=""
-                        className="hidden min-w-0 truncate sm:block"
+                        className={clsx(
+                            "hidden min-w-0 truncate sm:block",
+                            // The admin tabs need the room until the page is wide.
+                            isAdmin && "lg:hidden xl:block",
+                        )}
                     >
                         {brandLabel}
                     </span>
-                    {isAdmin ? <span className="hidden min-[360px]:inline sm:hidden">Admin</span> : null}
+                    {isAdmin ? (
+                        <span className="hidden min-[360px]:inline sm:hidden lg:inline xl:hidden">Admin</span>
+                    ) : null}
                 </Link>
                 <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
                     {isAdmin
@@ -205,7 +225,7 @@ export function Header() {
                                   )}
                                   onClick={() => handleAdminTabClick(item.tab)}
                               >
-                                  {item.label}
+                                  {adminTabLabel(item)}
                               </button>
                           ))
                         : navItems.map((item) => (
@@ -302,7 +322,7 @@ export function Header() {
                                   )}
                                   onClick={() => handleAdminTabClick(item.tab)}
                               >
-                                  {item.label}
+                                  {adminTabLabel(item)}
                               </button>
                           ))
                         : navItems.map((item) => (

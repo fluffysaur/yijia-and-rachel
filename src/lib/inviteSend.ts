@@ -28,3 +28,8 @@ export function buildShareUrl(app: InviteApp, text: string, link: string): strin
     }
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/** A WhatsApp chat with one number ("+6580000000"), the message filled in. Never put a password or link in it. */
+export function buildWhatsAppChatUrl(mobile: string, text: string): string {
+    return `https://wa.me/${mobile.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+}

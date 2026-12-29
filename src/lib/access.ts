@@ -102,5 +102,7 @@ export function filterInviteWithRsvpForRole(result: InviteWithRsvp, role: Access
   return {
     inviteGroup: filterInviteForRole(result.inviteGroup, role),
     rsvp: filterRsvpForRole(result.rsvp, role),
+    ...(result.generalInvite ? { generalInvite: result.generalInvite } : {}),
+    ...(result.invitePassword ? { invitePassword: result.invitePassword } : {}),
   };
 }

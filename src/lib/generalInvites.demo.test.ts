@@ -70,6 +70,20 @@ describe("general links in demo mode", () => {
         expect(createDemoSessionForPassword(link.code)?.inviteGroupId).toBe(first.inviteGroup.id);
     });
 
+    it("gives the personal password again for a general reply only", async () => {
+        openLink(await newLink());
+        const { inviteGroup, invitePassword } = await submitGeneralReply(crypto.randomUUID(), {
+            coming: true,
+            people: [adult("Priya Nair")],
+        });
+        expect((await getInviteWithRsvp(inviteGroup.id)).invitePassword).toBe(invitePassword);
+        const changed = await updateGeneralReply(inviteGroup.id, { coming: true, people: inviteGroup.guests.map(kept) });
+        expect(changed.invitePassword).toBe(invitePassword);
+
+        const personal = (await listAdminInvites()).find((row) => !row.generalInviteId);
+        expect(await getInviteWithRsvp(personal!.id)).not.toHaveProperty("invitePassword");
+    });
+
     it("keeps requests out of the summary until approved, and lets the couple undo", async () => {
         const before = await getAdminSummary();
         openLink(await newLink({ dinnerSeatLimit: 0, churchSeatLimit: 0 }));

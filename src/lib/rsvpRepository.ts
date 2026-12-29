@@ -315,8 +315,8 @@ export async function getInviteWithRsvp(inviteGroupId: string): Promise<InviteWi
   return guestRsvpApi();
 }
 
-/** The link's rules for changing a reply that came through a general link; nothing for a personal invite. */
-export function readDemoReplyRules(invite: InviteGroup): Pick<InviteWithRsvp, "generalInvite"> {
+/** The link's rules and the personal password for a reply that came through a general link; nothing for a personal invite. */
+export function readDemoReplyRules(invite: InviteGroup): Pick<InviteWithRsvp, "generalInvite" | "invitePassword"> {
   if (!invite.generalInviteId) return {};
   return {
     generalInvite: readDemoGuestGeneralInvite(
@@ -324,6 +324,7 @@ export function readDemoReplyRules(invite: InviteGroup): Pick<InviteWithRsvp, "g
       readDemoInviteGroups(),
       readDemoRsvpSettings().rsvpDeadline,
     ),
+    invitePassword: invite.invitePassword ?? undefined,
   };
 }
 
@@ -356,6 +357,7 @@ export type RsvpPayload = {
   inviteGroup?: Record<string, unknown>;
   rsvp?: Record<string, unknown> | null;
   generalInvite?: InviteWithRsvp["generalInvite"];
+  invitePassword?: string | null;
 };
 
 export function mapRsvpPayload(payload: RsvpPayload): InviteWithRsvp {
@@ -364,6 +366,7 @@ export function mapRsvpPayload(payload: RsvpPayload): InviteWithRsvp {
     inviteGroup: mapInviteGroup(payload.inviteGroup),
     rsvp: payload.rsvp ? mapRsvpResponse(payload.rsvp) : null,
     ...(payload.generalInvite ? { generalInvite: payload.generalInvite } : {}),
+    ...(payload.invitePassword ? { invitePassword: payload.invitePassword } : {}),
   };
 }
 

@@ -337,7 +337,7 @@ export function decideRequest(
 }
 
 /** A name for matching: ignores case, accents, punctuation and word order, and keeps Chinese characters. */
-function nameKey(value: string) {
+export function nameKey(value: string) {
     return tidy(value)
         .normalize("NFKD")
         .replace(/[\u0300-\u036f]/g, "")
