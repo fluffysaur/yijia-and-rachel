@@ -210,6 +210,27 @@ describe("replying to a general link", () => {
         expect(personal.body.inviteGroupId).toBe(inviteGroup.id);
     });
 
+    it("gives a guest their own personal password again, and no one else's", async () => {
+        const { session, invitePassword, inviteGroup } = (await send(1, [adult("Daniel Tan")])).body;
+        const other = (await send(2, [adult("Priya Nair")])).body;
+        setLink({ closed_at: "2026-12-02T00:00:00Z" });
+
+        const again = await call(rsvp, { token: session.token, query: { id: other.inviteGroup.id } });
+        expect(again.body.invitePassword).toBe(invitePassword);
+        expect(JSON.stringify(again.body)).not.toContain(other.invitePassword);
+        expect(again.body.inviteGroup.invitePassword).toBeNull();
+        const changed = await edit(session.token, { coming: true, people: inviteGroup.guests.map(kept) });
+        expect(changed.body.invitePassword).toBe(invitePassword);
+    });
+
+    it("never sends a password for an ordinary personal invite or before a reply", async () => {
+        const personal = await call(rsvp, { token: createSessionToken("lunch", "personal").token });
+        expect(personal.statusCode).toBe(200);
+        expect(personal.body).not.toHaveProperty("invitePassword");
+        expect(JSON.stringify(personal.body)).not.toContain(PERSONAL);
+        expect((await call(rsvp, { token: linkGuest() })).body).not.toHaveProperty("invitePassword");
+    });
+
     it("creates one invite when the same reply is sent twice, at once or later", async () => {
         const both = await Promise.all([send(1, [adult("Daniel Tan")]), send(1, [adult("Daniel Tan")])]);
         expect(both.map((res) => res.statusCode).sort()).toEqual([200, 201]);

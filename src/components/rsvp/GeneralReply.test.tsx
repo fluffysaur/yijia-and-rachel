@@ -42,6 +42,11 @@ function open() {
     const session = createDemoSessionForPassword(code);
     if (!session) throw new Error("Expected demo session");
     saveAccessSession(session);
+    return renderRsvp();
+}
+
+/** The RSVP for whoever is signed in. */
+function renderRsvp() {
     return render(
         <MemoryRouter>
             <AuthProvider>
@@ -161,6 +166,36 @@ describe("reply to a general link", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent("This invite link is closed");
         expect(screen.getByText("Harbour Teo")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Send reply" })).not.toBeInTheDocument();
+    });
+
+    it("shows the personal link again after a reload, a closed link and a passed deadline", async () => {
+        const first = open();
+        await replyAlone();
+        click("Send reply");
+        await screen.findByRole("heading", { name: "Thank you" });
+        const link = screen.getByText(/\/invite#/).textContent;
+        first.unmount();
+
+        const expectLink = async () => {
+            expect(await screen.findByRole("heading", { name: "Keep your personal link" })).toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: "Thank you" })).not.toBeInTheDocument();
+            expect(screen.getByText(/\/invite#/)).toHaveTextContent(link!);
+            expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: "Send to my WhatsApp" })).toBeInTheDocument();
+        };
+        // Signed in as the reply's own invite now, as after a reload.
+        const second = renderRsvp();
+        await expectLink();
+        expect(screen.getByText("Use it to see or change your reply.")).toBeInTheDocument();
+        second.unmount();
+
+        seedLink({ closedAt: "2026-12-02T00:00:00.000Z" });
+        await updateRsvpSettings({ rsvpDeadline: "2026-01-01T00:00:00Z" });
+        renderRsvp();
+        await expectLink();
+        expect(await screen.findByText(/The RSVP deadline has passed/)).toBeInTheDocument();
+        expect(screen.getByText("Use it to see your reply.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit RSVP" })).not.toBeInTheDocument();
     });
 
     it("changes a reply: a requested person stays requested until removed", async () => {

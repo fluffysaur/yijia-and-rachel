@@ -1,23 +1,11 @@
 // The screen after a reply through a general link: what was saved for each person, as the server
 // answered it, and the guest's personal link.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { eventStatuses, shortEventNames } from "../../lib/generalReplyForm";
-import { buildInviteLink } from "../../lib/inviteLink";
-import { buildShareUrl, copyInviteText } from "../../lib/inviteSend";
 import { getGuestDisplayName, type InviteGroup } from "../../types/rsvp";
-import { siteConfig } from "../../content/siteConfig";
-import { Button, LinkButton } from "../Button";
+import { Button } from "../Button";
 import { EventStatusList } from "./EventStatusList";
-
-/**
- * A WhatsApp message to the guest's own number, or to a chat they pick. A wa.me share link carries the
- * personal link in its text, as the couple's own send links do, and works without the app installed.
- */
-function whatsAppSelfUrl(link: string, mobile: string | null) {
-    const text = `My RSVP for ${siteConfig.couple.names}'s wedding: ${link}`;
-    if (!mobile) return buildShareUrl("whatsapp", text, link);
-    return `https://wa.me/${mobile.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
-}
+import { PersonalLink } from "./PersonalLink";
 
 export function GeneralThankYou({
     inviteGroup,
@@ -27,7 +15,7 @@ export function GeneralThankYou({
     onChangeReply,
 }: {
     inviteGroup: InviteGroup;
-    /** Only known right after the first send; without it the personal link is left out. */
+    /** Without it the personal link is left out. */
     invitePassword?: string;
     /** The number they just typed, as "+65…". */
     mobile?: string | null;
@@ -37,8 +25,6 @@ export function GeneralThankYou({
     onChangeReply?: () => void;
 }) {
     const headingRef = useRef<HTMLHeadingElement>(null);
-    const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-    const link = invitePassword ? buildInviteLink(window.location.origin, invitePassword) : null;
     const listed = inviteGroup.guests.filter((guest) => eventStatuses(guest).length > 0);
     // Nothing is promised until at least one place is confirmed.
     const confirmed = listed.some((guest) => eventStatuses(guest).some((item) => item.status === "Confirmed"));
@@ -99,38 +85,8 @@ export function GeneralThankYou({
                 </p>
             )}
 
-            {link ? (
-                <div className="space-y-2 border-t border-taupe/20 pt-4">
-                    <h3 className="font-display text-2xl text-olive">Keep your personal link</h3>
-                    <p className="text-base leading-relaxed text-ink/80">Use it to see or change your reply.</p>
-                    <p className="rounded-xs border border-olive/30 bg-white p-3 text-base break-all text-ink select-all">
-                        {link}
-                    </p>
-                    <div className="grid gap-2">
-                        <LinkButton href={whatsAppSelfUrl(link, mobile)} target="_blank" rel="noreferrer">
-                            Send to my WhatsApp
-                        </LinkButton>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => {
-                                copyInviteText(link).then(
-                                    () => setCopied("yes"),
-                                    () => setCopied("failed"),
-                                );
-                            }}
-                        >
-                            Copy link
-                        </Button>
-                    </div>
-                    <p role="status" className="text-center text-base text-ink">
-                        {copied === "yes"
-                            ? "Link copied"
-                            : copied === "failed"
-                              ? "We couldn’t copy it. Press and hold the link to copy it."
-                              : ""}
-                    </p>
-                </div>
+            {invitePassword ? (
+                <PersonalLink invitePassword={invitePassword} mobile={mobile} canChange={Boolean(onChangeReply)} />
             ) : null}
 
             {onChangeReply ? (
