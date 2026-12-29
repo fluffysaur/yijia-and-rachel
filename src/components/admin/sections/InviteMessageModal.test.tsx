@@ -257,4 +257,13 @@ describe("InviteMessageModal", () => {
         expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
         expect(screen.getByRole("alert")).toHaveTextContent("The message is empty.");
     });
+
+    it("opens the invite card preview from the modal link and closes the modal", () => {
+        const onPreviewInvite = vi.fn();
+        const props = renderModal({ onPreviewInvite });
+
+        fireEvent.click(screen.getByRole("button", { name: "Preview card" }));
+        expect(props.onClose).toHaveBeenCalledTimes(1);
+        expect(onPreviewInvite).toHaveBeenCalledWith(row);
+    });
 });

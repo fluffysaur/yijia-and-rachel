@@ -813,4 +813,13 @@ describe("InviteGroupsSection desktop header", () => {
     fireEvent.click(retry);
     expect(baseProps.onUpdateNotion).toHaveBeenCalled();
   });
+
+  it("opens the invite card preview from the desktop row menu", () => {
+    const onPreviewInvite = vi.fn();
+    render(<InviteGroupsSection {...baseProps} rows={[mockRows[0]]} onPreviewInvite={onPreviewInvite} />);
+    const table = screen.getByRole("table", { name: "Invites table" });
+    fireEvent.click(within(table).getByRole("button", { name: "Actions for Alice Tan & Bob Tan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview card" }));
+    expect(onPreviewInvite).toHaveBeenCalledWith(mockRows[0]);
+  });
 });

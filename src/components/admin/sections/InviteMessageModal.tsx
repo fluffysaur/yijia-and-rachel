@@ -49,6 +49,7 @@ type InviteMessageModalProps = {
     /** Why the templates or deadline could not be loaded. */
     loadError?: string | null;
     onRetryLoad?: () => void;
+    onPreviewInvite?: (row: AdminInviteRow) => void;
     onClose: () => void;
     onMarkInvited: (row: AdminInviteRow) => Promise<void>;
     onClearInvited: (row: AdminInviteRow) => Promise<void>;
@@ -91,6 +92,7 @@ function InviteMessageContent({
     rsvpDeadline,
     loadError,
     onRetryLoad,
+    onPreviewInvite,
     onClose,
     onMarkInvited,
     onClearInvited,
@@ -388,6 +390,18 @@ function InviteMessageContent({
                                 </Button>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-5">
+                                {onPreviewInvite ? (
+                                    <button
+                                        type="button"
+                                        className={textLinkClass}
+                                        onClick={() => {
+                                            onClose();
+                                            onPreviewInvite(row);
+                                        }}
+                                    >
+                                        Preview card
+                                    </button>
+                                ) : null}
                                 <Link
                                     to={inviteTemplatesPath}
                                     onClick={onClose}

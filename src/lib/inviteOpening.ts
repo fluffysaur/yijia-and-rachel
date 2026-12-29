@@ -1,5 +1,5 @@
 import { eventsForSession, type AccessRole } from "./access";
-import type { InviteWithRsvp } from "../types/rsvp";
+import type { InviteGroup, InviteWithRsvp, RsvpResponse } from "../types/rsvp";
 import { getInviteName } from "../types/rsvp";
 import type { EventDetails, SiteContent } from "../types/wedding";
 
@@ -46,5 +46,22 @@ export function buildInvitation(
         addressee: getInviteName(invite.inviteGroup),
         events: eventsForSession(content, role),
         replied: Boolean(invite.rsvp) || Boolean(invite.inviteGroup.hasSubmitted),
+    };
+}
+
+/** Builds an invite card preview for one admin row from its invited event flags. */
+export function buildAdminPreviewInvitation(
+    content: Pick<SiteContent, "ceremony" | "dinner">,
+    row: InviteGroup & { rsvp?: RsvpResponse | null },
+): Invitation {
+    const events: EventDetails[] = [];
+    if (row.guests.some((guest) => guest.churchInvited)) events.push(content.ceremony);
+    if (row.guests.some((guest) => guest.dinnerInvited) && content.dinner) events.push(content.dinner);
+
+    return {
+        groupKey: row.id,
+        addressee: getInviteName(row),
+        events,
+        replied: Boolean(row.rsvp) || Boolean(row.hasSubmitted),
     };
 }

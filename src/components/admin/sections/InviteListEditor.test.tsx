@@ -90,15 +90,22 @@ describe("InviteListEditor", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("runs the sheet actions: message, edit, move up and move down (disabled at the category edges)", () => {
-        const props = setup();
+    it("runs the sheet actions: message, preview, edit, move up and move down (disabled at the category edges)", () => {
+        const onPreviewInvite = vi.fn();
+        const props = setup({ onPreviewInvite });
         fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
         const sheet = screen.getByRole("dialog", { name: "Bravo" });
-        fireEvent.click(within(sheet).getByRole("button", { name: "Move up" }));
+        fireEvent.click(within(sheet).getByRole("button", { name: "Preview invite card" }));
+        expect(onPreviewInvite).toHaveBeenCalledWith(rows[1]);
+        expect(screen.queryByRole("dialog")).toBeNull();
+
+        fireEvent.click(screen.getByRole("button", { name: "Open Bravo" }));
+        const reopened = screen.getByRole("dialog", { name: "Bravo" });
+        fireEvent.click(within(reopened).getByRole("button", { name: "Move up" }));
         expect(props.onMoveInvite).toHaveBeenCalledWith("Bravo", "Family", 0);
-        fireEvent.click(within(sheet).getByRole("button", { name: "Move down" }));
+        fireEvent.click(within(reopened).getByRole("button", { name: "Move down" }));
         expect(props.onMoveInvite).toHaveBeenLastCalledWith("Bravo", null, 0);
-        fireEvent.click(within(sheet).getByRole("button", { name: "Edit invite and guests" }));
+        fireEvent.click(within(reopened).getByRole("button", { name: "Edit invite and guests" }));
         expect(props.onEditRsvp).toHaveBeenCalledWith(rows[1]);
         expect(screen.queryByRole("dialog")).toBeNull();
 

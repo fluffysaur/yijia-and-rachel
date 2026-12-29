@@ -16,6 +16,7 @@ export function InviteActionSheet({
     row,
     onClose,
     onInviteMessage,
+    onPreviewInvite,
     onEditRsvp,
     onMoveUp,
     onMoveDown,
@@ -25,6 +26,7 @@ export function InviteActionSheet({
     row: AdminInviteRow;
     onClose: () => void;
     onInviteMessage: (row: AdminInviteRow) => void;
+    onPreviewInvite?: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
     /** Left out when ordering is off (a search or filter is active). */
     onMoveUp?: (() => void) | null;
@@ -114,6 +116,18 @@ export function InviteActionSheet({
                     Send invite message
                 </Button>
                 <div className="mt-4">
+                    {onPreviewInvite ? (
+                        <button
+                            type="button"
+                            className={actionClass}
+                            onClick={() => {
+                                onClose();
+                                onPreviewInvite(row);
+                            }}
+                        >
+                            Preview invite card
+                        </button>
+                    ) : null}
                     <button
                         type="button"
                         className={actionClass}

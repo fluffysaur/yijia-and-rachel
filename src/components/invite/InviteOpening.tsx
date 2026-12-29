@@ -37,6 +37,8 @@ type InviteOpeningProps = {
     invitation: Invitation | null;
     /** With no invitation yet: the reason the wait ended. */
     loadError?: InviteLoadError | null;
+    /** Admin preview mode: mutes sound by default, skips seen/localStorage writes, and keeps actions inert. */
+    preview?: boolean;
     onRsvp: () => void;
     onViewSite: () => void;
 };
@@ -78,7 +80,7 @@ const petalCount = { mobile: 6, desktop: 10 };
  * stray tap can't skip it; once it has, later opens show a Skip button from the moment the invitation is ready.
  * Reduced motion shows a still ring, fades to the envelope and opens straight to the card.
  */
-export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite }: InviteOpeningProps) {
+export function InviteOpening({ invitation, loadError = null, preview = false, onRsvp, onViewSite }: InviteOpeningProps) {
     const [reducedMotion] = useState(prefersReducedMotion);
     // "waiting" until the invitation arrives; mounted with one, the stage starts sealed.
     const [stage, setPhase] = useState<"waiting" | "settling" | "sealed" | "opening" | "open">(invitation ? "sealed" : "waiting");
@@ -94,7 +96,8 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
     const [arrival, setArrival] = useState<"sequence" | "fade">("sequence");
     const [petals, setPetals] = useState(false);
     const [leaving, setLeaving] = useState(false);
-    const [muted, setMuted] = useState(readInviteSoundMuted);
+    const [muted, setMuted] = useState(() => (preview ? true : readInviteSoundMuted()));
+    const [previewNotice, setPreviewNotice] = useState(false);
     const mutedRef = useRef(muted);
     const timersRef = useRef<number[]>([]);
     const playerRef = useRef<InviteSoundPlayer | null>(null);
@@ -111,7 +114,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
 
     // Whether this device has already watched this group's opening in full (read once per group).
     const groupKey = invitation?.groupKey;
-    const seenBefore = useMemo(() => (groupKey ? readInviteSeen(groupKey) : false), [groupKey]);
+    const seenBefore = useMemo(() => (preview ? false : groupKey ? readInviteSeen(groupKey) : false), [groupKey, preview]);
 
     // Load the clips while the guest looks at the envelope, so each cue sounds on time.
     useEffect(() => {
@@ -128,10 +131,10 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         if (phase === "open") headingRef.current?.focus({ preventScroll: true });
     }, [phase]);
 
-    // Remember a full opening (not a reduced-motion fade, not a skip).
+    // Remember a full opening (not a reduced-motion fade, not a skip, not an admin preview).
     useEffect(() => {
-        if (phase === "open" && arrival === "sequence" && !reducedMotion && groupKey) markInviteSeen(groupKey);
-    }, [phase, arrival, reducedMotion, groupKey]);
+        if (!preview && phase === "open" && arrival === "sequence" && !reducedMotion && groupKey) markInviteSeen(groupKey);
+    }, [preview, phase, arrival, reducedMotion, groupKey]);
 
     // The seal wakes once the envelope has settled. A timer, not `animationend`, so it can't be missed.
     useEffect(() => {
@@ -185,7 +188,7 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         const next = !muted;
         mutedRef.current = next;
         setMuted(next);
-        writeInviteSoundMuted(next);
+        if (!preview) writeInviteSoundMuted(next);
     };
 
     /** Jump to the open card: stop pending steps and sounds, then let the heading take focus. */
@@ -212,9 +215,11 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
         at(inviteLeaveFadeMs, go);
     };
 
+    const Stage = preview ? "div" : "main";
+
     return (
-        <main
-            className="invite-stage relative grid min-h-dvh place-items-center px-4 py-24"
+        <Stage
+            className={`invite-stage relative grid ${preview ? "min-h-full" : "min-h-dvh"} place-items-center px-4 py-24`}
             data-phase={phase}
             data-arrival={arrival}
             data-reduced={reducedMotion ? "" : undefined}
@@ -402,17 +407,30 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                 >
                     <Button
                         type="button"
-                        onClick={() => leave(onRsvp)}
+                        aria-disabled={preview || undefined}
+                        className={preview ? "opacity-60" : undefined}
+                        onClick={() => (preview ? setPreviewNotice(true) : leave(onRsvp))}
                     >
                         {invitation?.replied ? "View your RSVP" : "RSVP"}
                     </Button>
                     <Button
                         type="button"
                         variant="secondary"
-                        onClick={() => leave(onViewSite)}
+                        aria-disabled={preview || undefined}
+                        className={preview ? "opacity-60" : undefined}
+                        onClick={() => (preview ? setPreviewNotice(true) : leave(onViewSite))}
                     >
                         View site
                     </Button>
+                    {preview ? (
+                        <p
+                            role="status"
+                            aria-live="polite"
+                            className="min-h-6 text-center text-sm text-taupe"
+                        >
+                            {previewNotice ? "Preview mode — buttons don't navigate." : ""}
+                        </p>
+                    ) : null}
                 </div>
             </div>
 
@@ -431,6 +449,6 @@ export function InviteOpening({ invitation, loadError = null, onRsvp, onViewSite
                     className="invite-leave fixed inset-0 z-50 bg-ivory"
                 />
             )}
-        </main>
+        </Stage>
     );
 }
