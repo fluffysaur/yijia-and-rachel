@@ -10,6 +10,7 @@ export { AdminSignInCard } from "./sections/AdminSignInCard";
 export { AdminSummaryCards } from "./sections/AdminSummaryCards";
 export { AdminSummaryLine } from "./sections/AdminSummaryLine";
 export { EditRsvpModal } from "./sections/EditRsvpModal";
+export { InviteCardPreviewModal } from "./sections/InviteCardPreviewModal";
 export { InviteMessageModal } from "./sections/InviteMessageModal";
 export { InviteGroupsSection } from "./sections/InviteGroupsSection";
 export { NotionSyncModal } from "./sections/NotionSyncModal";

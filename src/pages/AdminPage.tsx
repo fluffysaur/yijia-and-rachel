@@ -14,6 +14,7 @@ import {
     AdminSummaryLine,
     EditRsvpModal,
     exportCsv,
+    InviteCardPreviewModal,
     InviteGroupsSection,
     InviteMessageModal,
     NotionSyncModal,
@@ -146,6 +147,7 @@ export function AdminPage() {
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editModalError, setEditModalError] = useState<string | null>(null);
     const [inviteMessageModalOpen, setInviteMessageModalOpen] = useState(false);
+    const [previewInviteId, setPreviewInviteId] = useState<string | null>(null);
     const [savingRsvpEdit, setSavingRsvpEdit] = useState(false);
     const [activeCheckInEvent, setActiveCheckInEventState] = useState<CheckInEventType>("ceremony");
     const [savingActiveEvent, setSavingActiveEvent] = useState(false);
@@ -797,9 +799,29 @@ export function AdminPage() {
                             rsvpDeadline={inviteMessageDeadline}
                             loadError={inviteMessageLoadError}
                             onRetryLoad={() => void loadInviteMessageData()}
+                            onPreviewInvite={(row) => setPreviewInviteId(row.id)}
                             onMarkInvited={(row) => updateInviteStatus(row, new Date().toISOString())}
                             onClearInvited={(row) => updateInviteStatus(row, null)}
                             onClose={closeInviteMessageModal}
+                        />
+
+                        <InviteCardPreviewModal
+                            open={previewInviteId !== null}
+                            rows={visibleRows}
+                            activeRowId={previewInviteId}
+                            onSelectRowId={setPreviewInviteId}
+                            onEditInvite={(row) => {
+                                setPreviewInviteId(null);
+                                if (editModalCloseTimeoutRef.current) {
+                                    window.clearTimeout(editModalCloseTimeoutRef.current);
+                                    editModalCloseTimeoutRef.current = null;
+                                }
+                                hasPartialEditSaveRef.current = false;
+                                setEditModalError(null);
+                                setEditingRow(createEditState(row));
+                                setEditModalOpen(true);
+                            }}
+                            onClose={() => setPreviewInviteId(null)}
                         />
 
                         {activeTab === "overview" ? (
@@ -851,6 +873,7 @@ export function AdminPage() {
                                         void toggleCheckIn(row, eventType, guestId)
                                     }
                                     onInviteMessage={(row) => void openInviteMessage(row)}
+                                    onPreviewInvite={(row) => setPreviewInviteId(row.id)}
                                     onMarkInvited={(row) => updateInviteStatus(row, new Date().toISOString())}
                                     onClearInvited={(row) => updateInviteStatus(row, null)}
                                     onMoveInvite={moveInvite}

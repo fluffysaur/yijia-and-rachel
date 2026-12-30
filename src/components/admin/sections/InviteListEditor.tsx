@@ -34,6 +34,7 @@ export function InviteListEditor({
     showCategoryHeadings = true,
     onEditRsvp,
     onInviteMessage,
+    onPreviewInvite,
     onMoveInvite,
     onAddInvite,
     onRemoveInvite,
@@ -49,6 +50,7 @@ export function InviteListEditor({
     showCategoryHeadings?: boolean;
     onEditRsvp: (row: AdminInviteRow) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
+    onPreviewInvite?: (row: AdminInviteRow) => void;
     onMoveInvite?: (id: string, category: string | null, position: number) => void | Promise<void>;
     onAddInvite?: (name: string, category: string | null, position: number) => void | Promise<void>;
     onRemoveInvite?: (row: AdminInviteRow) => void;
@@ -207,6 +209,7 @@ export function InviteListEditor({
                     row={sheetRow}
                     onClose={() => setSheetId(null)}
                     onInviteMessage={onInviteMessage}
+                    onPreviewInvite={onPreviewInvite}
                     onEditRsvp={onEditRsvp}
                     onMoveUp={onMoveInvite ? moveHandler(sheetRow.id, -1) : undefined}
                     onMoveDown={onMoveInvite ? moveHandler(sheetRow.id, 1) : undefined}

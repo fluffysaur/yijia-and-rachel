@@ -241,6 +241,7 @@ export function InviteGroupsSection({
     onExport,
     onToggleCheckIn,
     onInviteMessage,
+    onPreviewInvite,
     onEditRsvp,
     onMoveInvite,
     onAddInvite,
@@ -266,6 +267,7 @@ export function InviteGroupsSection({
     onExport: (rows: AdminInviteRow[]) => void;
     onToggleCheckIn: (row: AdminInviteRow, eventType: CheckInEventType, guestId: string) => void;
     onInviteMessage: (row: AdminInviteRow) => void;
+    onPreviewInvite?: (row: AdminInviteRow) => void;
     onEditRsvp: (row: AdminInviteRow) => void;
     /** Resolves false, or the reason as text, when the save failed and the invite is back where it was. */
     onMoveInvite?: (
@@ -1317,6 +1319,7 @@ export function InviteGroupsSection({
                         showCategoryHeadings={selectedCategory === null}
                         onEditRsvp={onEditRsvp}
                         onInviteMessage={onInviteMessage}
+                        onPreviewInvite={onPreviewInvite}
                         onMoveInvite={onMoveInvite ? moveInvite : undefined}
                         onAddInvite={onAddInvite}
                         onRemoveInvite={onRemoveInvite}
@@ -1494,6 +1497,19 @@ export function InviteGroupsSection({
                           >
                               Invite message
                           </button>
+                          {onPreviewInvite ? (
+                              <button
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-linen"
+                                  type="button"
+                                  onClick={() => {
+                                      onPreviewInvite(rowMenuRow);
+                                      setRowMenuOpenKey(null);
+                                      setRowMenuRow(null);
+                                  }}
+                              >
+                                  Preview card
+                              </button>
+                          ) : null}
                           <button
                               className="flex w-full cursor-pointer rounded-xs px-3 py-2 text-left text-sm text-ink transition hover:bg-linen"
                               type="button"
