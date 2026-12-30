@@ -28,7 +28,7 @@ export function PersonHeading({
                 {note ? <p className="mt-1">{note}</p> : null}
             </div>
             {slot !== "guest" ? (
-                <span className="shrink-0 rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
+                <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
                     {slot === "child" ? "Child" : "+1"}
                 </span>
             ) : null}
@@ -50,31 +50,36 @@ export function AttendanceChoice({
     error?: string;
     large?: boolean;
 }) {
+    const groupId = useId();
     const errorId = useId();
     return (
         <div className="mt-2">
             <div
-                className="grid grid-cols-2 gap-2"
-                role="group"
+                className="flex flex-wrap gap-x-8 gap-y-2"
+                role="radiogroup"
                 aria-label={`Response for ${name}`}
                 aria-describedby={error ? errorId : undefined}
             >
-                {(["accept", "decline"] as const).map((choice) => (
-                    <button
-                        key={choice}
-                        type="button"
-                        aria-pressed={value === choice}
-                        data-invalid={error && choice === "accept" ? true : undefined}
-                        onClick={() => onChange(choice)}
-                        className={`${large ? "min-h-16" : "min-h-11"} cursor-pointer rounded-xs border px-3 font-sans text-control font-medium uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                            value === choice
-                                ? "border-olive bg-olive text-ivory"
-                                : "border-olive/50 bg-ivory text-ink hover:border-olive hover:bg-linen/60"
-                        }`}
-                    >
-                        {choice === "accept" ? "Accept" : "Decline"}
-                    </button>
-                ))}
+                {(["accept", "decline"] as const).map((choice) => {
+                    const selected = value === choice;
+                    return (
+                        <label
+                            key={choice}
+                            className={`${large ? "min-h-12" : "min-h-11"} inline-flex cursor-pointer scroll-mt-24 items-center gap-3 py-2 font-display text-lg whitespace-nowrap text-olive transition-colors`}
+                        >
+                            <input
+                                type="radio"
+                                name={groupId}
+                                value={choice}
+                                checked={selected}
+                                data-invalid={error && choice === "accept" ? true : undefined}
+                                onChange={() => onChange(choice)}
+                                className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border border-olive bg-transparent transition-colors checked:bg-olive checked:shadow-[inset_0_0_0_4px_var(--color-ivory)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
+                            />
+                            <span>{choice === "accept" ? "Joining" : "Can't make it"}</span>
+                        </label>
+                    );
+                })}
             </div>
             <FieldError id={errorId} message={error} />
         </div>
@@ -201,7 +206,7 @@ export function FoodFields({
                     <span className={legendClass}>Dinner meal</span>
                     <span className="relative mt-2 block">
                         <select
-                            className="min-h-11 w-full appearance-none rounded-xs border border-olive/50 bg-white py-2 pl-3 pr-10 text-ink focus:border-ink focus:outline-none"
+                            className="min-h-11 w-full appearance-none rounded-none border-0 border-b border-olive bg-transparent py-2 pl-0 pr-8 text-ink focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
                             value={meal}
                             onChange={(event) => onMealChange(event.target.value as DinnerMealOption)}
                         >

@@ -1,4 +1,3 @@
-export { HomeContactSection } from "./sections/HomeContactSection";
 export { HomeEventsSection } from "./sections/HomeEventsSection";
 export { HomeFaqSection } from "./sections/HomeFaqSection";
 export { HomeGallerySection } from "./sections/HomeGallerySection";

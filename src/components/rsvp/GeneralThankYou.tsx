@@ -73,7 +73,7 @@ export function GeneralThankYou({
                         ))}
                     </ul>
                     {requested.length ? (
-                        <p className="rounded-xs border border-apricot/30 bg-butter p-3 text-base leading-relaxed text-ink">
+                        <p className="rounded-xs bg-linen/70 p-3 text-base leading-relaxed text-ink">
                             We’ll check our seats for {requested.join(" and ")}. The answer will show on your personal
                             link.
                         </p>

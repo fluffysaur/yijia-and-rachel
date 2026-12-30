@@ -16,13 +16,13 @@ export function ContentGate({ children }: { children: ReactNode }) {
 
     if (status === "error") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-ivory px-4 py-12 text-ink">
-                <section className="relative grid w-full max-w-md gap-4 border border-taupe/15 bg-white p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.08)] before:pointer-events-none before:absolute before:inset-2 before:border before:border-taupe/15 md:p-10">
+            <main className="paper-grain flex min-h-screen items-center justify-center px-4 py-12 text-ink">
+                <section className="paper-grain relative grid w-full max-w-md gap-4 rounded-xs p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.12)] md:p-10">
                     <p
                         ref={alertRef}
                         role="alert"
                         tabIndex={-1}
-                        className="border border-plum/30 bg-white p-3 text-small text-plum outline-none"
+                        className="rounded-xs bg-bloom-blush p-3 text-small text-plum outline-none"
                     >
                         We couldn't load the wedding details. Check your connection and try again.
                     </p>
@@ -40,7 +40,7 @@ export function ContentGate({ children }: { children: ReactNode }) {
     return (
         <main
             aria-busy="true"
-            className="flex min-h-screen items-center justify-center bg-ivory text-taupe"
+            className="paper-grain flex min-h-screen items-center justify-center text-taupe"
         >
             <div className="content-loading-spinner flex flex-col items-center gap-4">
                 <MonogramRing />

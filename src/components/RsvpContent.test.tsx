@@ -56,13 +56,13 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
+            expect(screen.getByRole("radiogroup", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        const responseGroup = screen.getByRole("group", {
+        const responseGroup = screen.getByRole("radiogroup", {
             name: "Response for Alexandrina Montgomery-Featherstone",
         });
-        fireEvent.click(within(responseGroup).getByRole("button", { name: "Decline" }));
+        fireEvent.click(within(responseGroup).getByRole("radio", { name: "Can't make it" }));
         send("Submit RSVP");
 
         await waitFor(() => {
@@ -89,10 +89,10 @@ describe("RsvpContent", () => {
         fireEvent.click(screen.getByRole("button", { name: /^Change answers for/ }));
 
         // Update to attending and verify attending success copy
-        const editGroup = screen.getByRole("group", {
+        const editGroup = screen.getByRole("radiogroup", {
             name: "Response for Alexandrina Montgomery-Featherstone",
         });
-        fireEvent.click(within(editGroup).getByRole("button", { name: "Accept" }));
+        fireEvent.click(within(editGroup).getByRole("radio", { name: "Joining" }));
         send("Save RSVP");
 
         await waitFor(() => {
@@ -120,11 +120,11 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
+            expect(screen.getByRole("radiogroup", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        const responseGroup = screen.getByRole("group", { name: "Response for Julian Vance" });
-        fireEvent.click(within(responseGroup).getByRole("button", { name: "Accept" }));
+        const responseGroup = screen.getByRole("radiogroup", { name: "Response for Julian Vance" });
+        fireEvent.click(within(responseGroup).getByRole("radio", { name: "Joining" }));
         send("Submit RSVP");
 
         await waitFor(() => {
@@ -156,11 +156,11 @@ describe("RsvpContent", () => {
         renderRsvpContent();
 
         await waitFor(() => {
-            expect(screen.getByRole("group", { name: /^Response for/ })).toBeInTheDocument();
+            expect(screen.getByRole("radiogroup", { name: /^Response for/ })).toBeInTheDocument();
         });
 
-        const responseGroup = screen.getByRole("group", { name: "Response for Julian Vance" });
-        fireEvent.click(within(responseGroup).getByRole("button", { name: "Accept" }));
+        const responseGroup = screen.getByRole("radiogroup", { name: "Response for Julian Vance" });
+        fireEvent.click(within(responseGroup).getByRole("radio", { name: "Joining" }));
         send("Submit RSVP");
 
         const alert = await screen.findByRole("alert");
@@ -178,11 +178,11 @@ describe("RsvpContent", () => {
         if (!session) throw new Error("Expected demo session");
         saveAccessSession(session);
         renderRsvpContent();
-        await screen.findByRole("group", { name: "Response for Pat Demo" });
+        await screen.findByRole("radiogroup", { name: "Response for Pat Demo" });
     }
 
     const answerAndTypeRemarks = () => {
-        fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+        fireEvent.click(screen.getByRole("radio", { name: "Joining" }));
         fireEvent.click(screen.getByRole("button", { name: "Next" }));
         fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "See you soon" } });
     };

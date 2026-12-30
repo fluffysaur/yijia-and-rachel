@@ -87,9 +87,9 @@ export function findProblems(
         const add = (field: ProblemField, message: string) => problems.push({ personId: person.id, field, message });
 
         if (answer.choice === "undecided") {
-            add("choice", `Please choose Accept or Decline for ${inText}.`);
+            add("choice", `Please choose Joining or Can't make it for ${inText}.`);
         } else if (answer.choice === "accept" && !attending(answer)) {
-            add("events", `Please select at least one event for ${inText}, or choose Decline.`);
+            add("events", `Please select at least one event for ${inText}, or choose Can't make it.`);
         }
         if (person.slot !== "guest" && attending(answer) && !answer.customName.trim()) {
             add(

@@ -66,32 +66,17 @@ describe("EventCard calendar menu", () => {
         expect(trigger).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("closes after a row is chosen and keeps Directions as a link", () => {
-        render(<EventCard event={event} />);
+    it("closes after a row is chosen, keeps Directions below Add to calendar, and removes Show map", () => {
+        const { container } = render(<EventCard event={event} />);
         const trigger = openMenu();
 
         fireEvent.click(screen.getByRole("link", { name: "Google Calendar" }));
 
         expect(trigger).toHaveAttribute("aria-expanded", "false");
-        expect(screen.getByRole("link", { name: /directions/i })).toHaveAttribute("href", event.mapUrl);
-    });
-});
-
-describe("EventCard map", () => {
-    it("loads no map until Show map is pressed, and removes it again", () => {
-        const { container } = render(<EventCard event={event} />);
-        expect(container.querySelector("iframe")).toBeNull();
-
-        const toggle = screen.getByRole("button", { name: "Show map" });
-        expect(toggle).toHaveAttribute("aria-expanded", "false");
-        fireEvent.click(toggle);
-
-        expect(screen.getByTitle(`${event.title} map`)).toHaveAttribute("src", event.mapEmbedUrl);
-        const hide = screen.getByRole("button", { name: "Hide map" });
-        expect(hide).toHaveAttribute("aria-expanded", "true");
-        expect(document.getElementById(hide.getAttribute("aria-controls")!)).not.toBeNull();
-
-        fireEvent.click(hide);
+        const directions = screen.getByRole("link", { name: /directions/i });
+        expect(directions).toHaveAttribute("href", event.mapUrl);
+        expect(Boolean(trigger.compareDocumentPosition(directions) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+        expect(screen.queryByRole("button", { name: /show map/i })).toBeNull();
         expect(container.querySelector("iframe")).toBeNull();
     });
 });

@@ -7,7 +7,7 @@ import { Button } from "./Button";
 import { MonogramRing } from "./MonogramRing";
 
 const arrowClass =
-  "inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive bg-ivory text-olive transition hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-apricot";
+  "inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-olive transition hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-apricot";
 
 /** The open photo in its mat, with a placeholder while it loads and a way to try again if it fails. */
 function ViewerPhoto({ image, fallbackFocusRef }: { image: GalleryImage; fallbackFocusRef: RefObject<HTMLButtonElement | null> }) {
@@ -34,7 +34,7 @@ function ViewerPhoto({ image, fallbackFocusRef }: { image: GalleryImage; fallbac
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-center [container-type:size]">
       {!failed ? (
-        <div className={loaded ? "flex border border-olive/20 bg-linen p-2" : "absolute opacity-0"}>
+        <div className={loaded ? "flex" : "absolute opacity-0"}>
           <img
             key={`${image.src}-${photo.attempt}`}
             // A cached photo can be complete before React is listening for its load.
@@ -45,7 +45,7 @@ function ViewerPhoto({ image, fallbackFocusRef }: { image: GalleryImage; fallbac
             alt={image.alt}
             onLoad={() => setStatus("loaded")}
             onError={() => setStatus("failed")}
-            className="block max-h-[calc(100cqh-var(--spacing)*4-2px)] max-w-[calc(100cqw-var(--spacing)*4-2px)] object-contain"
+            className="block max-h-full max-w-full object-contain"
           />
         </div>
       ) : null}
@@ -156,7 +156,7 @@ export function GalleryModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-ivory text-ink select-none focus:outline-none"
+      className="paper-grain fixed inset-0 z-50 flex flex-col justify-between text-ink select-none focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Photo Gallery"
@@ -214,7 +214,7 @@ export function GalleryModal({
       </div>
 
       {/* Bottom Thumbnail Strip */}
-      <div className="w-full border-t border-olive/20 px-4 py-1">
+      <div className="w-full px-4 py-2">
         <div
           ref={thumbnailListRef}
           className="mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto p-1 scroll-smooth"

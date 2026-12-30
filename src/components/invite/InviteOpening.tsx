@@ -228,7 +228,7 @@ export function InviteOpening({ invitation, loadError = null, preview = false, o
             {!reducedMotion && seenBefore && phase !== "open" && phase !== "loading" && phase !== "error" && (
                 <button
                     type="button"
-                    className="absolute right-16 top-4 z-40 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xs border border-olive/50 bg-ivory/80 px-4 text-label uppercase tracking-[0.14em] text-olive transition-colors duration-300 hover:bg-linen"
+                    className="absolute right-16 top-4 z-40 inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xs px-4 text-label uppercase tracking-[0.14em] text-olive transition-colors duration-300 hover:bg-linen"
                     onClick={skip}
                 >
                     Skip
@@ -244,7 +244,7 @@ export function InviteOpening({ invitation, loadError = null, preview = false, o
                     type="button"
                     aria-label={muted ? "Turn sound on" : "Turn sound off"}
                     aria-pressed={muted}
-                    className="absolute right-4 top-4 z-40 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive/50 bg-ivory/80 text-olive transition-colors duration-300 hover:bg-linen"
+                    className="absolute right-4 top-4 z-40 inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-olive transition-colors duration-300 hover:bg-linen"
                     onClick={toggleMuted}
                 >
                     {muted ? (
@@ -368,7 +368,7 @@ export function InviteOpening({ invitation, loadError = null, preview = false, o
                                         ref={alertRef}
                                         role="alert"
                                         tabIndex={-1}
-                                        className="rounded-xs border border-plum/30 bg-bloom-blush px-4 py-3 text-base leading-relaxed text-plum outline-none"
+                                        className="rounded-xs bg-bloom-blush px-4 py-3 text-base leading-relaxed text-plum outline-none"
                                     >
                                         {loadError.message}
                                     </p>

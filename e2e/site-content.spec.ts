@@ -18,7 +18,8 @@ test.describe("Site content from the content provider", () => {
         await expect(page.getByText("From a green-tinted drawing of a nurse")).toBeAttached();
         await expect(page.getByRole("heading", { level: 3, name: /Who said I love you first/ })).toBeAttached();
         await expect(page.getByRole("button", { name: "What should I wear?" })).toBeAttached();
-        await expect(page.getByRole("heading", { level: 2, name: "Contact Us" })).toBeAttached();
+        await expect(page.locator("#contact").getByText("Need help?")).toBeAttached();
+        await expect(page.locator("#contact").getByText(/Questions or RSVP changes/)).toBeAttached();
         await expect(page.locator("#events").getByText("Paya Lebar Methodist Church")).toBeAttached();
     });
 

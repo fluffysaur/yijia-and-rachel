@@ -355,7 +355,7 @@ export function AdminContentTab() {
                 ) : activeKey === "story" ? (
                     <StoryEditor draft={draft as StoryDraft} errors={showErrors ? errors : {}} onChange={replaceDraft} />
                 ) : activeKey === "contact" ? (
-                    <ContactEditor draft={draft as ContactDraft} errors={showErrors ? errors : {}} onChange={replaceDraft} />
+                    <ContactEditor draft={draft as ContactDraft} onChange={replaceDraft} />
                 ) : (
                     <QuestionListEditor
                         key={activeKey}

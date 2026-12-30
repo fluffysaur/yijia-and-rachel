@@ -46,13 +46,7 @@ export function RsvpDetail({
             : "Unable to host";
 
     return (
-        <section
-            className={
-                isDeclined
-                    ? "rounded-xs border border-taupe/25 bg-linen/50 p-6"
-                    : "rounded-xs border border-olive/30 bg-olive/5 p-6"
-            }
-        >
+        <section className="py-2">
             <p
                 className={`text-label font-medium uppercase tracking-[0.2em] ${
                     isDeclined ? "text-taupe" : "text-olive"
@@ -67,7 +61,7 @@ export function RsvpDetail({
             </p>
 
             {isDeclined ? (
-                <div className="mt-6 rounded-xs border border-taupe/15 bg-ivory p-4 text-base leading-relaxed text-ink/80">
+                <div className="mt-6 rounded-xs bg-linen/60 p-4 text-base leading-relaxed text-ink/80">
                     We&apos;re sorry you won&apos;t be able to join us. Thank you for letting us
                     know.
                 </div>
@@ -99,7 +93,7 @@ export function RsvpDetail({
                                         {getGuestDisplayName(guest)}
                                     </span>
                                     {guest.isPlusOne ? (
-                                        <span className="rounded-xs border border-apricot/30 bg-blush px-2 py-0 text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
+                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-apricot">
                                             {guest.slotType === "child" ? "Child" : "+1"}
                                         </span>
                                     ) : null}
@@ -140,7 +134,7 @@ export function RsvpDetail({
             )}
 
             {onSuggestNameFix ? (
-                <div className="mt-5 rounded-xs border border-taupe/15 bg-ivory p-4">
+                <div className="mt-6 border-t border-taupe/20 pt-5">
                     <h3 className="font-medium text-ink">Names on our list</h3>
                     <ul className="mt-2 divide-y divide-taupe/10">
                         {mainGuests.map((guest) => {
@@ -171,7 +165,7 @@ export function RsvpDetail({
             ) : null}
 
             {rsvp.generalNotes ? (
-                <div className="mt-5 rounded-xs border border-taupe/15 bg-ivory p-4 text-small text-ink/80">
+                <div className="mt-5 border-t border-taupe/20 pt-4 text-small text-ink/80">
                     <span className="font-medium text-ink">Notes:</span> {rsvp.generalNotes}
                 </div>
             ) : null}

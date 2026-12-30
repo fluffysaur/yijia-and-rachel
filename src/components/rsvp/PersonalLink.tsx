@@ -36,7 +36,7 @@ export function PersonalLink({
                 <p className="text-base leading-relaxed text-ink/80">
                     {canChange ? "Use it to see or change your reply." : "Use it to see your reply."}
                 </p>
-                <p className="rounded-xs border border-olive/30 bg-white p-3 text-base break-all text-ink select-all">
+                <p className="rounded-xs bg-linen/60 p-3 text-base break-all text-ink select-all">
                     {link}
                 </p>
                 <div className="grid gap-2">

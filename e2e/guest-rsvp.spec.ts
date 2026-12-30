@@ -9,17 +9,17 @@ test.describe("Guest RSVP", () => {
         const next = page.getByRole("button", { name: "Next" });
         const heading = (name: string) => page.getByRole("heading", { level: 2, name });
         const person = (name: string) => page.getByRole("group", { name, exact: true });
-        const answer = (name: string, choice: "Accept" | "Decline") =>
-            page.getByRole("group", { name: `Response for ${name}` }).getByRole("button", { name: choice }).click();
+        const answer = (name: string, choice: "Joining" | "Can't make it") =>
+            page.getByRole("radiogroup", { name: `Response for ${name}` }).getByLabel(choice).click();
 
         // A missed answer holds the step.
         await next.click();
-        await expect(person("Child 2").getByRole("alert")).toHaveText("Please choose Accept or Decline for Child 2.");
+        await expect(person("Child 2").getByRole("alert")).toHaveText("Please choose Joining or Can't make it for Child 2.");
 
-        await answer("Daniel Tan", "Accept");
-        await answer("Grace Tan", "Accept");
-        await answer("Child 1", "Accept");
-        await answer("Child 2", "Decline");
+        await answer("Daniel Tan", "Joining");
+        await answer("Grace Tan", "Joining");
+        await answer("Child 1", "Joining");
+        await answer("Child 2", "Can't make it");
         await next.click();
         await expect(heading("Which parts can you join?")).toBeFocused();
         await person("Child 1").getByLabel("Child's name").fill("Millie Demo");
@@ -40,7 +40,7 @@ test.describe("Guest RSVP", () => {
         await page.getByRole("button", { name: "Edit RSVP" }).click();
         await expect(heading("Check your reply")).toBeVisible();
         await page.getByRole("button", { name: "Change answers for Millie Demo" }).click();
-        await answer("Millie Demo", "Decline");
+        await answer("Millie Demo", "Can't make it");
         await next.click();
         await next.click();
         await next.click();

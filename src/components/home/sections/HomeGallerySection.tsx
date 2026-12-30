@@ -2,6 +2,7 @@ import { Eye, Images } from "lucide-react";
 import { clsx } from "clsx";
 import { siteConfig } from "../../../content/siteConfig";
 import { Button } from "../../Button";
+import { FlowerDivider } from "../FlowerDivider";
 
 // Positions in siteConfig.gallery: 0 to 3 are portraits, 4 and 5 are landscapes.
 const rows = [
@@ -18,24 +19,22 @@ function GalleryPhoto({ index, className, onOpen }: { index: number; className: 
         <button
             type="button"
             className={clsx(
-                "reveal group block h-95 w-full cursor-zoom-in border border-olive/15 bg-linen p-2 text-left sm:h-115 lg:h-135",
+                "reveal group relative block h-95 w-full cursor-zoom-in overflow-hidden text-left sm:h-115 lg:h-135",
                 className,
             )}
             onClick={() => onOpen(index)}
             aria-label={`Open photo ${index + 1}`}
         >
-            <span className="relative block h-full overflow-hidden">
-                <img
-                    src={photo.src}
-                    alt={photo.alt}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-                <span className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-                <span className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-1 items-center gap-2 bg-ivory/95 px-3 py-1 text-xs text-ink opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                    <Eye className="size-4 text-apricot" />
-                    <span>Expand</span>
-                </span>
+            <img
+                src={photo.src}
+                alt={photo.alt}
+                loading="lazy"
+                className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            />
+            <span className="pointer-events-none absolute inset-0 bg-ink/15 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <span className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-1 items-center gap-2 bg-ivory/95 px-3 py-1 text-xs text-ink opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                <Eye className="size-4 text-apricot" />
+                <span>Expand</span>
             </span>
         </button>
     );
@@ -45,19 +44,20 @@ export function HomeGallerySection({ onOpenImage }: { onOpenImage: (index: numbe
     return (
         <section
             id="gallery"
-            className="bg-ivory py-20"
+            className="py-16 md:py-20"
         >
+            <FlowerDivider number={3} />
             <div className="section-shell">
-                <div className="reveal mb-10 text-center">
+                <div className="reveal mb-10 text-center md:mb-16">
                     <p className="text-label uppercase tracking-[0.12em] text-apricot">Pre-wedding shoot</p>
-                    <h2 className="mt-2 font-script text-4xl leading-tight md:text-6xl text-olive-mid">Gallery</h2>
+                    <h2 className="mt-2 font-script text-4xl leading-tight text-olive-mid md:text-section">Gallery</h2>
                 </div>
 
-                <div className="grid gap-4 sm:gap-6 lg:gap-8">
+                <div className="grid gap-6">
                     {rows.map(({ grid, photos }) => (
                         <div
                             key={photos[0].index}
-                            className={clsx("grid gap-4 sm:gap-6 lg:gap-8", grid)}
+                            className={clsx("grid gap-6", grid)}
                         >
                             {photos.map(({ index, span }) => (
                                 <GalleryPhoto

@@ -178,42 +178,58 @@ export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
     return (
         <header
             className={clsx(
-                "fixed inset-x-0 z-40 border-b transition-colors",
+                "fixed inset-x-0 z-40 transition-colors",
+                isAdmin && "border-b",
                 underAdminBar ? "top-11" : "top-0",
                 backgroundProgress > 0 && "backdrop-blur-md",
             )}
-            style={{
-                backgroundColor: `rgba(255, 252, 243, ${backgroundProgress})`,
-                borderColor: `rgba(75, 82, 34, ${backgroundProgress * 0.16})`,
-            }}
+            style={
+                isAdmin
+                    ? {
+                          backgroundColor: `rgba(255, 252, 243, ${backgroundProgress})`,
+                          borderColor: `rgba(75, 82, 34, ${backgroundProgress * 0.16})`,
+                      }
+                    : {
+                          backgroundColor: `rgba(255, 252, 243, ${backgroundProgress * 0.96})`,
+                          boxShadow:
+                              backgroundProgress > 0
+                                  ? `0 1px 12px rgba(51, 44, 38, ${backgroundProgress * 0.06})`
+                                  : undefined,
+                      }
+            }
         >
-            <div className="section-shell flex min-h-16 items-center justify-between gap-4">
+            <div
+                className={clsx(
+                    "section-shell flex min-h-16 items-center justify-between gap-4",
+                    !isAdmin && "lg:grid lg:grid-cols-[1fr_auto_1fr]",
+                )}
+            >
                 <Link
                     to={isAdmin ? "/admin" : "/"}
                     aria-label={brandLabel}
-                    className="inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-olive sm:gap-3 sm:text-3xl"
+                    className={clsx(
+                        "inline-flex min-h-11 min-w-0 items-center gap-2 font-display text-2xl whitespace-nowrap text-olive sm:gap-3 sm:text-3xl",
+                        !isAdmin && "lg:justify-self-start",
+                    )}
                     onClick={handleBrandClick}
                 >
                     <MonogramMark
                         className="h-9 w-auto text-olive sm:h-10"
                         strokeWidth={5}
                     />
-                    {/* Phones show only the monogram (plus "Admin" on /admin) so the menu button always fits. */}
-                    <span
-                        data-brand-name=""
-                        className={clsx(
-                            "hidden min-w-0 truncate sm:block",
-                            // The admin tabs need the room until the page is wide.
-                            isAdmin && "lg:hidden xl:block",
-                        )}
-                    >
-                        {brandLabel}
-                    </span>
                     {isAdmin ? (
-                        <span className="hidden min-[360px]:inline sm:hidden lg:inline xl:hidden">Admin</span>
+                        <span data-brand-name="" className="min-w-0 truncate">
+                            Admin
+                        </span>
                     ) : null}
                 </Link>
-                <nav className="ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex">
+                <nav
+                    className={clsx(
+                        isAdmin
+                            ? "ml-8 hidden flex-1 flex-wrap items-center justify-start gap-x-6 gap-y-2 text-small lg:flex"
+                            : "hidden items-center justify-center gap-x-6 gap-y-2 text-small lg:flex lg:justify-self-center",
+                    )}
+                >
                     {isAdmin
                         ? adminTabs.map((item) => (
                               <button
@@ -243,7 +259,12 @@ export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
                               </a>
                           ))}
                 </nav>
-                <div className="flex shrink-0 items-center gap-2">
+                <div
+                    className={clsx(
+                        "flex shrink-0 items-center gap-2",
+                        !isAdmin && "lg:justify-self-end",
+                    )}
+                >
                     {!isAdmin ? (
                         <Button
                             className="hidden sm:inline-flex"
@@ -262,7 +283,10 @@ export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
                     )}
                     {session ? (
                         <button
-                            className={`hidden ${iconControlClass} cursor-pointer items-center justify-center rounded-xs border border-olive/30 bg-ivory/85 text-olive transition duration-300 hover:border-olive hover:bg-linen lg:inline-flex`}
+                            className={clsx(
+                                `hidden ${iconControlClass} cursor-pointer items-center justify-center rounded-xs text-olive transition duration-300 hover:bg-linen lg:inline-flex`,
+                                isAdmin && "border border-olive/30 bg-ivory/85 hover:border-olive",
+                            )}
                             aria-label="Sign out"
                             onClick={signOut}
                         >
@@ -270,7 +294,10 @@ export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
                         </button>
                     ) : null}
                     <button
-                        className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs border border-olive/30 bg-ivory/85 text-olive transition duration-300 hover:border-olive hover:bg-linen lg:hidden"
+                        className={clsx(
+                            "relative inline-flex size-11 cursor-pointer items-center justify-center rounded-xs text-olive transition duration-300 hover:bg-linen lg:hidden",
+                            isAdmin && "border border-olive/30 bg-ivory/85 hover:border-olive",
+                        )}
                         aria-label={
                             menuOpen ? "Close navigation" : "Open navigation"
                         }
@@ -304,7 +331,8 @@ export function Header({ linksWaiting = 0 }: { linksWaiting?: number }) {
                 aria-hidden={!menuOpen}
                 inert={!menuOpen}
                 className={clsx(
-                    "overflow-hidden border-t border-olive/15 bg-ivory/95 shadow-sm transition-all duration-500 ease-out lg:hidden",
+                    "overflow-hidden bg-ivory/95 transition-all duration-500 ease-out lg:hidden",
+                    isAdmin ? "border-t border-olive/15 shadow-sm" : "shadow-[0_12px_32px_rgba(51,44,38,0.1)]",
                     menuOpen
                         ? "visible max-h-96 opacity-100"
                         : "invisible pointer-events-none max-h-0 opacity-0",

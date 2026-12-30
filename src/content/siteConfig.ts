@@ -1,8 +1,5 @@
 import type { GalleryImage } from "../types/wedding";
 import heroImage from "../assets/hero-image.jpg";
-import homeHeroImage from "../assets/home-hero.jpg";
-import homeHeroMobileImage from "../assets/home-hero-mobile.jpg";
-import storyImage from "../assets/story-image.jpg";
 
 // Text and images that are the same for everyone and not editable from the admin: the couple's
 // details, navigation, the password page, images and the gallery. Editable copy comes from
@@ -18,22 +15,30 @@ export const siteConfig = {
     navigation: [
         { href: "#story", label: "Story" },
         { href: "#events", label: "Details" },
+        { href: "#faq", label: "FAQ" },
         { href: "#gallery", label: "Gallery" },
         { href: "#qa", label: "Q&A" },
-        { href: "#faq", label: "FAQ" },
     ],
     gate: {
         image: heroImage,
         imageAlt: "Yi Jia and Rachel holding hands with engagement ring in front of mountain landscape",
     },
     hero: {
-        image: homeHeroImage,
-        mobileImage: homeHeroMobileImage,
-        imageAlt: "Yi Jia and Rachel embracing in front of mountain landscape",
+        image: "/gallery/DSC06090.jpg",
+        mobileImage: "/gallery/DSC06090.jpg",
+        imageAlt: "Yi Jia kissing Rachel's hand against misty pine mountains",
     },
     story: {
-        image: storyImage,
-        imageAlt: "Yi Jia and Rachel smiling together in front of mountain landscape",
+        image: "/gallery/DSC05909.jpg",
+        imageAlt: "Yi Jia and Rachel together with a bouquet of flowers",
+    },
+    qa: {
+        image: "/gallery/DSC06137.jpg",
+        imageAlt: "Yi Jia and Rachel pre-wedding portrait",
+    },
+    rsvp: {
+        image: "/gallery/DSC05998.jpg",
+        imageAlt: "Yi Jia and Rachel walking together",
     },
     gallery: [
         { src: "/gallery/DSC05844.jpg", alt: "Yi Jia & Rachel pre-wedding photo" },

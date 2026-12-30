@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Guest home page on a 320px phone", () => {
+test.describe("Guest home page on narrow phones", () => {
     test.use({ viewport: { width: 320, height: 568 } });
 
-    test("has no sideways scroll and keeps both event cards inside the margins", async ({ page }) => {
+    test("has no sideways scroll and keeps both event cards inside the margins without Show map", async ({ page }) => {
         await page.goto("/");
         await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
@@ -35,36 +35,36 @@ test.describe("Guest home page on a 320px phone", () => {
             for (const control of [
                 card.getByRole("button", { name: "Add to calendar" }),
                 card.getByRole("link", { name: "Directions" }),
-                card.getByRole("button", { name: "Show map" }),
             ]) {
                 expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
                 expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
             }
+            await expect(card.getByRole("button", { name: /show map/i })).toHaveCount(0);
         }
+        await expect(page.locator("#events iframe")).toHaveCount(0);
     });
+});
 
-    test("requests the map only after Show map is tapped", async ({ page }) => {
-        const mapRequests: string[] = [];
-        await page.route(/maps\.google\.com/, async (route) => {
-            mapRequests.push(route.request().url());
-            await route.fulfill({ contentType: "text/html", body: "<p>Map</p>" });
-        });
+test.describe("Guest home page at 360px", () => {
+    test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+
+    test("shows RSVP button on the first screen and fits long names and event titles", async ({ page }) => {
         await page.goto("/");
         await page.getByPlaceholder("Password").fill("daniel-tan-maple");
         await page.getByRole("button", { name: "Enter" }).click();
 
-        const card = page.locator("#events article").first();
-        const showMap = card.getByRole("button", { name: "Show map" });
-        await showMap.scrollIntoViewIfNeeded();
-        await expect(showMap).toBeInViewport();
-        await expect(page.locator("#events iframe")).toHaveCount(0);
-        expect(mapRequests).toEqual([]);
+        const rsvp = page.getByRole("button", { name: "RSVP now" });
+        await expect(rsvp).toBeInViewport();
 
-        await showMap.click();
-        await expect(card.locator("iframe")).toBeVisible();
-        await expect.poll(() => mapRequests.length).toBe(1);
-        await expect(page.locator("#events iframe")).toHaveCount(1);
-        // A z-index on the event would put a white box around its drawing.
-        await expect(card).toHaveCSS("z-index", "auto");
+        await page.locator("h1").evaluate((el) => {
+            el.textContent = "Bartholomew & Alexandria-Montgomery";
+        });
+        await page.locator("#events article h3").first().evaluate((el) => {
+            el.textContent = "Morning Church Wedding Ceremony and Garden Luncheon Celebration";
+        });
+        const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
     });
 });

@@ -31,15 +31,12 @@ export function StoryEditor({ draft, errors, onChange }: { draft: StoryDraft; er
     );
 }
 
-export function ContactEditor({ draft, errors, onChange }: { draft: ContactDraft; errors: DraftErrors; onChange: (draft: ContactDraft) => void }) {
+export function ContactEditor({ draft, onChange }: { draft: ContactDraft; onChange: (draft: ContactDraft) => void }) {
     return (
         <div className="space-y-6">
-            <Field label="Title" error={errors.title}>
-                {(props) => <input {...props} className={inputClass} value={draft.title} onChange={(event) => onChange({ ...draft, title: event.target.value })} />}
-            </Field>
-            <Field label="Body">
+            <Field label="Note under Open RSVP">
                 {(props) => (
-                    <textarea {...props} rows={5} className={inputClass} value={draft.body} onChange={(event) => onChange({ ...draft, body: event.target.value })} />
+                    <textarea {...props} rows={5} className={inputClass} value={draft.body} onChange={(event) => onChange({ body: event.target.value })} />
                 )}
             </Field>
         </div>

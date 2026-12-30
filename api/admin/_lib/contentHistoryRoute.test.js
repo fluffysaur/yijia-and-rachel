@@ -91,5 +91,6 @@ describe("prepareTextSectionForSave", () => {
         expect(prepareTextSectionForSave("faq", { items: [{ question: "Q", answer: " " }] }).ok).toBe(false);
         expect(prepareTextSectionForSave("qa", { items: [] })).toEqual({ ok: true, value: { items: [] } });
         expect(prepareTextSectionForSave("contact", { title: "Hi", body: " b " }).value).toEqual({ title: "Hi", body: "b" });
+        expect(prepareTextSectionForSave("contact", { body: " note " }).value).toEqual({ body: "note" });
     });
 });

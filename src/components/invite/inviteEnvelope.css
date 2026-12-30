@@ -306,8 +306,10 @@ html:has(.invite-leave) {
 }
 
 .invite-paper {
-    background: var(--color-ivory) repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.025) 3px 4px);
-    box-shadow: 0 0 0 1px var(--invite-line-faint), var(--invite-shadow);
+    background-color: var(--color-ivory);
+    background-image: url("../../assets/paper-grain.png");
+    background-size: 320px;
+    box-shadow: var(--invite-shadow);
 }
 
 .invite-card-top,
@@ -357,39 +359,6 @@ html:has(.invite-leave) {
     background-image: linear-gradient(180deg, rgba(75, 82, 34, 0.12), transparent 0.5rem);
 }
 
-/* Double olive hairlines framing the open card, split across the two halves. */
-.invite-card-top::before,
-.invite-card-top::after,
-.invite-card-bottom::before,
-.invite-card-bottom::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    border: 1px solid var(--invite-line);
-}
-
-.invite-card-top::before {
-    inset: 0.25rem 0.25rem 0;
-    border-bottom: 0;
-}
-
-.invite-card-top::after {
-    inset: 0.5rem 0.5rem 0;
-    border-bottom: 0;
-    border-color: var(--invite-line-faint);
-}
-
-.invite-card-bottom::before {
-    inset: 0 0.25rem 0.25rem;
-    border-top: 0;
-}
-
-.invite-card-bottom::after {
-    inset: 0 0.5rem 0.5rem;
-    border-top: 0;
-    border-color: var(--invite-line-faint);
-}
-
 /* The cover is the lower panel's outside: upright once the panel is folded up. */
 .invite-card-cover {
     display: flex;
@@ -398,24 +367,10 @@ html:has(.invite-leave) {
     justify-content: center;
     padding: 2rem;
     transform: rotateX(180deg);
-    background: var(--color-ivory) repeating-linear-gradient(0deg, transparent 0 3px, rgba(118, 107, 98, 0.035) 3px 4px);
-    box-shadow: 0 0 0 1px var(--invite-line-faint), var(--invite-shadow);
-}
-
-.invite-card-cover::before {
-    content: "";
-    position: absolute;
-    inset: 0.25rem;
-    pointer-events: none;
-    border: 1px solid var(--invite-line);
-}
-
-.invite-card-cover::after {
-    content: "";
-    position: absolute;
-    inset: 0.5rem;
-    pointer-events: none;
-    border: 1px solid var(--invite-line-faint);
+    background-color: var(--color-ivory);
+    background-image: url("../../assets/paper-grain.png");
+    background-size: 320px;
+    box-shadow: var(--invite-shadow);
 }
 
 /* Sealed and opening: the card is folded and tucked in the envelope; the buttons wait. */

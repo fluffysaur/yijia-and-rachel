@@ -65,7 +65,7 @@ function NameFixForm({
                         setError(null);
                         setFailed(false);
                     }}
-                    className="mt-2 min-h-11 w-full rounded-xs border border-taupe/20 bg-white px-3 py-2 text-base text-ink focus:border-ink focus:outline-none"
+                    className="mt-2 min-h-11 w-full rounded-none border-0 border-b border-olive bg-transparent px-0 py-2 text-base text-ink focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive"
                 />
                 {error ? (
                     <p id={errorId} role="alert" className="mt-2 text-base text-plum">
@@ -113,7 +113,7 @@ export function NameFixSheet({
             onClose={onClose}
             title="Fix a name"
             initialFocusSelector="input"
-            popoverClassName="absolute right-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-3rem)] border border-taupe/20 bg-white shadow-[0_12px_32px_rgba(51,43,39,0.12)]"
+            popoverClassName="paper-grain absolute right-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-3rem)] shadow-[0_12px_32px_rgba(51,43,39,0.14)]"
         >
             <NameFixForm currentName={currentName} pendingName={pendingName} onSend={onSend} onCancel={onClose} />
         </DropdownSurface>
@@ -160,7 +160,7 @@ export function NameFixButton({
 /** Sage tag under an official name while a suggested fix waits for review. */
 export function NameFixTag({ name }: { name: string }) {
     return (
-        <span className="inline-block max-w-full rounded-xs border border-olive/40 bg-olive/10 px-2 text-sm text-ink">
+        <span className="inline-block max-w-full rounded-xs bg-olive/10 px-2 text-sm text-ink">
             Fix sent: {name}
         </span>
     );
